@@ -40,27 +40,28 @@ def ablations(archive, dest):
                 return {r["step"]: r["lm_loss"] for r in map(json.loads, stream)
                         if "lm_loss" in r and 100 <= r["step"] <= 512}
 
-        native = losses("original_mor")
-        steps = sorted(native)
-        ax.axhline(0, lw=.9, color="#273039")
+        baseline = losses("original_mor")
+        steps = sorted(baseline)
+        ax.axhline(0, lw=.9, color="#273039", label=METHODS["original_mor"])
         for method, label, color, style in styles:
             scores = losses(method)
-            if scores.keys() != native.keys() or steps[-1] != 512:
+            if scores.keys() != baseline.keys() or steps[-1] != 512:
                 raise ValueError(f"Unmatched training intervals for K={k}, {method}")
-            delta = [scores[s] - native[s] for s in steps]
+            delta = [scores[s] - baseline[s] for s in steps]
             ax.plot(steps, delta, label=label, color=color, ls=style, lw=1.55)
         ax.set_title(f"$K={k}$", pad=5)
         ax.set_xticks([100, 200, 300, 400, 512])
         ax.set_xlim(100, 512)
         ax.grid(axis="y", color="#e1e5e8", lw=.6)
         ax.set_axisbelow(True)
-    axes[0].set_ylabel("LM loss minus native (nats)")
+    axes[0].set_ylabel("LM loss difference (nats)")
     fig.supxlabel("Optimizer step", fontsize=9, y=.035)
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", frameon=False, ncol=4)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", frameon=False, ncol=5,
+               columnspacing=1.15, handletextpad=.5, handlelength=1.9)
     save(fig, dest)
 
 
-METHODS = {"original_mor": "Native MoR", "uniform": "Uniform", "power": "Power law",
+METHODS = {"original_mor": "Token-choice MoR", "uniform": "Uniform", "power": "Power law",
            "rezero": "Layer-specific", "rezero_stage": "Stage-shared"}
 
 
@@ -106,7 +107,7 @@ def cells(ax, values, labels, columns, cmap, limits, fmt, separators=()):
 
 def exit_map(rows, dest):
     fig, ax = plt.subplots(figsize=(7.25, 3.75))
-    fig.subplots_adjust(left=.27, right=.852, top=.906, bottom=.022)
+    fig.subplots_adjust(left=.295, right=.852, top=.906, bottom=.022)
     values = np.full((15, 6), np.nan)
     for i, ((k, _), row) in enumerate(rows.items()):
         p = [row[f"router/model.layers.1/depth_{j}/exit_fraction"] for j in range(1, k + 1)]
@@ -119,7 +120,7 @@ def exit_map(rows, dest):
           cmap, (0, 55), ".1f", (5, 10))
     ax.text(6.28, -.80, "Mean depth", ha="center", va="bottom")
     for i, k in enumerate((3, 4, 6)):
-        ax.text(-2.84, i * 5 + 2, f"$K={k}$", ha="center", va="center", fontsize=11)
+        ax.text(-3.12, i * 5 + 2, f"$K={k}$", ha="center", va="center", fontsize=11)
     save(fig, dest)
 
 
