@@ -104,7 +104,7 @@ Maximum \(K\) & Virtual depth & Body blocks \(B\) & Layer-specific gates & Share
 \end{tabular}
 \end{table}
 
-Each optimizer step consumes 1,024 sequences of 2,048 tokens. We evaluate all 15 trajectories after 512 updates (1,073,741,824 tokens each). The two main trajectories also supply their own early checkpoints and reach 14,161 updates (29,697,769,472 tokens each). Early stopping preserves the parent learning-rate schedule. All runs use seed 1234. We report individual measurements and paired differences. With one training seed we cannot estimate variation across seeds.
+Each optimizer step consumes 1,024 sequences of 2,048 tokens. We evaluate all 15 trajectories after 512 updates (1,073,741,824 tokens each). The two main trajectories also supply their own early checkpoints and reach 14,161 updates (29,697,769,472 tokens each). Early stopping preserves the parent learning-rate schedule. All local runs use the same training seed (Appendix~\ref{app:evaluation}). We report individual measurements and paired differences. With one training seed we cannot estimate variation across seeds.
 
 Within each depth, the five methods share the data recipe, router configuration, schedule and input-token budget. The \(K=4\) runs use the released 34-layer geometry. At \(K=6\), we divide the 30 interior virtual layers of the \(K=3\) recipe into six visits to five physical blocks. Changing \(K\) thus changes the number of independent blocks. Even at fixed \(K\), routing and padding can change the executed work. We compare methods within each depth and quantify these workload differences in Appendix~\ref{app:evaluation}.
 
@@ -141,7 +141,7 @@ Model & LD & HS & PQ & WG & ARC & MMLU & Mean \(\uparrow\)\\
 Vanilla & 32.0 & 37.8 & 65.6 & 50.5 & 39.6 & 28.0 & 42.3\\
 Token-choice MoR & 27.6 & 34.1 & 63.8 & 50.6 & 37.4 & 26.8 & 40.0\\
 \midrule
-\multicolumn{8}{@{}l}{\emph{Local zero-shot results, seed 1234}}\\
+\multicolumn{8}{@{}l}{\emph{Local zero-shot results}}\\
 Layer-specific ReZero & \textbf{28.0} & \textbf{35.3} & \textbf{65.9} & 50.5 & 38.8 & \textbf{27.2} & 41.0\\
 Stage-shared ReZero & 27.8 & 35.2 & 65.3 & \textbf{52.2} & \textbf{39.6} & \textbf{27.2} & \textbf{41.2}\\
 \bottomrule
@@ -162,7 +162,7 @@ Both learned variants achieve lower FineWeb NLL than Token-choice MoR and both f
 
 \begin{table}[htbp]
 \centering
-\caption{Held-out FineWeb NLL at step 512 (1.074B input tokens, seed 1234). \(D\) is the method's NLL minus the local Token-choice MoR NLL at the same depth. Negative values favor the method. Differences use unrounded losses. Bold marks the lowest NLL at each depth.}
+\caption{Held-out FineWeb NLL at step 512 (1.074B input tokens). \(D\) is the method's NLL minus the local Token-choice MoR NLL at the same depth. Negative values favor the method. Differences use unrounded losses. Bold marks the lowest NLL at each depth.}
 \label{tab:short}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
@@ -197,7 +197,7 @@ Figure~\ref{fig:early} tracks the corresponding training losses. At \(K=3\) the 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth]{figures/gate_dynamics.pdf}
-\caption{Full \(K=3\) trajectories, seed 1234. (A) Logged training language-model loss excludes auxiliary penalties. The two traces largely overlap. (B) Shared coefficients separate as training progresses. Both horizontal axes use a log scale. (C) Final coefficients for the ten physical blocks in the layer-specific model. The last column gives the separate stage-shared model. Blue and orange cells denote positive and negative values on a common scale.}
+\caption{Full \(K=3\) trajectories. (A) Logged training language-model loss excludes auxiliary penalties. The two traces largely overlap. (B) Shared coefficients separate as training progresses. Both horizontal axes use a log scale. (C) Final coefficients for the ten physical blocks in the layer-specific model. The last column gives the separate stage-shared model. Blue and orange cells denote positive and negative values on a common scale.}
 \label{fig:diagnostics}
 \end{figure}
 
@@ -298,7 +298,7 @@ From step 9,650 to 9,660, the layer-specific model's logged gradient norm rises 
 \section{Evaluation and reproducibility details}
 \label{app:evaluation}
 \paragraph{Data, optimizer and router.}
-We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The warmup--stable--decay schedule warms up for 86 updates. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
+We use training seed 1234 for all 15 local trajectories, including both full-budget runs in Table~\ref{tab:main}. We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The warmup--stable--decay schedule warms up for 86 updates. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
 
 The released linear token router uses softmax probabilities with temperature one and no routing warmup. Let \(f_r\) be the fraction of tokens assigned exit \(r\), and \(\bar p_r\) the mean predicted probability for exit \(r\) across all tokens. The load-balancing term is \(K\sum_{r=1}^{K} f_r\bar p_r\). The router z-loss averages \(\bigl(\log\sum_{r=1}^{K}\exp z_{t,r}\bigr)^2\) over tokens. The training objective adds these terms to next-token cross-entropy with coefficients \(0.1\) and \(10^{-5}\), respectively. Forward workload counts exclude backward recomputation from gradient checkpointing.
 
