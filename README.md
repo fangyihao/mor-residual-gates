@@ -66,7 +66,7 @@ Run the CPU regression suite with `python -m pytest -q tests/test_recursive_resi
 
 ### Compare ReZero with the published MoR result
 
-The [LaTeX manuscript](paper/recursive_residual_gates.tex) reports the two full-budget runs and all 15 short ablations for seed 1234. The appendices plot exit frequencies, signed gates at K=6, blockwise residual magnitudes and the loss spike near step 9,660. The local zero-shot settings match the released defaults. The original runs may have used overrides. Build it from `paper/` with `latexmk -pdf recursive_residual_gates.tex`. The vector figures are included. To regenerate them from the training archive, run `python plot_gate_results.py /path/to/training-logs.zip` in the same directory with NumPy and Matplotlib installed. The ZIP should contain `pretrain/<run>/training_metrics.jsonl` for all 15 runs.
+The [LaTeX manuscript](paper/recursive_residual_gates.tex) reports the two full-budget runs and all 15 short ablations for seed 1234. The appendices plot exit frequencies, signed gates at K=6, blockwise residual magnitudes and the loss spike near step 9,660. The local zero-shot settings match the released defaults. The original runs may have used overrides. See [Reproduce the paper](#reproduce-the-paper) for the exact training, evaluation, plotting and build commands.
 
 Use `--paper-comparison` for the main experiment. It inherits the authors’ released SmolLM-360M configuration for the **Table 3 fixed-FLOPs, Token / Cache / Middle-Cycle / K=3** row. The published MoR model has 118M non-embedding parameters and scores **2.9163 FineWeb NLL** and **40.0%** mean downstream accuracy after approximately 30B tokens at $16.5 \times 10^{18}$ training FLOPs. The released recipe trains from scratch on FineWeb-Edu for 14,161 optimizer steps, with 1,024 sequences of 2,048 tokens per global batch (29,697,769,472 input tokens). The pretrained sequence-sharing experiment above addresses the separate question of preserving a pretrained first pass. [Paper, Table 3 and Appendix D](https://papers.nips.cc/paper_files/paper/2025/file/8b08bbf8b420faa6eeb4020720582ec7-Paper-Conference.pdf) · [Released training configuration](https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/conf/pretrain/250720_pretrain_smollm-360m_rec3_middle_cycle_random_lr3e-3_mor_token_softmax_bal_loss_coeff_0.1_linear_zloss_1e-5.yaml)
 
@@ -116,6 +116,42 @@ To reduce the budget further, specify e.g. `--ablations-only --ablation-steps 25
 Repeat the original command to resume training. Use `--train-only` to defer evaluation, `--eval-only` to score saved checkpoints at the requested step, or `--nll-only` to defer downstream scoring. Repeat the same training overrides in evaluation-only mode. For a separate pilot, use a distinct `name=...` prefix. The optional authors’ checkpoint directory accepts Hugging Face safetensors or PyTorch weights, including shards. Select the fixed-FLOPs K=3 checkpoint for the chosen router from the authors’ release and retain its provenance. The runner records the supplied weight hashes. [Authors’ checkpoint release](https://drive.google.com/drive/folders/1pYKJOu2aBGC-jgoWbfP6T_vqEYtUVxa4?usp=drive_link)
 
 The default output `paper_mor_token_fineweb.paper.md` contains the reported MoR row and the local means, sample standard deviations, seed counts and measured training tokens. The adjacent `.paper.json` includes per-seed results, paired differences, trainable gate counts, executed token-layers and differences from the released training recipe. The short panel also writes `paper_mor_token_fineweb.step-512.ablations.csv` with one row per depth, seed and method. Its signed `nll_minus_native` pairs each method with the corresponding baseline run at the same depth, seed, step and measured training-token count. Negative values favor the method. A missing match leaves the field blank. The adjacent `.data.json` records the held-out token fingerprint. Use the full-budget paired results for end-of-training claims. The baseline in the report is the published measurement. Optionally rescore the authors’ weights with `--author-checkpoint` to check for evaluation differences without training a baseline. Comparisons against published MoR describe the overall method difference. Comparing the two ReZero variants isolates gate sharing. To measure the contribution of adding a gate under identical writeback, include a fixed full-strength control in a separate ablation.
+
+#### Reproduce the paper
+
+Run the following commands from the repository root. The manuscript uses seed 1234, two full-budget runs and 15 evaluations at step 512. Adjust the device IDs for your host and keep the global batch at 1,024 sequences per optimizer step.
+
+```bash
+# Train and evaluate the experiments reported in the paper
+bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 \
+  --paper-comparison --seeds 1234 --ablation-steps 512
+```
+
+To evaluate saved checkpoints without training, use the same settings and repeat any overrides from the training run.
+
+```bash
+bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 \
+  --paper-comparison --seeds 1234 --ablation-steps 512 --eval-only
+```
+
+The short-run CSV reports paired FineWeb NLL differences. The full-budget report includes the downstream evaluation protocol. Downstream evaluation of short checkpoints is optional and described below.
+
+**Build the manuscript.** The repository includes all six vector figures, so compiling the paper requires only a LaTeX installation with `latexmk`.
+
+```bash
+latexmk -cd -pdf paper/recursive_residual_gates.tex
+```
+
+**Regenerate the figures from training logs (optional).** Install NumPy and Matplotlib. The plotting script reads a ZIP containing `pretrain/<run>/training_metrics.jsonl` for all 15 runs. Include both complete trajectories through step 14,161 and the step-512 records for every method and depth.
+
+```bash
+# Create the archive from the default results directory if needed
+(cd results && zip ../training-logs.zip pretrain/paper_mor_token_k{3,4,6}_*_seed1234/training_metrics.jsonl)
+
+# Replace the six PDFs in paper/figures/ and rebuild the manuscript
+python paper/plot_gate_results.py training-logs.zip
+latexmk -cd -pdf paper/recursive_residual_gates.tex
+```
 
 #### Evaluate downstream tasks on ablation checkpoints
 
