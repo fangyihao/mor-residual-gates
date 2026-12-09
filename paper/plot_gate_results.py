@@ -1,4 +1,4 @@
-"""Rebuild both manuscript figures from the training_metrics.jsonl ZIP (seed 1234)."""
+"""Rebuild all manuscript figures from the training_metrics.jsonl ZIP (seed 1234)."""
 import argparse
 import json
 from pathlib import Path
@@ -57,8 +57,125 @@ def ablations(archive, dest):
     axes[0].set_ylabel("LM loss minus native (nats)")
     fig.supxlabel("Optimizer step", fontsize=9, y=.035)
     fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", frameon=False, ncol=4)
-    fig.savefig(dest, metadata={"CreationDate": None, "ModDate": None})
+    save(fig, dest)
+
+
+METHODS = {"original_mor": "Native MoR", "uniform": "Uniform", "power": "Power law",
+           "rezero": "Layer-specific", "rezero_stage": "Stage-shared"}
+
+
+def short_endpoints(archive):
+    rows = {}
+    for k in (3, 4, 6):
+        for method in METHODS:
+            name = f"pretrain/paper_mor_token_k{k}_{method}_seed1234/training_metrics.jsonl"
+            with archive.open(name) as stream:
+                row = next((r for r in map(json.loads, stream)
+                            if r["step"] == 512 and "lm_loss" in r), None)
+            if row is None or row["input_tokens"] != 2 * 2097152:
+                raise ValueError(f"Expected the interval ending at step 512 in {name}")
+            rows[k, method] = row
+    return rows
+
+
+def save(fig, path):
+    fig.savefig(path, metadata={"CreationDate": None, "ModDate": None})
     plt.close(fig)
+
+
+def cells(ax, values, labels, columns, cmap, limits, fmt, separators=()):
+    """Label every measured cell. Unavailable depths stay blank."""
+    ax.imshow(values, aspect="auto", cmap=cmap, vmin=limits[0], vmax=limits[1])
+    ax.set_xticks(range(len(columns)), columns)
+    ax.set_yticks(range(len(labels)), labels)
+    ax.xaxis.tick_top()
+    ax.tick_params(length=0, pad=5)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    for i in range(len(labels) - 1):
+        ax.axhline(i + .5, color="white", lw=5 if i + 1 in separators else 1)
+    for j in range(len(columns) - 1):
+        ax.axvline(j + .5, color="white", lw=1)
+    for (i, j), v in np.ndenumerate(values):
+        if np.isfinite(v):
+            rgb = cmap((v - limits[0]) / (limits[1] - limits[0]))[:3]
+            ink = "white" if np.dot(rgb, [.2126, .7152, .0722]) < .52 else "#142333"
+            ax.text(j, i, format(v, fmt).replace("-", "−"), ha="center", va="center",
+                    fontsize=9, color=ink)
+
+
+def exit_map(rows, dest):
+    fig, ax = plt.subplots(figsize=(7.25, 3.75))
+    fig.subplots_adjust(left=.27, right=.852, top=.906, bottom=.022)
+    values = np.full((15, 6), np.nan)
+    for i, ((k, _), row) in enumerate(rows.items()):
+        p = [row[f"router/model.layers.1/depth_{j}/exit_fraction"] for j in range(1, k + 1)]
+        if not np.isclose(sum(p), 1) or min(p) < 0:
+            raise ValueError("Invalid exit fractions")
+        values[i, :k] = 100 * np.array(p)
+        ax.text(6.28, i, f"{np.dot(p, np.arange(1, k + 1)):.2f}", ha="center", va="center")
+    cmap = LinearSegmentedColormap.from_list("exits", ["#f6fbff", "#a6d3e5", "#387bac", "#10365e"])
+    cells(ax, values, list(METHODS.values()) * 3, [f"Exit {j}" for j in range(1, 7)],
+          cmap, (0, 55), ".1f", (5, 10))
+    ax.text(6.28, -.80, "Mean depth", ha="center", va="bottom")
+    for i, k in enumerate((3, 4, 6)):
+        ax.text(-2.84, i * 5 + 2, f"$K={k}$", ha="center", va="center", fontsize=11)
+    save(fig, dest)
+
+
+def deep_gates(rows, dest):
+    stages = range(2, 7)
+    matrix = [[gate(rows[6, "rezero"], j, i) for j in stages] for i in range(5)]
+    matrix.append([gate(rows[6, "rezero_stage"], j) for j in stages])
+    for method in ("uniform", "power"):
+        matrix.append([rows[6, method][f"epsilon/stage_{j}"] for j in stages])
+    fig, ax = plt.subplots(figsize=(7.25, 2.35))
+    fig.subplots_adjust(left=.28, right=.98, top=.85, bottom=.02)
+    labels = [f"Layer-specific, block {i}" for i in range(1, 6)] + ["Stage-shared", "Uniform", "Power law"]
+    cmap = LinearSegmentedColormap.from_list("signed", ["#a8491c", "#fffaf4", "#125889"])
+    cells(ax, np.array(matrix), labels, [f"Stage {j}" for j in stages], cmap, (-.5, .5), ".3f", (5, 6))
+    save(fig, dest)
+
+
+def residual_profiles(layer, shared, dest):
+    fig, axes = plt.subplots(1, 2, figsize=(7.25, 3.15), sharey=True)
+    fig.subplots_adjust(left=.085, right=.975, top=.76, bottom=.17, wspace=.14)
+    for ax, row, title in zip(axes, (layer[-1], shared[-1]), ("Layer-specific", "Stage-shared")):
+        for stage, color in [(2, "#135c91"), (3, "#b65420")]:
+            for field, label, style in [("raw_update_rms", "raw", "--o"), ("update_rms", "applied", "-s")]:
+                rms = [row[f"hidden/model.layers.1.block_list.{stage - 1}.{i}/{field}"] for i in range(10)]
+                ax.plot(range(1, 11), rms, style, color=color, lw=1.35, ms=4,
+                        markerfacecolor="white" if label == "raw" else color, label=f"Stage {stage}, {label}")
+        ax.set_title(title)
+        ax.set_xticks(range(1, 11))
+        ax.set_xlabel("Physical block")
+        ax.set_ylim(0, 25)
+        ax.grid(axis="y", color="#e1e5e8", lw=.6)
+    axes[0].set_ylabel("Residual RMS")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", frameon=False, ncol=4,
+               columnspacing=1.25, handletextpad=.45)
+    save(fig, dest)
+
+
+def spike_window(layer, shared, dest):
+    fig, axes = plt.subplots(1, 3, figsize=(7.25, 2.72))
+    fig.subplots_adjust(left=.065, right=.978, top=.71, bottom=.23, wspace=.34)
+    series = [("lm_loss", "LM loss (nats)", 1), ("grad_norm", "Gradient norm", 1),
+              ("router/model.layers.1/depth_3/exit_fraction", "Exit at stage 3 (%)", 100)]
+    for ax, (key, title, scale) in zip(axes, series):
+        ax.axvline(9660, lw=.9, ls=":", color="#495865")
+        for rows, label, color, style in [(layer, "Layer-specific", "#135c91", "-o"),
+                                          (shared, "Stage-shared", "#b65420", "--s")]:
+            window = [r for r in rows if 9600 <= r["step"] <= 9720]
+            ax.plot([r["step"] for r in window], [scale * r[key] for r in window],
+                    style, lw=1.35, ms=3.3, color=color, label=label)
+        ax.set_xticks([9600, 9660, 9720], ["9,600", "9,660", "9,720"])
+        ax.set_title(title)
+        ax.grid(axis="y", color="#e1e5e8", lw=.6)
+    axes[2].set_ylim(30, 36)
+    fig.supxlabel("Optimizer step", fontsize=9, y=.03)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=2, frameon=False)
+    save(fig, dest)
 
 
 def main():
@@ -118,10 +235,14 @@ def main():
                   fontsize=8.4, color="white" if abs(v) >= .39 else "#17212b")
     dest = Path(__file__).resolve().parent / "figures" / "gate_dynamics.pdf"
     dest.parent.mkdir(exist_ok=True)
-    fig.savefig(dest, metadata={"CreationDate": None, "ModDate": None})
-    plt.close(fig)
+    save(fig, dest)
     with ZipFile(args.logs) as archive:
         ablations(archive, dest.with_name("early_training.pdf"))
+        short = short_endpoints(archive)
+    exit_map(short, dest.with_name("exit_depths.pdf"))
+    deep_gates(short, dest.with_name("deep_gates.pdf"))
+    residual_profiles(layer, shared, dest.with_name("residual_profiles.pdf"))
+    spike_window(layer, shared, dest.with_name("loss_spike.pdf"))
 
 
 if __name__ == "__main__":

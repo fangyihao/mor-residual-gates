@@ -1,5 +1,5 @@
 % Build from paper/ with latexmk -pdf recursive_residual_gates.tex
-% Keep both vector PDFs in the figures/ subdirectory.
+% Keep the vector PDFs in the figures/ subdirectory.
 \documentclass[11pt,letterpaper]{article}
 \usepackage[margin=0.92in]{geometry}
 \usepackage[T1]{fontenc}
@@ -138,7 +138,7 @@ Stage-shared ReZero & 118 & 29.70 & 18.17 & \textbf{2.8615}\\
 \toprule
 Model & LD & HS & PQ & WG & ARC & MMLU & Mean \(\uparrow\)\\
 \midrule
-\multicolumn{8}{@{}l}{\emph{Published few-shot results}}\\
+\multicolumn{8}{@{}l}{\emph{Published results from Bae et al.}}\\
 Vanilla & 32.0 & 37.8 & 65.6 & 50.5 & 39.6 & 28.0 & 42.3\\
 Fixed-depth recursive & 29.8 & 35.9 & 65.0 & 52.3 & 39.0 & 27.2 & 41.5\\
 Token-choice MoR & 27.6 & 34.1 & 63.8 & 50.6 & 37.4 & 26.8 & 40.0\\
@@ -152,7 +152,7 @@ Stage-shared ReZero & 27.81 & 35.20 & 65.34 & \textbf{52.25} & \textbf{39.56} & 
 
 The mean hides a split across tasks. Layer-specific gates score higher on four of six families, with margins below 0.60 points each. Stage sharing gains 1.74 points on WinoGrande and 0.79 on ARC. These two gains determine the mean ranking. Both models make similar use of recursion. At the last logged interval, each assigns approximately one third of tokens to each exit depth.
 
-The closest published reference is token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Our NLLs are numerically lower by 0.0484 and 0.0548 nats for layer-specific and stage-shared gates, respectively. Both remain above the published fixed-depth recursive and vanilla NLLs. The held-out prefix has been verified only across local runs, the work conventions differ, and the published table labels its downstream scores as few-shot. These historical differences cannot isolate the effect of gating. We have no locally retrained full-budget native MoR control.
+The closest published reference is token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Our NLLs are numerically lower by 0.0484 and 0.0548 nats for layer-specific and stage-shared gates, respectively. Both remain above the published fixed-depth recursive and vanilla NLLs. Our shot counts match the released defaults (Appendix~\ref{app:evaluation}). The original run settings and exact test prefix remain unverified, and the work conventions differ. These comparisons cannot isolate the effect of gating. We have no locally retrained full-budget native MoR control.
 
 \subsection{Matched early ablations}
 \label{sec:short}
@@ -180,7 +180,7 @@ Stage-shared ReZero & 4.0741 & \(-0.0473\) & \textbf{4.0079} & \(-0.2564\) & 4.0
 
 The growing margin over native MoR has two components. Native NLL rises from 4.1215 to 4.8375 as \(K\) increases, while both gated models remain near 4.01 at \(K=4,6\). Fixed scaling also recovers much of the difference at \(K=6\). In particular, the best learned gate improves on the better fixed schedule (power law) by 0.1640, 0.1210 and 0.0750 nats at \(K=3,4,6\), respectively. Thus the gap to native MoR widens while the incremental gain over power-law scaling narrows.
 
-At \(K=6\), native MoR executes 16.86 token-layers per input token, versus 20.65 and 20.70 for the learned variants. Power-law scaling executes 20.61 and shares their replacement rule. It provides a closer workload match, although initialization and scaling still differ.
+At \(K=6\), native MoR executes 16.86 token-layers per input token, versus 20.65 and 20.70 for the learned variants. Power-law scaling more closely matches their workload (20.61) and uses the same replacement rule. Appendix~\ref{app:routing} compares routing and coefficients.
 
 Figure~\ref{fig:early} tracks the corresponding training losses. At \(K=3\) the two fixed schedules generally trail native MoR after warmup. At \(K=6\) all four replacement variants separate from native MoR early, and the two learned curves track one another closely. These training traces provide context for the held-out endpoint in Table~\ref{tab:short}.
 
@@ -201,10 +201,10 @@ Figure~\ref{fig:early} tracks the corresponding training losses. At \(K=3\) the 
 
 Figure~\ref{fig:diagnostics} shows that a shared gate captures a strong stage dependence. The final shared coefficient is 0.543 at the second visit and 0.187 at the third. The layer-specific model learns a similar ordering in blocks 3 through 10. In the first two blocks it learns negative coefficients at both extra stages. This reverses the proposed residual in those blocks. At \(K=6\), the five shared coefficients at step 512 are \(0.373,\ 0.094,\ 0.010,\ 0.007,\ -0.038\), again showing that a nonnegative schedule would exclude some learned updates.
 
-The sampled hidden states help interpret the coefficients. For example, at the last logged interval in the layer-specific model, the median raw residual RMS across blocks is 14.06 at stage two and 14.36 at stage three. The corresponding applied medians are 6.60 and 1.81. The smaller third-stage updates therefore occur even though the blocks propose changes of similar typical magnitude. Appendix~\ref{app:evaluation} describes sampling and gives the shared-model values.
+The sampled hidden states help interpret the coefficients. For example, at the last logged interval in the layer-specific model, the median raw residual RMS across blocks is 14.06 at stage two and 14.36 at stage three. The corresponding applied medians are 6.60 and 1.81. The smaller third-stage updates therefore occur even though the blocks propose changes of similar typical magnitude. Figure~\ref{fig:profiles} breaks these measurements down by block for both models.
 
 \section{Discussion and limitations}
-The extra block-specific degrees of freedom produce distinct signed patterns, yet the two-scalar model reaches slightly better final NLL and mean accuracy in this run. A transient loss increase in the layer-specific trace illustrates why replication matters. Its logged language-model loss rises from 2.956 at step 9,650 to 4.544 at step 9,660 and returns to 2.956 at step 9,690. One trajectory per method cannot establish a difference in the frequency of such events or a reliable final ranking.
+The extra block-specific degrees of freedom produce distinct signed patterns, yet the two-scalar model reaches slightly better final NLL and mean accuracy in this run. A transient loss increase in the layer-specific trace illustrates why replication matters. Its logged language-model loss rises from 2.956 at step 9,650 to 4.544 at step 9,660 and returns to 2.956 at step 9,690 (Figure~\ref{fig:spike}). One trajectory per method cannot establish a difference in the frequency of such events or a reliable final ranking.
 
 Native MoR differs in exit writeback and in how the language-model objective reaches the router. To isolate zero initialization, a further experiment could hold replacement fixed and compare trainable gates starting at zero and one against a fixed coefficient of one. A full-budget local native run under the same evaluation protocol would also clarify how much of the early advantage persists. We report only early NLL at \(K=4,6\). Downstream measurements are available only at full budget.
 
@@ -214,6 +214,7 @@ The scope is token-choice routing. Expert choice can change later admissions in 
 Learning how strongly to apply each extra block improves early FineWeb NLL over native token-choice MoR and two fixed schedules at all three tested depths. In the full \(K=3\) run, sharing a gate across blocks at each extra stage achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with just two scalars. The results support stage sharing as a simple starting point for token-choice recursion. Replication across seeds and longer runs at greater depth are needed to determine how broadly this finding holds.
 
 
+\clearpage
 \appendix
 \section{Initialization and gradients}
 \label{app:proof}\label{app:rezero_recursion}
@@ -245,6 +246,49 @@ Both schedules satisfy \(\sum_{j=2}^K\epsilon_{\ell,j}=\Lambda_R\). At \(\zeta=0
 
 The sum constrains scalar coefficients. Actual displacement depends on the magnitudes and directions of the successive residuals. Neither the compute ratio \(\rho_C\) nor the active-parameter ratio \(\rho_P\) is determined by \(\Lambda_R\). Realized workload depends on the selected positions and executed block lengths. Learned routing can differ across residual schedules.
 
+\clearpage
+\section{Exit depth and update direction after 512 steps}
+\label{app:routing}
+At \(K=6\), native MoR sends 4.4\% of tokens to the last stage in the final interval. Both learned variants send about one in six, close to the two fixed schedules (Figure~\ref{fig:exits}). These similar exit frequencies make the fixed schedules useful controls for Table~\ref{tab:short}. They do not establish that the same tokens take each route.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.97\linewidth]{figures/exit_depths.pdf}
+\caption{Percentage of tokens exiting at each depth in steps 511--512, seed 1234. Each token contributes to exactly one cell in its row, even if it visits several stages. Darker blue indicates a larger fraction on a common scale. Blank cells exceed \(K\). The mean uses unrounded fractions. Table~\ref{tab:work} reports cumulative work separately.}
+\label{fig:exits}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.97\linewidth]{figures/deep_gates.pdf}
+\caption{Signed coefficients at \(K=6\), step 512. Orange denotes negative values and blue denotes positive values. The first five rows belong to one layer-specific model. Each remaining row gives a separate model's coefficients across all five blocks. Every model executes stage one at full strength.}
+\label{fig:deep}
+\end{figure}
+
+All five layer-specific coefficients at stage six are negative, as is the shared coefficient (Figure~\ref{fig:deep}). For tokens that reach stage six, each block therefore applies an update opposite to its proposed residual. The first two blocks also learn negative coefficients at every earlier repeat. A sign-constrained ablation could test whether allowing these reversals improves NLL.
+
+\clearpage
+\section{Block updates and training dynamics at full budget}
+\label{app:dynamics}
+Sharing a scalar still permits different update magnitudes across blocks. In the final \(K=3\) sample, the shared model's applied stage-three RMS ranges from 2.44 to 4.33 (Figure~\ref{fig:profiles}). The layer-specific model nearly suppresses this stage in block four, where the raw RMS is 13.97 and the applied RMS is 0.12.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{figures/residual_profiles.pdf}
+\caption{Sampled residual magnitudes in the interval ending at step 14,161. Dashed lines show the raw proposal \(\Delta_{\ell,j}\). Solid lines show the measured displacement \(Y_{\ell,j}-X_{\ell,j}\). Both panels use the same scale. For the signs of the learned gates, see Figure~\ref{fig:diagnostics}. Appendix~\ref{app:evaluation} describes sampling and padding.}
+\label{fig:profiles}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{figures/loss_spike.pdf}
+\caption{Training near the transient loss increase in Figure~\ref{fig:diagnostics}. The dotted line marks step 9,660. Loss and exit fractions summarize ten-step intervals ending at the plotted updates. The middle panel shows the gradient norm logged at each reporting step. Both models use seed 1234.}
+\label{fig:spike}
+\end{figure}
+
+From step 9,650 to 9,660, the layer-specific model's logged gradient norm rises from 0.21 to 3.59 while the fraction exiting at stage three falls from 33.27\% to 32.48\% (Figure~\ref{fig:spike}). These fractions summarize different batches and cannot track individual routing decisions. This single event cannot identify the cause of the loss increase.
+
+\clearpage
 \section{Evaluation and reproducibility details}
 \label{app:evaluation}
 \paragraph{Data, optimizer and router.}
@@ -255,14 +299,19 @@ The released linear token router uses softmax probabilities with temperature one
 \paragraph{Metrics and workload.}
 The downstream harness uses the released task definitions for LAMBADA \citep{lambada}, HellaSwag \citep{hellaswag}, PIQA \citep{piqa}, WinoGrande \citep{winogrande}, ARC \citep{arc}, and MMLU \citep{mmlu} in its continuation formulation. Local defaults resolve to zero shots. The run manifest records shot counts, task versions and sample counts. HellaSwag, PIQA and the two ARC splits normalize candidate log-likelihood by target byte length. Other columns use the corresponding task accuracy. LD, HS, PQ and WG in Table~\ref{tab:main} abbreviate the first four task names. Each task-family score is expressed as a percentage before averaging.
 
+\paragraph{Comparison with the released evaluator.}
+\citet[Table~3]{bae2025mor} label the downstream results as few-shot. Their Appendix D gives no per-task counts. In the released token-choice configuration \citep{upstream}, \code{num_fewshot} is unset. The bundled evaluator resolves the defaults to zero demonstrations for every reported task, including all 57 MMLU continuation subjects. We cannot verify overrides in the original runs. Our length normalization follows the paper's byte convention, whereas the released evaluator counts characters. These lengths can differ for non-ASCII choices.
+
+\paragraph{Forward work.}
 For every decoder-block invocation \(i\) in the original training forward pass, we observe the executed batch size \(b_i\) and sequence length \(s_i\). Compacted batches omit empty sequences and pad the remaining rows to their longest selected sequence. We sum the executed token-layers \(W\) and causal query--key pairs \(P\) across workers as follows.
 \begin{equation}
  W=\sum_i b_i s_i,\qquad P=\sum_i b_i\,s_i(s_i+1)/2.
 \end{equation}
 The two unshared end blocks see every position. The estimate uses the observed token-layers for decoder projections, causal pairs for attention, and one projection with \(K\) outputs per input token for routing. It counts two FLOPs per multiply--accumulate in the decoder projections, causal query--key and attention--value products, linear routers, and vocabulary projection. Elementwise operations, backward computation, and checkpoint recomputation are excluded. The report records observed input tokens and unique non-embedding parameters alongside this estimate. Equality of token budgets alone does not establish equality of FLOPs to the published row.
 
+\clearpage
 \paragraph{Additional published context.}
-For completeness, the fixed-depth recursive models at \(K=2\) and \(K=4\) in \citet[Table~3]{bae2025mor} report NLLs of 2.8079 and 2.8781 and mean few-shot accuracies of 42.6\% and 41.0\%, respectively. These models have 167M and 98M non-embedding parameters. Table~\ref{tab:main} uses the \(K=3\) recursive reference to match the main models' maximum depth and approximate parameter count.
+For completeness, the fixed-depth recursive models at \(K=2\) and \(K=4\) in \citet[Table~3]{bae2025mor} report NLLs of 2.8079 and 2.8781 and mean accuracies of 42.6\% and 41.0\%, respectively. These models have 167M and 98M non-embedding parameters. Table~\ref{tab:main} uses the \(K=3\) recursive reference to match the main models' maximum depth and approximate parameter count.
 
 \paragraph{Evaluation inputs and downstream details.}
 The SHA-256 fingerprint of the packed input IDs is
@@ -320,13 +369,22 @@ From the repository root \citep{implementation}, run the following command with 
 \verb|bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7| \verb|\|\\
 \verb|  --paper-comparison --seeds 1234 --ablation-steps 512|
 \end{quote}
-Use \code{--eval-only} with the same training overrides to score retained checkpoints. The matched-step CSV records early NLL differences. The full-step report records the two local runs and scoring protocol. The script \code{paper/plot_gate_results.py} reconstructs Figures~\ref{fig:early} and~\ref{fig:diagnostics} from an archive of the 15 rank-zero training logs.
+Use \code{--eval-only} with the same training overrides to score retained checkpoints. The matched-step CSV records early NLL differences. The full-step report records the two local runs and scoring protocol. To rebuild Figures~\ref{fig:early}--\ref{fig:spike}, use NumPy and Matplotlib with the 15 rank-zero training logs. The archive should include both full trajectories and preserve each run's path under \code{pretrain/}.
+\begin{quote}\small
+\verb|python paper/plot_gate_results.py training-logs.zip|
+\end{quote}
 
+\clearpage
 \setlength{\bibsep}{2pt}
 \begin{thebibliography}{99}\small
 \bibitem[Bae et~al.(2025a)]{bae2025mor}
 S.~Bae, Y.~Kim, R.~Bayat, S.~Kim, J.~Ha, T.~Schuster, A.~Fisch, H.~Harutyunyan, Z.~Ji, A.~Courville and S.-Y.~Yun.
 \href{https://papers.nips.cc/paper_files/paper/2025/hash/8b08bbf8b420faa6eeb4020720582ec7-Abstract-Conference.html}{Mixture-of-Recursions: Learning Dynamic Recursive Depths for Adaptive Token-Level Computation}. NeurIPS, 2025.
+
+\bibitem[MoR authors(2025)]{upstream}
+MoR authors. \href{https://github.com/raymin0223/mixture_of_recursions/tree/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6}{Mixture-of-Recursions code}, revision \code{82c97f2}. See the
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/evaluator.py#L274-L279}{shot-count handling} and
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/api/task.py#L1414}{choice normalization}.
 
 \bibitem[Bachlechner et~al.(2021)]{rezero}
 T.~Bachlechner, B.~P.~Majumder, H.~Mao, G.~Cottrell and J.~McAuley.
