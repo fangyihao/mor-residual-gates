@@ -107,7 +107,7 @@ Each optimizer step consumes 1,024 sequences of 2,048 tokens. We evaluate all 15
 Within each depth, the five methods share the data recipe, router configuration, schedule and input-token budget. The \(K=4\) runs use the released 34-layer geometry. At \(K=6\), we divide the 30 interior virtual layers of the \(K=3\) recipe into six visits to five physical blocks. Changing \(K\) thus changes the number of independent blocks. Even at fixed \(K\), routing and padding can change the executed work. We compare methods within each depth and quantify these workload differences in Appendix~\ref{app:evaluation}.
 
 \subsection{Evaluation protocol}
-The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. All 17 local checkpoint evaluations have the same packed-token fingerprint for 500 sequences of length 2,048 from the released test set \citep{finewebtest}. We report downstream scores for the two full-budget checkpoints. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. All local tasks use zero demonstrations. Appendix~\ref{app:evaluation} gives the scoring rules and sample counts.
+The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We report downstream scores for the two full-budget checkpoints. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. All local tasks use zero demonstrations. Appendix~\ref{app:evaluation} gives the scoring rules and sample counts.
 
 \subsection{Full-budget results}
 \label{sec:full}
@@ -317,11 +317,7 @@ The two unshared end blocks see every position. The estimate uses the observed t
 \paragraph{Additional published context.}
 Table~\ref{tab:main} focuses on token-choice routing. For context, \citet[Table~3]{bae2025mor} also report fixed-depth recursive models. At \(K=2,3,4\), these models have 167M, 118M and 98M non-embedding parameters, respectively. Their FineWeb NLLs are 2.8079, 2.8466 and 2.8781, and their mean downstream accuracies are 42.6\%, 41.5\% and 41.0\%.
 
-\paragraph{Evaluation inputs and downstream details.}
-The SHA-256 fingerprint of the packed input IDs is
-\begin{center}\footnotesize\ttfamily
-1557bc9580ad33bd07a18e70e5e1a0d73b1baf782143819be6593a9bb2bd83b9
-\end{center}
+\paragraph{Downstream evaluation details.}
 The harness scored 5,153 LAMBADA examples, 10,042 HellaSwag examples, 1,838 PIQA examples, 1,267 WinoGrande examples, 2,376 ARC-Easy examples, 1,172 ARC-Challenge examples and 14,042 MMLU questions across 57 subjects. MMLU weights subjects by sample count. Layer-specific and stage-shared accuracy, respectively, was 51.52\% and 51.81\% on ARC-Easy and 26.02\% and 27.30\% on ARC-Challenge. All differences and family means use unrounded scores.
 
 \paragraph{Training loss, routing and work.}
