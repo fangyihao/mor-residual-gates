@@ -117,7 +117,7 @@ Table~\ref{tab:main} compares the two local runs with published references. Stag
 
 \begin{table}[htbp]
 \centering
-\caption{Published references from \citet[Table~3]{bae2025mor} and our two \(K=3\) runs. The upper panel gives non-embedding parameters (millions), training tokens (billions), work (\(10^{18}\) FLOPs) and FineWeb NLL. Published work follows the authors' convention. Local work estimates count forward operations. The lower panel gives accuracy in percent. Each column uses the published precision. Local means use unrounded scores. Bold marks the better local result when the displayed values differ.}
+\caption{Published results from \citet[Table~3]{bae2025mor} and our two \(K=3\) runs. The upper panel reports non-embedding parameters (millions), training tokens (billions), work (\(10^{18}\) FLOPs) and FineWeb NLL. Published work follows the authors' convention. Local estimates count forward operations. The lower panel reports accuracy (\%). We compute local means before rounding to the published precision.}
 \label{tab:main}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
@@ -125,11 +125,11 @@ Table~\ref{tab:main} compares the two local runs with published references. Stag
 Model & Parameters & Tokens & Work & FineWeb \(\downarrow\)\\
 \midrule
 Vanilla \citep{bae2025mor} & 315 & 20 & 16.5 & 2.7824\\
-Fixed-depth recursive, \(K=3\) \citep{bae2025mor} & 118 & 20 & 16.5 & 2.8466\\
+Fixed-depth recursive, \(K=3\) \citep{bae2025mor} & 118 & 20 & 16.5 & \textbf{2.8466}\\
 Token-choice MoR, \(K=3\) \citep{bae2025mor} & 118 & 30 & 16.5 & 2.9163\\
 \midrule
 Layer-specific ReZero & 118 & 30 & 18.3 & 2.8679\\
-Stage-shared ReZero & 118 & 30 & 18.2 & \textbf{2.8615}\\
+Stage-shared ReZero & 118 & 30 & 18.2 & 2.8615\\
 \bottomrule
 \end{tabular*}
 
@@ -140,14 +140,18 @@ Model & LD & HS & PQ & WG & ARC & MMLU & Mean \(\uparrow\)\\
 \midrule
 \multicolumn{8}{@{}l}{\emph{Published results from Bae et al.}}\\
 Vanilla & 32.0 & 37.8 & 65.6 & 50.5 & 39.6 & 28.0 & 42.3\\
-Fixed-depth recursive & 29.8 & 35.9 & 65.0 & 52.3 & 39.0 & 27.2 & 41.5\\
+Fixed-depth recursive & \textbf{29.8} & \textbf{35.9} & 65.0 & \textbf{52.3} & 39.0 & \textbf{27.2} & \textbf{41.5}\\
 Token-choice MoR & 27.6 & 34.1 & 63.8 & 50.6 & 37.4 & 26.8 & 40.0\\
 \midrule
 \multicolumn{8}{@{}l}{\emph{Local zero-shot results, seed 1234}}\\
-Layer-specific ReZero & \textbf{28.0} & \textbf{35.3} & \textbf{65.9} & 50.5 & 38.8 & 27.2 & 41.0\\
-Stage-shared ReZero & 27.8 & 35.2 & 65.3 & \textbf{52.2} & \textbf{39.6} & 27.2 & \textbf{41.2}\\
+Layer-specific ReZero & 28.0 & 35.3 & \textbf{65.9} & 50.5 & 38.8 & \textbf{27.2} & 41.0\\
+Stage-shared ReZero & 27.8 & 35.2 & 65.3 & 52.2 & \textbf{39.6} & \textbf{27.2} & 41.2\\
 \bottomrule
 \end{tabular*}
+\par\smallskip
+\begin{minipage}{\linewidth}\footnotesize
+\emph{Note.} Bold marks the lowest NLL and highest accuracies among the four recursive models with 118M non-embedding parameters, including ties after rounding. We exclude Vanilla from this ranking because it uses no recursion and has 315M non-embedding parameters. We include it as a larger reference model.
+\end{minipage}
 \end{table}
 
 Layer-specific gates lead on four families before rounding, including MMLU (27.21\% versus 27.16\%). Each lead is below 0.60 percentage points. The shared model gains 1.74 points on WinoGrande and 0.79 on ARC, giving it the higher mean. Both models assign about one third of tokens to each exit in the last interval.
