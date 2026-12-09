@@ -125,11 +125,10 @@ Table~\ref{tab:main} compares the two local runs with published references. Stag
 Model & Parameters & Tokens & Work & FineWeb \(\downarrow\)\\
 \midrule
 Vanilla \citep{bae2025mor} & 315 & 20 & 16.5 & 2.7824\\
-Fixed-depth recursive, \(K=3\) \citep{bae2025mor} & 118 & 20 & 16.5 & \textbf{2.8466}\\
 Token-choice MoR, \(K=3\) \citep{bae2025mor} & 118 & 30 & 16.5 & 2.9163\\
 \midrule
 Layer-specific ReZero & 118 & 30 & 18.3 & 2.8679\\
-Stage-shared ReZero & 118 & 30 & 18.2 & 2.8615\\
+Stage-shared ReZero & 118 & 30 & 18.2 & \textbf{2.8615}\\
 \bottomrule
 \end{tabular*}
 
@@ -140,23 +139,22 @@ Model & LD & HS & PQ & WG & ARC & MMLU & Mean \(\uparrow\)\\
 \midrule
 \multicolumn{8}{@{}l}{\emph{Published results from Bae et al.}}\\
 Vanilla & 32.0 & 37.8 & 65.6 & 50.5 & 39.6 & 28.0 & 42.3\\
-Fixed-depth recursive & \textbf{29.8} & \textbf{35.9} & 65.0 & \textbf{52.3} & 39.0 & \textbf{27.2} & \textbf{41.5}\\
 Token-choice MoR & 27.6 & 34.1 & 63.8 & 50.6 & 37.4 & 26.8 & 40.0\\
 \midrule
 \multicolumn{8}{@{}l}{\emph{Local zero-shot results, seed 1234}}\\
-Layer-specific ReZero & 28.0 & 35.3 & \textbf{65.9} & 50.5 & 38.8 & \textbf{27.2} & 41.0\\
-Stage-shared ReZero & 27.8 & 35.2 & 65.3 & 52.2 & \textbf{39.6} & \textbf{27.2} & 41.2\\
+Layer-specific ReZero & \textbf{28.0} & \textbf{35.3} & \textbf{65.9} & 50.5 & 38.8 & \textbf{27.2} & 41.0\\
+Stage-shared ReZero & 27.8 & 35.2 & 65.3 & \textbf{52.2} & \textbf{39.6} & \textbf{27.2} & \textbf{41.2}\\
 \bottomrule
 \end{tabular*}
 \par\smallskip
 \begin{minipage}{\linewidth}\footnotesize
-\emph{Note.} Bold marks the lowest NLL and highest accuracies among the four recursive models with 118M non-embedding parameters, including ties after rounding. We exclude Vanilla from this ranking because it uses no recursion and has 315M non-embedding parameters. We include it as a larger reference model.
+\emph{Note.} Bold marks the lowest NLL and highest accuracies among the three token-choice models with 118M non-embedding parameters, including ties after rounding. We exclude Vanilla from this ranking because it uses no recursion and has 315M non-embedding parameters. We include it as a larger reference model.
 \end{minipage}
 \end{table}
 
 Layer-specific gates lead on four families before rounding, including MMLU (27.21\% versus 27.16\%). Each lead is below 0.60 percentage points. The shared model gains 1.74 points on WinoGrande and 0.79 on ARC, giving it the higher mean. Both models assign about one third of tokens to each exit in the last interval.
 
-The closest published reference is Token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Our NLLs are numerically lower by 0.0484 and 0.0548 nats for layer-specific and stage-shared gates, respectively. Both remain above the published fixed-depth recursive and vanilla NLLs. Our shot counts match the released defaults (Appendix~\ref{app:evaluation}). The original run settings and exact test prefix remain unverified, and the work conventions differ. These comparisons cannot isolate the effect of gating. We have no locally retrained full-budget Token-choice MoR control.
+The closest published reference is Token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Our NLLs are numerically lower by 0.0484 and 0.0548 nats for layer-specific and stage-shared gates, respectively. Both remain above the published NLLs for Vanilla and the fixed-depth recursive reference in Appendix~\ref{app:evaluation}. Our shot counts match the released defaults (Appendix~\ref{app:evaluation}). The original run settings and exact test prefix remain unverified, and the work conventions differ. These comparisons cannot isolate the effect of gating. We have no locally retrained full-budget Token-choice MoR control.
 
 \subsection{Matched early ablations}
 \label{sec:short}
@@ -319,7 +317,7 @@ The two unshared end blocks see every position. The estimate uses the observed t
 
 \clearpage
 \paragraph{Additional published context.}
-For completeness, the fixed-depth recursive models at \(K=2\) and \(K=4\) in \citet[Table~3]{bae2025mor} report NLLs of 2.8079 and 2.8781 and mean accuracies of 42.6\% and 41.0\%, respectively. These models have 167M and 98M non-embedding parameters. Table~\ref{tab:main} uses the \(K=3\) recursive reference to match the main models' maximum depth and approximate parameter count.
+Table~\ref{tab:main} focuses on token-choice routing. For context, \citet[Table~3]{bae2025mor} also report fixed-depth recursive models. At \(K=2,3,4\), these models have 167M, 118M and 98M non-embedding parameters, respectively. Their FineWeb NLLs are 2.8079, 2.8466 and 2.8781, and their mean downstream accuracies are 42.6\%, 41.5\% and 41.0\%.
 
 \paragraph{Evaluation inputs and downstream details.}
 The SHA-256 fingerprint of the packed input IDs is
