@@ -117,6 +117,20 @@ Repeat the original command to resume training. Use `--train-only` to defer eval
 
 The default output `paper_mor_token_fineweb.paper.md` contains the reported MoR row and the local means, sample standard deviations, seed counts and measured training tokens. The adjacent `.paper.json` includes per-seed results, paired differences, trainable gate counts, executed token-layers and differences from the released training recipe. The short panel also writes `paper_mor_token_fineweb.step-512.ablations.csv` with one row per depth, seed and method. Its signed `nll_minus_native` pairs each method with a native run at the same depth, seed, step and measured training-token count. Negative values favor the method. A missing match leaves the field blank. The adjacent `.data.json` records the held-out token fingerprint. Use the full-budget paired results for end-of-training claims. The native baseline in the report is the published measurement. Optionally rescore the authors’ weights with `--author-checkpoint` to check for evaluation differences without training a baseline. Comparisons against published MoR describe the overall method difference. Comparing the two ReZero variants isolates gate sharing. To measure the contribution of adding a gate under identical writeback, include a fixed full-strength control in a separate ablation.
 
+#### Evaluate downstream tasks on ablation checkpoints
+
+By default the short panel scores FineWeb only. To run the same downstream tasks as the main comparison on all 15 saved step-512 checkpoints for seed 1234, run
+
+```bash
+bash scripts/run_npu.sh all 0 --paper-comparison --seeds 1234 \
+  --ablations-only --ablation-steps 512 --eval-only \
+  --evaluate-ablations --downstream-only
+```
+
+`--eval-only` skips training. `--evaluate-ablations` enables downstream scoring at the requested ablation step, including the early checkpoints of the two main models. `--downstream-only` skips FineWeb and leaves existing NLL files and paper reports untouched. Omit it to compute both NLL and downstream scores. Omit `--ablations-only` and keep `--ablation-steps 512` to include the full-budget models as well. Repeat any training overrides used for the saved runs.
+
+The downstream evaluator uses the first listed device and writes results after each model. With the settings above, the results go to `paper_mor_token_fineweb.step-512.benchmarks.json`. In a combined run, the full-budget scores go to `paper_mor_token_fineweb.full-step-14161.benchmarks.json`. Report the short-run scores separately from the full-budget comparison.
+
 #### Plot training and recursion dynamics
 
 Every pretraining run writes `results/pretrain/<run>/training_metrics.jsonl` on global rank zero. Each line is one JSON object containing the optimizer step, event type, and recorded metrics. To follow the layer-specific main run for seed 1234, run

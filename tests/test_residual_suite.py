@@ -56,10 +56,15 @@ with Path(os.environ["CALLS"]).open("a") as stream:
     print(json.dumps([Path(sys.argv[0]).name, args, os.environ.get("CUDA_VISIBLE_DEVICES")]), file=stream)
 if "recursive.residual.mode=" + os.environ.get("FAIL_MODE", "none") in args:
     sys.exit(37)
+if "scripts/paper_benchmarks.py" in args:
+    assert os.environ["ASCEND_RT_VISIBLE_DEVICES"] == "0"
+    Path(args[args.index("--output") + 1]).write_text("{}")
 if "evaluate_fineweb_test.py" in args:
     names = args[args.index("--exp_names") + 1:args.index("--sample_number")]
     path = Path(args[args.index("--output_file") + 1])
     path.write_text(json.dumps(dict.fromkeys(names, 3.0)))
+    if "--data-manifest" in args:
+        path.with_suffix(".data.json").write_text(json.dumps(dict.fromkeys(names, {"packed_sequences": 4})))
     for name in ([] if "--checkpoint-dirs" in args else names):
         run = Path("results/pretrain") / name
         run.mkdir(parents=True, exist_ok=True)
@@ -205,6 +210,60 @@ def test_matched_evaluation_only(launch):
     assert len(full[full.index("--exp_names") + 1:full.index("--sample_number")]) == 2
     assert all(Path(path).name == "ablation-step-4" for path in early[early.index("--checkpoint-dirs") + 1:-1])
     assert full[full.index("--output_file") + 1].endswith("paper.full-step-11.json")
+
+
+@pytest.mark.parametrize("options,expected", [
+    (["--ablations-only"], ["nll"]),
+    (["--ablations-only", "--evaluate-ablations", "--downstream-only"], ["short"]),
+    (["--ablation-steps", "512", "--evaluate-ablations"], ["nll", "short", "nll", "full"]),
+    (["--ablation-steps", "512", "--downstream-only"], ["full"]),
+])
+def test_paper_downstream_selection(launch, options, expected):
+    from omegaconf import OmegaConf
+
+    runs = plan("paper_mor", ["attn_implementation=sdpa"], [1234], 512)
+    for run in runs:
+        directory = launch.repo / "results/pretrain" / run.directory
+        snapshot = directory / "ablation-step-512"
+        snapshot.mkdir(parents=True)
+        OmegaConf.save(run.config, directory / "training_config.yaml", resolve=True)
+        (snapshot / "model.safetensors").write_bytes(b"early")
+        (snapshot / "trainer_state.json").write_text('{"global_step":512,"log_history":[]}')
+        if run.config.recursive.num_recursion == 3 and run.mode in ("rezero", "rezero_stage"):
+            (directory / "model.safetensors").write_bytes(b"final")
+            (directory / "trainer_state.json").write_text('{"global_step":14161,"log_history":[]}')
+
+    result, calls = launch("npu", ["--paper-comparison", "--seeds", "1234", "--eval-only", *options])
+    assert result.returncode == 0, result.stderr
+    observed = []
+    for _, argv, _ in calls:
+        if "evaluate_fineweb_test.py" in argv:
+            observed.append("nll")
+            continue
+        assert argv[0] == "scripts/paper_benchmarks.py"
+        weights = [Path(p) for p in argv[argv.index("--weights") + 1:argv.index("--output")]]
+        output = Path(argv[argv.index("--output") + 1])
+        if output.name == "paper_mor_token_fineweb.step-512.benchmarks.json":
+            observed.append("short")
+            assert len(weights) == 15 and all(p.name == "ablation-step-512" for p in weights)
+        else:
+            observed.append("full")
+            assert output.name == "paper_mor_token_fineweb.full-step-14161.benchmarks.json"
+            assert len(weights) == 2 and all(p.name.startswith("paper_mor_token_k3_rezero") for p in weights)
+    assert observed == expected
+    if "--downstream-only" in options:
+        assert all(p.name.endswith(".benchmarks.json") for p in launch.repo.glob("paper_mor_token*"))
+
+
+@pytest.mark.parametrize("options", [
+    ["--evaluate-ablations"],
+    ["--ablations-only", "--downstream-only"],
+    ["--downstream-only", "--nll-only"],
+    ["--train-only", "--ablations-only", "--evaluate-ablations"],
+])
+def test_incompatible_downstream_options(launch, options):
+    result, calls = launch("npu", ["--paper-comparison", *options])
+    assert result.returncode == 2 and not calls
 
 
 def test_reject_latest_as_missing_ablation(tmp_path, monkeypatch):

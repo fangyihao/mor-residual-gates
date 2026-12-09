@@ -198,6 +198,10 @@ def main():
     parser.add_argument("--author-checkpoint", type=Path, help="also score the authors’ released Table 3 K=3 MoR weight directory")
     parser.add_argument("--benchmark-shots", help="override released harness shot counts, e.g. mmlu_continuation=5")
     parser.add_argument("--nll-only", action="store_true", help="skip the downstream benchmarks in the paper comparison")
+    parser.add_argument("--evaluate-ablations", action="store_true",
+                        help="also score downstream tasks at the short paper ablation step")
+    parser.add_argument("--downstream-only", action="store_true",
+                        help="skip FineWeb and write only benchmark JSON during evaluation (use --eval-only to skip training)")
     parser.add_argument("--ablation-steps", type=int, metavar="S",
                         help="stop auxiliary runs at S optimizer updates and score all modes at S")
     parser.add_argument("--ablation-ks", type=seed_list, metavar="K,...",
@@ -217,10 +221,17 @@ def main():
     args = parser.parse_intermixed_args()
     if args.ablations_only and args.ablation_steps is None:
         args.ablation_steps = 512
-    if (args.nll_only or args.author_checkpoint or args.benchmark_shots) and not args.paper_comparison:
+    if (args.nll_only or args.author_checkpoint or args.benchmark_shots or
+            args.evaluate_ablations or args.downstream_only) and not args.paper_comparison:
         parser.error("Paper evaluation options require --paper-comparison")
-    if args.ablations_only and (args.benchmark_shots or args.author_checkpoint):
-        parser.error("--benchmark-shots and --author-checkpoint apply to the full-budget evaluation")
+    if (args.evaluate_ablations or args.downstream_only) and (args.train_only or args.nll_only):
+        parser.error("Downstream evaluation is incompatible with --train-only or --nll-only")
+    if args.evaluate_ablations and args.ablation_steps is None:
+        parser.error("--evaluate-ablations requires --ablation-steps or --ablations-only")
+    if args.ablations_only and args.author_checkpoint:
+        parser.error("--author-checkpoint applies to the full-budget evaluation")
+    if args.ablations_only and (args.benchmark_shots or args.downstream_only) and not args.evaluate_ablations:
+        parser.error("Add --evaluate-ablations to score downstream tasks with --ablations-only")
     if args.benchmark_shots:
         from scripts.paper_benchmarks import shot_overrides
         try:
@@ -300,7 +311,7 @@ def main():
         return
 
     panels = []
-    if args.ablation_steps:
+    if args.ablation_steps and (not args.downstream_only or args.evaluate_ablations):
         panels.append((args.ablation_steps, [r for r in runs if r.config.get("ablation_checkpoint_step") == args.ablation_steps], output, False))
     long_runs = [run for run in runs if training_target(run.config) > (args.ablation_steps or 0)]
     if long_runs:
@@ -327,7 +338,8 @@ def main():
                     parser.error(f"{directory} has a different training recipe. Repeat the original training overrides.")
             selected.append(replace(run, weights=weights))
         if selected:
-            print(f"Evaluating {len(selected)} runs at optimizer step {step} -> {destination}", flush=True)
+            target = destination.with_suffix(".benchmarks.json") if args.downstream_only else destination
+            print(f"Evaluating {len(selected)} runs at optimizer step {step} -> {target}", flush=True)
             evaluate(selected, args, destination, paper_final=paper_final)
             evaluated = True
     if not evaluated:
@@ -359,25 +371,28 @@ def evaluate(runs, args, output, paper_final=False):
     scoring = ["--checkpoint-dirs", *weights] if weights else ["--latest-saved"]
     if args.paper_comparison:
         scoring.extend(["--exp-labels", *labels, "--data-manifest", str(output.with_suffix(".data.json"))])
-    subprocess.run([*evaluate, "--exp_names", *sources, "--sample_number", str(args.sample_number),
-                    "--output_file", str(output), *scoring, *native_option, "--strict"], cwd=ROOT, env=env, check=True)
+    if not args.downstream_only:
+        subprocess.run([*evaluate, "--exp_names", *sources, "--sample_number", str(args.sample_number),
+                        "--output_file", str(output), *scoring, *native_option, "--strict"], cwd=ROOT, env=env, check=True)
     if args.backend == "npu" and int(env.get("NNODES", "1")) > 1 and int(env["NODE_RANK"]) != 0:
+        return
+    benchmark_file = output.with_suffix(".benchmarks.json")
+    if (paper_final or args.evaluate_ablations) and not args.nll_only:
+        first_device = args.devices.split(",")[0]
+        if args.backend == "npu":
+            env.update(MOR_DEVICE="npu", ASCEND_RT_VISIBLE_DEVICES=first_device, ACCELERATE_USE_CPU="false")
+        else:
+            env["CUDA_VISIBLE_DEVICES"] = first_device
+        print(f"Writing downstream scores to {benchmark_file}", flush=True)
+        subprocess.run([sys.executable, "scripts/paper_benchmarks.py", "--runs", *sources, "--labels", *labels,
+                        "--weights", *weights, "--output", str(benchmark_file), *native_option,
+                        *(["--shots", args.benchmark_shots] if args.benchmark_shots else [])],
+                       cwd=ROOT, env=env, check=True)
+    if args.downstream_only:
         return
     if paper_final:
         from scripts.paper_comparison import write_report
-        downstream = {}
-        if not args.nll_only:
-            first_device = args.devices.split(",")[0]
-            if args.backend == "npu":
-                env.update(MOR_DEVICE="npu", ASCEND_RT_VISIBLE_DEVICES=first_device, ACCELERATE_USE_CPU="false")
-            else:
-                env["CUDA_VISIBLE_DEVICES"] = first_device
-            benchmark_file = output.with_suffix(".benchmarks.json")
-            subprocess.run([sys.executable, "scripts/paper_benchmarks.py", "--runs", *sources, "--labels", *labels,
-                            "--weights", *weights, "--output", str(benchmark_file), *native_option,
-                            *(["--shots", args.benchmark_shots] if args.benchmark_shots else [])],
-                           cwd=ROOT, env=env, check=True)
-            downstream = json.loads(benchmark_file.read_text())
+        downstream = {} if args.nll_only else json.loads(benchmark_file.read_text())
         write_report(ROOT, runs, output, downstream, args.author_checkpoint)
     losses = json.loads(output.read_text())
     observations = []
