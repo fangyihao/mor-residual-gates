@@ -146,12 +146,24 @@ def test_normalized_choice_uses_utf8_bytes_only_when_requested():
     assert ConfigurableTask.process_results(task, {}, results)["acc_norm"] == 0
 
 
-def test_fewshot_override_reaches_every_mmlu_continuation_subject(monkeypatch):
-    from datasets import Dataset, DatasetDict
+def test_fewshot_override_reaches_every_mmlu_continuation_subject(monkeypatch, tmp_path):
+    from datasets import Dataset
     from lm_eval.tasks import TaskManager, get_task_dict
 
     data = Dataset.from_list([{"question": "Which?", "choices": ["a", "b", "c", "d"], "answer": 0}])
-    monkeypatch.setattr("datasets.load_dataset", lambda *args, **kwargs: DatasetDict({"test": data, "dev": data}))
+    monkeypatch.setattr("datasets.config.HF_DATASETS_CACHE", tmp_path / "cache")
+    splits = ("test", "validation", "dev")
+    for split in splits:
+        data.to_parquet(str(tmp_path / f"{split}-00000-of-00001.parquet"))
+    requested = set()
+
+    def download(repo_id, filename, *, repo_type, revision, local_files_only):
+        assert repo_id == "hails/mmlu_no_train" and repo_type == "dataset"
+        assert revision == "b2e1ec9aa795adafe68e8e983248dbd4b52a1c60"
+        requested.add(filename)
+        return str(tmp_path / filename.split("/")[1])
+
+    monkeypatch.setattr("huggingface_hub.hf_hub_download", download)
     tree = get_task_dict([{"task": "mmlu_continuation", "num_fewshot": 1}], TaskManager())
 
     def subjects(group):
@@ -162,6 +174,7 @@ def test_fewshot_override_reaches_every_mmlu_continuation_subject(monkeypatch):
                 yield node.get_config("num_fewshot")
 
     assert list(subjects(tree)) == [1] * 57
+    assert len(requested) == 57 * len(splits)
 
 
 @pytest.mark.parametrize("router", ["token", "expert"])
