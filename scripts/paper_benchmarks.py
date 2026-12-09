@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 from statistics import mean
 import sys
@@ -85,8 +86,11 @@ def main():
     parser.add_argument("--labels", nargs="+")
     parser.add_argument("--native-mor-label", help="load the native MoR architecture for this external checkpoint label")
     parser.add_argument("--shots", type=shot_overrides)
+    parser.add_argument("--benchmark-data-dir", type=Path, help="local dataset snapshots from prepare_paper_data.py")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.benchmark_data_dir:
+        os.environ["MOR_BENCHMARK_DIR"] = str(args.benchmark_data_dir.resolve())
     labels = args.labels or args.runs
     if len(labels) != len(args.runs) or len(set(labels)) != len(labels) or len(args.runs) != len(args.weights):
         parser.error("Pass one checkpoint per run")
@@ -94,7 +98,13 @@ def main():
         parser.error("--native-mor-label must match a result label")
     results = {}
     for name, label, weights in zip(args.runs, labels, args.weights, strict=True):
-        results[label] = score(ROOT / "results/pretrain" / name, weights, args.shots, native_mor=label == args.native_mor_label)
+        try:
+            results[label] = score(ROOT / "results/pretrain" / name, weights, args.shots, native_mor=label == args.native_mor_label)
+        except (ConnectionError, FileNotFoundError) as exc:
+            exc.add_note("For offline benchmarks run python scripts/prepare_paper_data.py DIR on a connected "
+                         "host, copy DIR and pass --benchmark-data-dir DIR. Retry the paper suite with "
+                         "--eval-only --reuse-fineweb to keep finished FineWeb panels.")
+            raise
         temporary = args.output.with_suffix(".tmp")
         temporary.write_text(json.dumps(results, indent=2, allow_nan=False) + "\n")
         temporary.replace(args.output)

@@ -1,8 +1,10 @@
 import abc
 import ast
 import logging
+import os
 import random
 import re
+from pathlib import Path
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import asdict, dataclass
@@ -923,8 +925,17 @@ class ConfigurableTask(Task):
                     )
 
     def download(self, dataset_kwargs: Optional[Dict[str, Any]] = None) -> None:
+        path = self.DATASET_PATH
+        if root := os.environ.get("MOR_BENCHMARK_DIR"):
+            directory = Path(root, path).resolve()
+            if not directory.is_dir():
+                raise FileNotFoundError(
+                    f"Missing local benchmark {directory}. Run scripts/prepare_paper_data.py "
+                    "on a connected host and copy the complete directory."
+                )
+            path = str(directory)
         self.dataset = datasets.load_dataset(
-            path=self.DATASET_PATH,
+            path=path,
             name=self.DATASET_NAME,
             **dataset_kwargs if dataset_kwargs is not None else {},
         )

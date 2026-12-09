@@ -235,8 +235,10 @@ def evaluate_model(exp_name: str, global_sample_number: int, state=None, attn_im
     if count == 0:
         return None
     if data_manifest is not None and state.is_main_process:
+        from scripts.paper_comparison import weight_digests
         data_manifest.update(packed_sequences=count, sequence_length=cfg.max_length,
-                             input_ids_sha256=digest.hexdigest(), tokenizer=cfg.tokenizer)
+                             input_ids_sha256=digest.hexdigest(), tokenizer=cfg.tokenizer,
+                             weight_sha256=weight_digests(checkpoint_dir))
     avg_loss = total_loss.item() / count
     if strict and not math.isfinite(avg_loss):
         raise ValueError(f"{exp_name} produced non-finite FineWeb loss {avg_loss}")

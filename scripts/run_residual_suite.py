@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 import csv
 from dataclasses import dataclass, replace
 import json
+import math
 import os
 from pathlib import Path
 from statistics import mean, stdev
@@ -198,6 +199,9 @@ def main():
     parser.add_argument("--author-checkpoint", type=Path, help="also score the authors’ released Table 3 K=3 MoR weight directory")
     parser.add_argument("--benchmark-shots", help="override released harness shot counts, e.g. mmlu_continuation=5")
     parser.add_argument("--nll-only", action="store_true", help="skip the downstream benchmarks in the paper comparison")
+    parser.add_argument("--benchmark-data-dir", type=Path, help="portable local benchmark snapshots from prepare_paper_data.py")
+    parser.add_argument("--reuse-fineweb", action="store_true",
+                        help="reuse matching saved paper NLL panels during --eval-only, scoring missing panels normally")
     parser.add_argument("--ablation-steps", type=int, metavar="S",
                         help="stop auxiliary runs at S optimizer updates and score all modes at S")
     parser.add_argument("--ablation-ks", type=seed_list, metavar="K,...",
@@ -217,8 +221,14 @@ def main():
     args = parser.parse_intermixed_args()
     if args.ablations_only and args.ablation_steps is None:
         args.ablation_steps = 512
-    if (args.nll_only or args.author_checkpoint or args.benchmark_shots) and not args.paper_comparison:
+    if (args.nll_only or args.author_checkpoint or args.benchmark_shots or args.benchmark_data_dir or args.reuse_fineweb) and not args.paper_comparison:
         parser.error("Paper evaluation options require --paper-comparison")
+    if args.reuse_fineweb and not args.eval_only:
+        parser.error("--reuse-fineweb requires --eval-only")
+    if args.benchmark_data_dir:
+        args.benchmark_data_dir = args.benchmark_data_dir.resolve()
+        if not args.benchmark_data_dir.is_dir():
+            parser.error(f"Missing --benchmark-data-dir directory: {args.benchmark_data_dir}")
     if args.ablations_only and (args.benchmark_shots or args.author_checkpoint):
         parser.error("--benchmark-shots and --author-checkpoint apply to the full-budget evaluation")
     if args.benchmark_shots:
@@ -334,6 +344,41 @@ def main():
         parser.error("No saved weights match the requested ablation or full training step.")
 
 
+def reusable_fineweb(output, labels, weights, sample_number, config):
+    """Opt-in recovery for a whole matched panel, including pre-checksum reports."""
+    from scripts.paper_comparison import weight_digests
+
+    manifest = output.with_suffix(".data.json")
+    if not output.is_file() or not manifest.is_file():
+        return False
+    losses = json.loads(output.read_text())
+    data = json.loads(manifest.read_text())
+    error = f"Cannot reuse {output}. Rerun without --reuse-fineweb to recompute this panel."
+    if set(losses) != set(labels) or set(data) != set(labels):
+        raise ValueError(f"Run labels differ. {error}")
+    digests = set()
+    legacy = False
+    for label, path in zip(labels, weights, strict=True):
+        row = data[label]
+        digest = row.get("input_ids_sha256", "")
+        if (not isinstance(losses[label], (int, float)) or not math.isfinite(losses[label])
+                or row.get("packed_sequences") != sample_number or row.get("sequence_length") != config.max_length
+                or row.get("tokenizer") != config.tokenizer or len(digest) != 64
+                or any(c not in "0123456789abcdef" for c in digest)):
+            raise ValueError(f"Invalid or mismatched FineWeb data for {label}. {error}")
+        digests.add(digest)
+        if "weight_sha256" not in row:
+            legacy = True
+        elif not row["weight_sha256"] or row["weight_sha256"] != weight_digests(Path(path)):
+            raise ValueError(f"Checkpoint weights differ for {label}. {error}")
+    if len(digests) != 1:
+        raise ValueError(f"Packed token fingerprints differ. {error}")
+    if legacy:
+        print("Warning: older FineWeb records lack weight hashes. Reuse assumes the original checkpoints are unchanged.", flush=True)
+    print(f"Reusing completed FineWeb scores from {output}", flush=True)
+    return True
+
+
 def evaluate(runs, args, output, paper_final=False):
     env = os.environ.copy()
     if args.backend == "npu":
@@ -359,8 +404,9 @@ def evaluate(runs, args, output, paper_final=False):
     scoring = ["--checkpoint-dirs", *weights] if weights else ["--latest-saved"]
     if args.paper_comparison:
         scoring.extend(["--exp-labels", *labels, "--data-manifest", str(output.with_suffix(".data.json"))])
-    subprocess.run([*evaluate, "--exp_names", *sources, "--sample_number", str(args.sample_number),
-                    "--output_file", str(output), *scoring, *native_option, "--strict"], cwd=ROOT, env=env, check=True)
+    if not (args.reuse_fineweb and reusable_fineweb(output, labels, weights, args.sample_number, runs[0].config)):
+        subprocess.run([*evaluate, "--exp_names", *sources, "--sample_number", str(args.sample_number),
+                        "--output_file", str(output), *scoring, *native_option, "--strict"], cwd=ROOT, env=env, check=True)
     if args.backend == "npu" and int(env.get("NNODES", "1")) > 1 and int(env["NODE_RANK"]) != 0:
         return
     if paper_final:
@@ -375,6 +421,7 @@ def evaluate(runs, args, output, paper_final=False):
             benchmark_file = output.with_suffix(".benchmarks.json")
             subprocess.run([sys.executable, "scripts/paper_benchmarks.py", "--runs", *sources, "--labels", *labels,
                             "--weights", *weights, "--output", str(benchmark_file), *native_option,
+                            *(["--benchmark-data-dir", str(args.benchmark_data_dir)] if args.benchmark_data_dir else []),
                             *(["--shots", args.benchmark_shots] if args.benchmark_shots else [])],
                            cwd=ROOT, env=env, check=True)
             downstream = json.loads(benchmark_file.read_text())

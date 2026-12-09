@@ -77,7 +77,7 @@ Use `--paper-comparison` for the main experiment. It inherits the authors’ rel
 
 The paper preset uses the released linear, softmax token router with load-balancing coefficient 0.1 and router z-loss coefficient `1e-5`. Each token chooses its exit depth when it enters the shared body. To resume an earlier expert-choice paper run or evaluate its checkpoints, append `paper_router=expert` with the original seeds, budget and overrides. Token-choice paper runs use `paper_mor_token_k...` directories. The expert recipe uses the original `paper_mor_k...` directories.
 
-The default trains the two gated methods on seeds 1234, 1235 and 1236 (six full runs) with gradient checkpointing and automatic resume. Prepare the model config, tokenizer and both FineWeb datasets as described in this README. Downstream evaluation also requires access to the benchmark datasets or their local cache. The released harness includes legacy dataset loaders. Use `python -m pip install 'datasets==3.6.0'` to reproduce the loader version tested with this suite.
+The default trains the two gated methods on seeds 1234, 1235 and 1236 (six full runs) with gradient checkpointing and automatic resume. Prepare the model config, tokenizer and both FineWeb datasets as described in this README. Downstream evaluation also requires access to the benchmark datasets or their local cache. The paper tasks use Parquet datasets, including [baber/piqa](https://huggingface.co/datasets/baber/piqa), [Rowan/hellaswag](https://huggingface.co/datasets/Rowan/hellaswag) and [allenai/winogrande](https://huggingface.co/datasets/allenai/winogrande). The prompts, splits, shot settings and metrics are unchanged.
 
 ```bash
 # Train and evaluate the main comparison on eight Ascend NPUs
@@ -116,6 +116,34 @@ To reduce the budget further, specify e.g. `--ablations-only --ablation-steps 25
 Repeat the original command to resume training. Use `--train-only` to defer evaluation, `--eval-only` to score saved checkpoints at the requested step, or `--nll-only` to defer downstream scoring. Repeat the same training overrides in evaluation-only mode. For a separate pilot, use a distinct `name=...` prefix. The optional authors’ checkpoint directory accepts Hugging Face safetensors or PyTorch weights, including shards. Select the fixed-FLOPs K=3 checkpoint for the chosen router from the authors’ release and retain its provenance. The runner records the supplied weight hashes. [Authors’ checkpoint release](https://drive.google.com/drive/folders/1pYKJOu2aBGC-jgoWbfP6T_vqEYtUVxa4?usp=drive_link)
 
 The default output `paper_mor_token_fineweb.paper.md` contains the reported MoR row and the local means, sample standard deviations, seed counts and measured training tokens. The adjacent `.paper.json` includes per-seed results, paired differences, trainable gate counts, executed token-layers and differences from the released training recipe. The short panel also writes `paper_mor_token_fineweb.step-512.ablations.csv` with one row per depth, seed and method. Its signed `nll_minus_native` pairs each method with a native run at the same depth, seed, step and measured training-token count. Negative values favor the method. A missing match leaves the field blank. The adjacent `.data.json` records the held-out token fingerprint. Use the full-budget paired results for end-of-training claims. The native baseline in the report is the published measurement. Optionally rescore the authors’ weights with `--author-checkpoint` to check for evaluation differences without training a baseline. Comparisons against published MoR describe the overall method difference. Comparing the two ReZero variants isolates gate sharing. To measure the contribution of adding a gate under identical writeback, include a fixed full-strength control in a separate ablation.
+
+#### Retry downstream evaluation after a Hub or cache error
+
+From the repository root, repeat the original seeds, step counts, output location and training overrides. For the default token-choice comparison with one seed and 512-step ablations, run
+
+```bash
+bash scripts/run_npu.sh all 0,1 --paper-comparison --seeds 1234 \
+  --ablation-steps 512 --eval-only --reuse-fineweb
+```
+
+`--reuse-fineweb` checks the saved loss JSON and matching `.data.json` for each panel. Missing panels are scored normally. The runner checks run labels, sample counts, sequence length, tokenizer and agreement of the saved packed-token fingerprints. New manifests also record checkpoint weight hashes. For older files, use this option only if the checkpoints and validation data are unchanged. Omit the flag to recompute FineWeb. Downstream scoring starts again on the first listed device for the full-budget models. The short panel needs only FineWeb.
+
+If the NPU host cannot access the Hub, run the following once on a connected machine with `huggingface_hub` installed, then copy the entire output directory to the evaluation host. Keep the dataset cards and subdirectories so that named configurations such as the 57 MMLU subjects resolve correctly.
+
+```bash
+python scripts/prepare_paper_data.py ./hf_datasets/paper_benchmarks
+```
+
+On the evaluation host, point the runner at the copied directory. The offline switches assume that the model, tokenizer and any required FineWeb data are already local.
+
+```bash
+HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 \
+bash scripts/run_npu.sh all 0,1 --paper-comparison --seeds 1234 \
+  --ablation-steps 512 --eval-only --reuse-fineweb \
+  --benchmark-data-dir ./hf_datasets/paper_benchmarks
+```
+
+The local option reads each dataset from `<directory>/<owner>/<dataset>` and fails if a required directory is missing. For FineWeb alone, use `--nll-only`. With the combined default budgets, the main results appear in `paper_mor_token_fineweb.full-step-14161.paper.md` and the detailed downstream scores in `paper_mor_token_fineweb.full-step-14161.benchmarks.json`.
 
 #### Plot training and recursion dynamics
 
