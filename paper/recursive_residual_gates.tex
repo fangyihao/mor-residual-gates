@@ -31,7 +31,7 @@ We adapt ReZero \citep{rezero} to scale the residual update of each Transformer 
 
 Does each layer need its own gate? \emph{Layer-and-recursion-specific ReZero} learns one scalar for each layer at each additional recursion step. \emph{Recursion-specific ReZero} shares one scalar across all layers at each additional step.
 
-To assess the benefit of learning the gates, we also test fixed coefficients with the same exit rule. \emph{Uniform scaling} weights all additional passes equally, whereas \emph{normalized power-law scaling} favors earlier passes. At \(K=3\), the weights for passes two and three are \((0.5,0.5)\) under uniform scaling and \((0.6,0.4)\) under power-law scaling.
+To assess the benefit of learning the gates, we also test fixed coefficients with the same exit rule. \emph{Uniform scaling} weights all additional passes equally, whereas \emph{normalized power-law scaling} favors earlier passes.
 
 We train all local models from scratch. After training on 1.07 billion tokens, both ReZero variants achieve lower held-out FineWeb NLL than Token-choice MoR, uniform scaling and power-law scaling at \(K=3,4,6\) (Table~\ref{tab:short}). The advantage over Token-choice MoR grows with depth. The best learned variant improves on power-law scaling by 0.1640, 0.1210 and 0.0750 nats per token at these depths, respectively.
 
