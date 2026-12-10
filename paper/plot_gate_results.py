@@ -132,7 +132,7 @@ def deep_gates(rows, dest):
         matrix.append([rows[6, method][f"epsilon/stage_{j}"] for j in stages])
     fig, ax = plt.subplots(figsize=(7.25, 2.35))
     fig.subplots_adjust(left=.345, right=.98, top=.85, bottom=.02)
-    labels = [f"Block {i}" for i in range(1, 6)] + [METHODS["rezero_stage"], "Uniform", "Power law"]
+    labels = [f"Layer {i}" for i in range(1, 6)] + [METHODS["rezero_stage"], "Uniform", "Power law"]
     ax.text(-1.22, 2, METHODS["rezero"].replace("-specific", "-\nspecific"), ha="right", va="center")
     cmap = LinearSegmentedColormap.from_list("signed", ["#a8491c", "#fffaf4", "#125889"])
     cells(ax, np.array(matrix), labels, [f"Recursion {j}" for j in stages], cmap, (-.5, .5), ".3f", (5, 6))
@@ -150,7 +150,7 @@ def residual_profiles(layer, shared, dest):
                         markerfacecolor="white" if label == "raw" else color, label=f"Recursion {stage}, {label}")
         ax.set_title(title)
         ax.set_xticks(range(1, 11))
-        ax.set_xlabel("Physical block")
+        ax.set_xlabel("Physical layer")
         ax.set_ylim(0, 25)
         ax.grid(axis="y", color="#e1e5e8", lw=.6)
     axes[0].set_ylabel("Residual RMS")
@@ -219,7 +219,7 @@ def main():
     gates.set_ylabel("Gate value")
     gates.set_ylim(-.10, .61)
     gates.legend(frameon=False, fontsize=8, loc="upper left")
-    heat.set_title("C   Final signed coefficients by physical block", loc="left", pad=26)
+    heat.set_title("C   Final signed coefficients by physical layer", loc="left", pad=26)
     values = np.array([[gate(layer[-1], j, i) for i in range(10)] + [gate(shared[-1], j)] for j in (2, 3)])
     cmap = LinearSegmentedColormap.from_list("signed", ["#a8491c", "#fffaf4", "#125889"])
     heat.imshow(values, cmap=cmap, vmin=-.62, vmax=.62, aspect="auto")
