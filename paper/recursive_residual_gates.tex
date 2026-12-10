@@ -46,17 +46,18 @@ ReZero initializes a learnable scalar on a residual transformation to zero \cite
 
 \section{Methodology}
 \subsection{Execution order and notation}
-We use \emph{layer} to mean one complete Transformer decoder block, including self-attention and the feed-forward network. The shared body contains \(B\) physical layers \(F_1,\ldots,F_B\), each with its own weights. Each \emph{recursion step} \(j\in\{1,\ldots,K\}\) applies these layers in order, reusing their weights. Middle-Cycle sharing keeps two layers outside the loop, one before and one after the shared body. Each runs once. The maximum depth \(K\) includes the first pass.
+A \emph{layer} is one complete Transformer decoder block. In MoR's \emph{Middle-Cycle} layout \citep{bae2025mor,upstream}, every token passes through an initial layer, a shared body of \(B\) distinct layers \(F_1,\ldots,F_B\), and a final layer. Only the middle layers repeat. One \emph{recursion step} is a full pass from \(F_1\) through \(F_B\). A token that continues returns to \(F_1\). In our configuration, each \(F_\ell\) reuses its own attention, feed-forward and normalization weights across passes.
 
-For each of the \(T\) positions, the token-choice router reads the token's causal hidden state \(h_t\) on entry to the shared body. A linear router produces \(K\) logits \(z_t\), and a single decision determines its exit depth \(d_t\) and active sets \(A_j\).
+The linear router maps each token's state \(h_t\) after the initial layer to \(K\) logits \(z_t\), where \(K\) is the maximum number of passes, including the first. For positions \(t=1,\ldots,T\), we define the exit depth \(d_t\) and the active set \(A_j\) at pass \(j\) as follows.
 \begin{equation}
   p_t=\operatorname{softmax}(z_t),\qquad
   d_t=\operatorname*{arg\,max}_{1\le r\le K}p_{t,r},\qquad
   A_j=\{t:d_t\ge j\}.
   \label{eq:routing}
 \end{equation}
-All positions enter the first recursion step. The active sets are nested and their sizes depend on the tokens' chosen depths.
-Selected positions return to their original order for causal self-attention. \(X_{\ell,j}\) denotes the matrix of active hidden states entering \(F_\ell\) at this point in the execution order. In particular, the input to layer \(\ell>1\) comes from layer \(\ell-1\) in the \emph{current} recursion step. This distinction is important when mapping a single-layer recurrence to a multi-layer cycle.
+A token exiting after \(d_t\) passes executes \(2+B d_t\) layers. For example, our \(K=3\) model has 12 physical layers, including \(B=10\) middle layers. A token can therefore execute 12, 22 or 32 layers. On the longest path, virtual layers 2, 12 and 22 all use \(F_1\) (counting from one). Our gates preserve its first update at full strength and learn separate scales for its second and third updates.
+
+All tokens enter \(A_1\), and \(A_{j+1}\subseteq A_j\). We preserve token order for causal attention. Let \(X_{\ell,j}\) denote the active states entering \(F_\ell\) on pass \(j\). For \(\ell>1\), these come from \(F_{\ell-1}\) on the same pass.
 
 \subsection{Recursive hidden-state stabilization}
 \label{sec:stabilization}
@@ -375,6 +376,8 @@ S.~Bae, Y.~Kim, R.~Bayat, S.~Kim, J.~Ha, T.~Schuster, A.~Fisch, H.~Harutyunyan, 
 
 \bibitem[MoR authors(2025)]{upstream}
 MoR authors. \href{https://github.com/raymin0223/mixture_of_recursions/tree/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6}{Mixture-of-Recursions code}, revision \code{82c97f2}. See the
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/mor_model/modeling_llama.py#L384-L395}{Middle-Cycle layout},
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/sharing_strategy/llama.py#L275-L311}{weight sharing},
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/mor_model/token_choice_router.py#L265-L306}{token-choice router},
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/util/trainer_pt.py#L904-L915}{training objective},
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/evaluator.py#L274-L279}{shot-count handling}, and
