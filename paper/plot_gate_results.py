@@ -29,10 +29,10 @@ def ablations(archive, dest):
     """Compare logged LM losses at the same update and depth, after warmup."""
     styles = [("uniform", "Uniform", "#58636e", ":"),
               ("power", "Power law", "#0c7167", "-."),
-              ("rezero", "Layer-specific", "#135c91", "-"),
-              ("rezero_stage", "Stage-shared", "#b65420", "--")]
-    fig, axes = plt.subplots(1, 3, figsize=(7.25, 2.64), sharey=True)
-    fig.subplots_adjust(left=.105, right=.972, top=.73, bottom=.23, wspace=.29)
+              ("rezero", METHODS["rezero"], "#135c91", "-"),
+              ("rezero_stage", METHODS["rezero_stage"], "#b65420", "--")]
+    fig, axes = plt.subplots(1, 3, figsize=(7.25, 2.96), sharey=True)
+    fig.subplots_adjust(left=.105, right=.972, top=.68, bottom=.21, wspace=.29)
     for k, ax in zip((3, 4, 6), axes):
         def losses(method):
             name = f"pretrain/paper_mor_token_k{k}_{method}_seed1234/training_metrics.jsonl"
@@ -56,13 +56,13 @@ def ablations(archive, dest):
         ax.set_axisbelow(True)
     axes[0].set_ylabel("LM loss difference (nats)")
     fig.supxlabel("Optimizer step", fontsize=9, y=.035)
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", frameon=False, ncol=5,
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", frameon=False, ncol=3,
                columnspacing=1.15, handletextpad=.5, handlelength=1.9)
     save(fig, dest)
 
 
 METHODS = {"original_mor": "Token-choice MoR", "uniform": "Uniform", "power": "Power law",
-           "rezero": "Layer-specific", "rezero_stage": "Stage-shared"}
+           "rezero": "Layer-and-recursion-specific ReZero", "rezero_stage": "Recursion-specific ReZero"}
 
 
 def short_endpoints(archive):
@@ -107,20 +107,20 @@ def cells(ax, values, labels, columns, cmap, limits, fmt, separators=()):
 
 def exit_map(rows, dest):
     fig, ax = plt.subplots(figsize=(7.25, 3.75))
-    fig.subplots_adjust(left=.295, right=.852, top=.906, bottom=.022)
+    fig.subplots_adjust(left=.436, right=.867, top=.906, bottom=.022)
     values = np.full((15, 6), np.nan)
     for i, ((k, _), row) in enumerate(rows.items()):
         p = [row[f"router/model.layers.1/depth_{j}/exit_fraction"] for j in range(1, k + 1)]
         if not np.isclose(sum(p), 1) or min(p) < 0:
             raise ValueError("Invalid exit fractions")
         values[i, :k] = 100 * np.array(p)
-        ax.text(6.28, i, f"{np.dot(p, np.arange(1, k + 1)):.2f}", ha="center", va="center")
+        ax.text(6.39, i, f"{np.dot(p, np.arange(1, k + 1)):.2f}", ha="center", va="center")
     cmap = LinearSegmentedColormap.from_list("exits", ["#f6fbff", "#a6d3e5", "#387bac", "#10365e"])
     cells(ax, values, list(METHODS.values()) * 3, [f"Exit {j}" for j in range(1, 7)],
           cmap, (0, 55), ".1f", (5, 10))
-    ax.text(6.28, -.80, "Mean depth", ha="center", va="bottom")
+    ax.text(6.39, -.80, "Mean depth", ha="center", va="bottom")
     for i, k in enumerate((3, 4, 6)):
-        ax.text(-3.12, i * 5 + 2, f"$K={k}$", ha="center", va="center", fontsize=11)
+        ax.text(-6.07, i * 5 + 2, f"$K={k}$", ha="center", va="center", fontsize=11)
     save(fig, dest)
 
 
@@ -131,22 +131,23 @@ def deep_gates(rows, dest):
     for method in ("uniform", "power"):
         matrix.append([rows[6, method][f"epsilon/stage_{j}"] for j in stages])
     fig, ax = plt.subplots(figsize=(7.25, 2.35))
-    fig.subplots_adjust(left=.28, right=.98, top=.85, bottom=.02)
-    labels = [f"Layer-specific, block {i}" for i in range(1, 6)] + ["Stage-shared", "Uniform", "Power law"]
+    fig.subplots_adjust(left=.345, right=.98, top=.85, bottom=.02)
+    labels = [f"Block {i}" for i in range(1, 6)] + [METHODS["rezero_stage"], "Uniform", "Power law"]
+    ax.text(-1.22, 2, METHODS["rezero"].replace("-specific", "-\nspecific"), ha="right", va="center")
     cmap = LinearSegmentedColormap.from_list("signed", ["#a8491c", "#fffaf4", "#125889"])
-    cells(ax, np.array(matrix), labels, [f"Stage {j}" for j in stages], cmap, (-.5, .5), ".3f", (5, 6))
+    cells(ax, np.array(matrix), labels, [f"Recursion {j}" for j in stages], cmap, (-.5, .5), ".3f", (5, 6))
     save(fig, dest)
 
 
 def residual_profiles(layer, shared, dest):
     fig, axes = plt.subplots(1, 2, figsize=(7.25, 3.15), sharey=True)
     fig.subplots_adjust(left=.085, right=.975, top=.76, bottom=.17, wspace=.14)
-    for ax, row, title in zip(axes, (layer[-1], shared[-1]), ("Layer-specific", "Stage-shared")):
+    for ax, row, title in zip(axes, (layer[-1], shared[-1]), (METHODS["rezero"], METHODS["rezero_stage"])):
         for stage, color in [(2, "#135c91"), (3, "#b65420")]:
             for field, label, style in [("raw_update_rms", "raw", "--o"), ("update_rms", "applied", "-s")]:
                 rms = [row[f"hidden/model.layers.1.block_list.{stage - 1}.{i}/{field}"] for i in range(10)]
                 ax.plot(range(1, 11), rms, style, color=color, lw=1.35, ms=4,
-                        markerfacecolor="white" if label == "raw" else color, label=f"Stage {stage}, {label}")
+                        markerfacecolor="white" if label == "raw" else color, label=f"Recursion {stage}, {label}")
         ax.set_title(title)
         ax.set_xticks(range(1, 11))
         ax.set_xlabel("Physical block")
@@ -162,11 +163,11 @@ def spike_window(layer, shared, dest):
     fig, axes = plt.subplots(1, 3, figsize=(7.25, 2.72))
     fig.subplots_adjust(left=.065, right=.978, top=.71, bottom=.23, wspace=.34)
     series = [("lm_loss", "LM loss (nats)", 1), ("grad_norm", "Gradient norm", 1),
-              ("router/model.layers.1/depth_3/exit_fraction", "Exit at stage 3 (%)", 100)]
+              ("router/model.layers.1/depth_3/exit_fraction", "Exit at depth 3 (%)", 100)]
     for ax, (key, title, scale) in zip(axes, series):
         ax.axvline(9660, lw=.9, ls=":", color="#495865")
-        for rows, label, color, style in [(layer, "Layer-specific", "#135c91", "-o"),
-                                          (shared, "Stage-shared", "#b65420", "--s")]:
+        for rows, label, color, style in [(layer, METHODS["rezero"], "#135c91", "-o"),
+                                          (shared, METHODS["rezero_stage"], "#b65420", "--s")]:
             window = [r for r in rows if 9600 <= r["step"] <= 9720]
             ax.plot([r["step"] for r in window], [scale * r[key] for r in window],
                     style, lw=1.35, ms=3.3, color=color, label=label)
@@ -205,16 +206,16 @@ def main():
         ax.grid(axis="y", color="#e1e5e8", lw=.6)
         ax.set_axisbelow(True)
     loss.set_title("A   Training language-model loss", loc="left")
-    loss.plot(x, [r["lm_loss"] for r in layer], color=blue, lw=1.7, label="Layer-specific")
-    loss.plot(y, [r["lm_loss"] for r in shared], color=orange, lw=1.2, ls="--", label="Stage-shared")
+    loss.plot(x, [r["lm_loss"] for r in layer], color=blue, lw=1.7, label=METHODS["rezero"])
+    loss.plot(y, [r["lm_loss"] for r in shared], color=orange, lw=1.2, ls="--", label=METHODS["rezero_stage"])
     loss.set_ylabel("Loss (nats)")
     loss.legend(frameon=False, fontsize=8, loc="upper right")
     peak = next(i for i, r in enumerate(layer) if r["step"] == 9660)
     loss.annotate("Step 9,660", (x[peak], layer[peak]["lm_loss"]), xytext=(1.05, 5.8),
                   fontsize=8, color=blue, arrowprops={"arrowstyle": "->", "color": blue, "lw": .9})
-    gates.set_title("B   Stage-shared coefficients", loc="left")
+    gates.set_title("B   Recursion-specific ReZero gates", loc="left")
     for stage, color, style in [(2, "#0c7167", "-"), (3, "#76509a", "--")]:
-        gates.plot(y, [gate(r, stage) for r in shared], color=color, ls=style, lw=1.65, label=f"Stage {stage}")
+        gates.plot(y, [gate(r, stage) for r in shared], color=color, ls=style, lw=1.65, label=f"Recursion {stage}")
     gates.set_ylabel("Gate value")
     gates.set_ylim(-.10, .61)
     gates.legend(frameon=False, fontsize=8, loc="upper left")
@@ -223,7 +224,7 @@ def main():
     cmap = LinearSegmentedColormap.from_list("signed", ["#a8491c", "#fffaf4", "#125889"])
     heat.imshow(values, cmap=cmap, vmin=-.62, vmax=.62, aspect="auto")
     heat.set_xticks(range(11), [str(i) for i in range(1, 11)] + ["Shared"])
-    heat.set_yticks([0, 1], ["Stage 2", "Stage 3"])
+    heat.set_yticks([0, 1], [r"$j=2$", r"$j=3$"])
     heat.xaxis.tick_top()
     heat.tick_params(length=0, pad=5)
     for edge in heat.spines.values():
