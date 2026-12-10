@@ -123,9 +123,11 @@ Maximum \(K\) & Virtual depth & Body layers \(B\) & Gates \( \alpha_{\ell,j} \) 
 \end{tabular}
 \end{table}
 
-Each optimizer step consumes 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at step 512 (1,073,741,824 tokens each) and the two main runs again at step 14,161 (29,697,769,472 tokens each). Short runs retain the original learning-rate schedule. All runs use the same seed (Appendix~\ref{app:evaluation}), so we report individual scores and paired differences without estimates of variation across seeds.
+Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at step 512 (1,073,741,824 tokens) and both main runs again at step 14,161 (29,697,769,472 tokens). Short runs retain the original learning-rate schedule. We report paired differences for one seed (Appendix~\ref{app:evaluation}).
 
-Within each ablation depth, we match the data recipe, router configuration, learning-rate schedule and input-token budget across all five methods. The \(K=4\) runs use the released 34-layer geometry. At \(K=6\), we divide the 30 interior virtual layers of the \(K=3\) recipe into six visits to five physical layers. Changing \(K\) thus changes the number of independent layers. Even at fixed \(K\), routing and padding can change the executed work. We compare methods within each depth and quantify these workload differences in Appendix~\ref{app:evaluation}.
+We compare methods within each \(K\) because the number of distinct layers varies (Table~\ref{tab:geometry}). We use the released 34-layer layout at \(K=4\) and six passes through five middle layers at \(K=6\).
+
+At fixed \(K\), we match the data, router configuration, learning-rate schedule and input-token budget. The router still determines how many tokens reach each pass. We pad nonempty sequences to the largest active token count in the batch. For example, four active tokens split \(3+1\) across two sequences require six positions per layer after padding, whereas a \(2+2\) split requires four. Table~\ref{tab:work} reports token-layer counts per input token, including padding.
 
 \subsection{Evaluation protocol}
 The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We report downstream scores for the two full-budget checkpoints. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. All local tasks use zero demonstrations. Appendix~\ref{app:evaluation} gives the scoring rules and sample counts.
