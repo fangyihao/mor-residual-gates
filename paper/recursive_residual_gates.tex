@@ -94,14 +94,14 @@ All gates start at zero, making each repeated layer an identity mapping. Gates a
 
 \subsection{Uniform and normalized power-law scaling}
 \label{sec:controls}
-Both fixed schedules preserve the first pass and distribute a total coefficient \(\Lambda_R\) across the \(K-1\) possible additional passes. Uniform scaling assigns \(\Lambda_R/(K-1)\) to each pass. Normalized power-law scaling assigns coefficients proportional to \(j^{-\zeta}\), giving earlier passes more weight when \(\zeta>0\). We use \(\Lambda_R=1\) and \(\zeta=1\). Appendix~\ref{app:fixed_recursive_scaling} gives the formulas for both schedules.
+Uniform and normalized power-law scaling preserve the first pass and use fixed residual coefficients for each additional recursion step. These coefficients can vary by recursion step but remain constant throughout training. They sum to \(\Lambda_R\) across the \(K-1\) possible additional passes. Uniform scaling assigns \(\Lambda_R/(K-1)\) to each additional pass. Normalized power-law scaling assigns coefficients proportional to \(j^{-\zeta}\), giving earlier passes more weight when \(\zeta>0\). We use \(\Lambda_R=1\) and \(\zeta=1\). Appendix~\ref{app:fixed_recursive_scaling} gives the formulas.
 
 \section{Evaluation}
 \label{sec:evaluation}
 \subsection{Training and comparison design}
 We train all local models from scratch on the deduplicated FineWeb-Edu subset of the SmolLM corpus \citep{fineweb,smolcorpus}, using the SmolLM-360M backbone configuration \citep{smolconfig}. The main runs follow the released token-choice, recursion-wise cache, Middle-Cycle recipe associated with the \(K=3\) fixed-FLOPs row of MoR Table~3 \citep{bae2025mor}. The initialization argument in Appendix~\ref{app:proof} also applies to a compatible pretrained body. Our experiments test training from scratch.
 
-All five methods use token-choice routing. The original \emph{Token-choice MoR} \citep{bae2025mor,upstream} passes the shared body's output to the next recursion step for continuing tokens. At exit \(d_t\), it returns \(h_t+p_{t,d_t}u_{t,d_t}\), where \(h_t\) is the state entering the shared body and \(u_{t,d_t}\) is its output at exit. Both ReZero variants and both fixed schedules return their final recursive state directly. This removes the language-model gradient through the selected routing probability, leaving auxiliary losses to train the router. Comparisons with Token-choice MoR therefore include a change in the exit rule. Comparisons between learned and fixed scaling hold that rule constant.
+All five methods use token-choice routing. The original \emph{Token-choice MoR} \citep{bae2025mor,upstream} passes the shared body's output to the next recursion step for continuing tokens. At exit \(d_t\), it returns \(h_t+p_{t,d_t}u_{t,d_t}\), where \(h_t\) is the state entering the shared body and \(u_{t,d_t}\) is its output at exit. Both ReZero variants and both fixed scaling methods return their final recursive state directly. This removes the language-model gradient through the selected routing probability, leaving auxiliary losses to train the router. Comparisons with Token-choice MoR therefore include a change in the exit rule. Comparisons between learned and fixed scaling hold that rule constant.
 
 \begin{table}[htbp]
 \centering
@@ -121,7 +121,7 @@ Maximum \(K\) & Virtual depth & Body layers \(B\) & Gates \( \alpha_{\ell,j} \) 
 
 Each optimizer step consumes 1,024 sequences of 2,048 tokens. We evaluate all 15 trajectories after 512 updates (1,073,741,824 tokens each). The two main trajectories also supply their own early checkpoints and reach 14,161 updates (29,697,769,472 tokens each). Early stopping preserves the parent learning-rate schedule. All local runs use the same training seed (Appendix~\ref{app:evaluation}). We report individual measurements and paired differences. With one training seed we cannot estimate variation across seeds.
 
-Within each depth, the five methods share the data recipe, router configuration, schedule and input-token budget. The \(K=4\) runs use the released 34-layer geometry. At \(K=6\), we divide the 30 interior virtual layers of the \(K=3\) recipe into six visits to five physical layers. Changing \(K\) thus changes the number of independent layers. Even at fixed \(K\), routing and padding can change the executed work. We compare methods within each depth and quantify these workload differences in Appendix~\ref{app:evaluation}.
+Within each depth, the five methods share the data recipe, router configuration, learning-rate schedule and input-token budget. The \(K=4\) runs use the released 34-layer geometry. At \(K=6\), we divide the 30 interior virtual layers of the \(K=3\) recipe into six visits to five physical layers. Changing \(K\) thus changes the number of independent layers. Even at fixed \(K\), routing and padding can change the executed work. We compare methods within each depth and quantify these workload differences in Appendix~\ref{app:evaluation}.
 
 \subsection{Evaluation protocol}
 The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We report downstream scores for the two full-budget checkpoints. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. All local tasks use zero demonstrations. Appendix~\ref{app:evaluation} gives the scoring rules and sample counts.
@@ -173,7 +173,7 @@ The closest published reference is Token-choice MoR with recursion-wise caching 
 
 \subsection{Matched early ablations}
 \label{sec:short}
-Both learned variants achieve lower FineWeb NLL than Token-choice MoR and both fixed schedules at each depth (Table~\ref{tab:short}). At step 512, Layer-and-recursion-specific ReZero leads at \(K=3\) and \(K=6\), while Recursion-specific ReZero leads at \(K=4\). At \(K=3\), the early lead of 0.0216 nats reverses by the end of training.
+Both learned variants achieve lower FineWeb NLL than Token-choice MoR, uniform scaling and power-law scaling at each depth (Table~\ref{tab:short}). At step 512, Layer-and-recursion-specific ReZero leads at \(K=3\) and \(K=6\), while Recursion-specific ReZero leads at \(K=4\). At \(K=3\), the early lead of 0.0216 nats reverses by the end of training.
 
 \begin{table}[htbp]
 \centering
@@ -195,11 +195,11 @@ Recursion-specific ReZero & 4.0741 & \(-0.0473\) & \textbf{4.0079} & \(-0.2564\)
 \end{tabular*}
 \end{table}
 
-The NLL of Token-choice MoR rises from 4.1215 to 4.8375 as \(K\) increases, while both gated models remain near 4.01 at \(K=4,6\). Fixed scaling also recovers much of the difference at \(K=6\). In particular, the best learned gate improves on the better fixed schedule (power law) by 0.1640, 0.1210 and 0.0750 nats at \(K=3,4,6\), respectively. Thus the gap to Token-choice MoR widens while the incremental gain over power-law scaling narrows.
+The NLL of Token-choice MoR rises from 4.1215 to 4.8375 as \(K\) increases, while both gated models remain near 4.01 at \(K=4,6\). Fixed scaling also recovers much of the difference at \(K=6\). In particular, the best learned variant improves on power-law scaling by 0.1640, 0.1210 and 0.0750 nats at \(K=3,4,6\), respectively. Thus the gap to Token-choice MoR widens while the incremental gain over power-law scaling narrows.
 
 At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, versus 20.65 and 20.70 for the learned variants. Power-law scaling more closely matches their workload (20.61) and uses the same replacement rule. Appendix~\ref{app:routing} compares routing and coefficients.
 
-Figure~\ref{fig:early} tracks the corresponding training losses. At \(K=3\) the two fixed schedules generally trail Token-choice MoR after warmup. At \(K=6\) all four replacement variants separate from Token-choice MoR early, and the two learned curves track one another closely. These training traces provide context for the held-out endpoint in Table~\ref{tab:short}.
+Figure~\ref{fig:early} tracks the corresponding training losses. At \(K=3\) uniform and power-law scaling generally trail Token-choice MoR after warmup. At \(K=6\) all four replacement variants separate from Token-choice MoR early, and the two learned curves track one another closely. These training traces provide context for the held-out endpoint in Table~\ref{tab:short}.
 
 \begin{figure}[htbp]
 \centering
@@ -216,7 +216,7 @@ Figure~\ref{fig:early} tracks the corresponding training losses. At \(K=3\) the 
 \label{fig:diagnostics}
 \end{figure}
 
-Figure~\ref{fig:diagnostics} shows how the learned coefficients vary across recursion steps. The final shared coefficient is 0.543 at the second visit and 0.187 at the third. Layer-and-recursion-specific ReZero learns a similar ordering in layers 3 through 10. In the first two layers it learns negative coefficients at both additional recursion steps. This reverses the proposed residual in those layers. At \(K=6\), the five shared coefficients at step 512 are \(0.373,\ 0.094,\ 0.010,\ 0.007,\ -0.038\), again showing that a nonnegative schedule would exclude some learned updates.
+Figure~\ref{fig:diagnostics} shows how the learned coefficients vary across recursion steps. The final shared coefficient is 0.543 at the second visit and 0.187 at the third. Layer-and-recursion-specific ReZero learns a similar ordering in layers 3 through 10. In the first two layers it learns negative coefficients at both additional recursion steps. This reverses the proposed residual in those layers. At \(K=6\), the five shared coefficients at step 512 are \(0.373,\ 0.094,\ 0.010,\ 0.007,\ -0.038\), again showing that restricting coefficients to nonnegative values would exclude some learned updates.
 
 The sampled hidden states help interpret the coefficients. For example, at the last logged interval in Layer-and-recursion-specific ReZero, the median raw residual RMS across layers is 14.06 on the second pass and 14.36 on the third pass. The corresponding applied medians are 6.60 and 1.81. The smaller updates on the third pass therefore occur even though the layers propose changes of similar typical magnitude. Figure~\ref{fig:profiles} breaks these measurements down by layer for both models.
 
@@ -228,7 +228,7 @@ Token-choice MoR also differs in how it writes exit states and propagates gradie
 Expert-choice routing warrants separate study because updates can change which tokens continue. Local updates alone cannot establish feature preservation without a pretrained reference. Serving latency and generation quality remain open questions.
 
 \section{Conclusion}
-Both ReZero variants improve early FineWeb NLL over Token-choice MoR and both fixed schedules at all three depths. At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two gates. Longer runs at greater depths and additional seeds could test how broadly the benefits of sharing gates across layers hold.
+Both ReZero variants improve early FineWeb NLL over Token-choice MoR, uniform scaling and power-law scaling at all three depths. At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two gates. Longer runs at greater depths and additional seeds could test how broadly the benefits of sharing gates across layers hold.
 
 
 \clearpage
@@ -257,9 +257,9 @@ Let \(\Lambda_R\ge0\) be the aggregate coefficient mass assigned to the \(K-1\) 
    &=\Lambda_R \frac{j^{-\zeta}}{\sum_{r=2}^{K}r^{-\zeta}},\qquad
      \zeta\ge0,\quad j=2,\ldots,K. \label{eq:normalized_power_scaling}
 \end{align}
-Both schedules satisfy \(\sum_{j=2}^K\epsilon_{\ell,j}=\Lambda_R\). At \(\zeta=0\) the power-law schedule is uniform. For \(K=3\), \(\Lambda_R=1\), and \(\zeta=1\), the uniform coefficients are \((1/2,1/2)\) and the power-law coefficients are \((3/5,2/5)\). For \(K=1\) the set of extra visits is empty. A token exiting early experiences only a prefix of the schedule.
+Both scaling methods satisfy \(\sum_{j=2}^K\epsilon_{\ell,j}=\Lambda_R\). At \(\zeta=0\) normalized power-law scaling reduces to uniform scaling. For \(K=3\), \(\Lambda_R=1\), and \(\zeta=1\), the uniform coefficients are \((1/2,1/2)\) and the power-law coefficients are \((3/5,2/5)\). For \(K=1\) the set of extra visits is empty. For a token exiting at depth \(d_t\), only the coefficients for \(2\le j\le d_t\) apply.
 
-The sum constrains scalar coefficients. Actual displacement depends on the magnitudes and directions of the successive residuals. Neither the compute ratio \(\rho_C\) nor the active-parameter ratio \(\rho_P\) is determined by \(\Lambda_R\). Realized workload depends on the selected positions and the sequence lengths processed by each layer. Learned routing can differ across residual schedules.
+The sum constrains scalar coefficients. Actual displacement depends on the magnitudes and directions of the successive residuals. Neither the compute ratio \(\rho_C\) nor the active-parameter ratio \(\rho_P\) is determined by \(\Lambda_R\). Realized workload depends on the selected positions and the sequence lengths processed by each layer. The choice of residual scaling method can affect the routing decisions learned during training.
 
 \clearpage
 \section{Exit imbalance and update direction after 512 steps}
@@ -276,7 +276,7 @@ All five methods weight the balancing loss by \(0.1\) (Appendix~\ref{app:evaluat
 
 At \(K=6\), Token-choice MoR sends the most tokens to exit one in 45 of 52 logged intervals. In the last interval, 38.3\% exit first and 4.4\% exit last. Equal loads would give 16.7\% per exit (Figure~\ref{fig:exits}).
 
-Token-choice MoR weights the exit state by the selected probability \citep{upstream}. The language-model gradient through this weight could oppose the balancing gradient. We did not measure their alignment. All four residual variants omit this weight, so only auxiliary losses directly train their router parameters. Even the fixed schedules in Figure~\ref{fig:deep} yield nearly uniform exits, so learned gates alone cannot explain the difference.
+Token-choice MoR weights the exit state by the selected probability \citep{upstream}. The language-model gradient through this weight could oppose the balancing gradient. We did not measure their alignment. All four residual variants omit this weight, so only auxiliary losses directly train their router parameters. Both fixed scaling methods in Figure~\ref{fig:deep} yield nearly uniform exits, so learned gates alone cannot explain the difference.
 
 \begin{figure}[!ht]
 \centering
@@ -311,7 +311,7 @@ From step 9,650 to 9,660, Layer-and-recursion-specific ReZero's logged gradient 
 \section{Evaluation and reproducibility details}
 \label{app:evaluation}
 \paragraph{Data, optimizer and router.}
-We use training seed 1234 for all 15 local trajectories, including both full-budget runs in Table~\ref{tab:main}. We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The warmup--stable--decay schedule warms up for 86 updates. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
+We use training seed 1234 for all 15 local trajectories, including both full-budget runs in Table~\ref{tab:main}. We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
 
 The released linear token router uses softmax probabilities with temperature one and no routing warmup. Let \(f_r\) be the fraction of tokens assigned exit \(r\), and \(\bar p_r\) the mean predicted probability for exit \(r\) across all tokens. The load-balancing term is \(K\sum_{r=1}^{K} f_r\bar p_r\). The router z-loss averages \(\bigl(\log\sum_{r=1}^{K}\exp z_{t,r}\bigr)^2\) over tokens. The training objective adds these terms to next-token cross-entropy with coefficients \(0.1\) and \(10^{-5}\), respectively. Forward workload counts exclude backward recomputation from gradient checkpointing.
 
