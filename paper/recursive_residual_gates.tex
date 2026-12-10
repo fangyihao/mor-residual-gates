@@ -19,7 +19,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-Token-choice Mixture-of-Recursions (MoR) assigns each token a recursion depth but applies every repeated Transformer layer at full strength. Large hidden-state updates may cause representation drift and complicate optimization. To allow gradual refinement, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Layer-and-recursion-specific ReZero learns a separate scalar for each layer at each additional recursion step. Recursion-specific ReZero learns one scalar per additional step and shares it across layers. Both variants preserve the first pass. Zero initialization makes each subsequent pass an identity mapping at the start of training. After 1.07 billion training tokens, both variants achieve lower held-out FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and power-law scaling at maximum depths of three, four and six. We then train both variants to 29.70 billion tokens at depth three to assess the value of separate gates for each layer. For context, the original study reports 2.9163 NLL and 40.0\% mean downstream accuracy for Token-choice MoR at this depth. Layer-and-recursion-specific ReZero achieves 2.8679 NLL and 41.0\% mean zero-shot accuracy with twenty gates. Recursion-specific ReZero scores slightly better on both measures (2.8615 and 41.2\%) with just two gates. These gates apply 54.3\% of the proposed update on the second pass and only 18.7\% on the third.
+Token-choice Mixture-of-Recursions (MoR) assigns each token a recursion depth but applies every repeated Transformer layer at full strength. Large hidden-state updates may cause representation drift and complicate optimization. To allow gradual refinement, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Layer-and-recursion-specific ReZero learns a separate scalar for each layer at each additional recursion step. Recursion-specific ReZero learns one scalar per additional step and shares it across layers. Both variants preserve the first pass. Zero initialization makes each subsequent pass an identity mapping at the start of training. After 1.07 billion training tokens, both variants achieve lower held-out FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and power-law scaling at maximum depths of three, four and six. We then train both variants to 29.70 billion tokens at depth three to assess the value of separate gates for each layer. The original study reports 2.9163 NLL and 40.0\% mean zero-shot accuracy for Token-choice MoR at this depth. Layer-and-recursion-specific ReZero achieves 2.8679 NLL and 41.0\% mean zero-shot accuracy with twenty gates. Recursion-specific ReZero scores slightly better on both measures (2.8615 and 41.2\%) with just two gates. These gates apply 54.3\% of the proposed update on the second pass and only 18.7\% on the third.
 \end{abstract}
 
 \section{Introduction}
@@ -35,7 +35,7 @@ To assess the benefit of learning the gates, we also test fixed coefficients wit
 
 We train all local models from scratch. After training on 1.07 billion tokens, both ReZero variants achieve lower held-out FineWeb NLL than Token-choice MoR, uniform scaling and power-law scaling at \(K=3,4,6\) (Table~\ref{tab:short}). The advantage over Token-choice MoR grows with depth. The best learned variant improves on power-law scaling by 0.1640, 0.1210 and 0.0750 nats per token at these depths, respectively.
 
-At \(K=3\), we continue both variants to 29.70 billion tokens (Table~\ref{tab:main}). \citet{bae2025mor} report 2.9163 FineWeb NLL and 40.0\% mean downstream accuracy for Token-choice MoR. We use these scores as a reference because compute accounting differs and the exact evaluation settings remain unverified. In our runs, Layer-and-recursion-specific ReZero achieves 2.8679 NLL and 40.96\% mean zero-shot accuracy across six task families with twenty gates. Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% with two gates. These shared gates learn to apply 54.3\% of the proposed update on the second pass and 18.7\% on the third. At \(K=3\), sharing gates across layers thus achieves slightly lower NLL and higher mean zero-shot accuracy with 90\% fewer gate parameters.
+At \(K=3\), we continue both variants to 29.70 billion tokens (Table~\ref{tab:main}). \citet{bae2025mor} report 2.9163 FineWeb NLL and 40.0\% mean zero-shot accuracy for Token-choice MoR. We follow the same zero-shot setting across all six task families. In our runs, Layer-and-recursion-specific ReZero achieves 2.8679 NLL and 40.96\% mean zero-shot accuracy with twenty gates. Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% with two gates. These shared gates learn to apply 54.3\% of the proposed update on the second pass and 18.7\% on the third. At \(K=3\), sharing gates across layers thus achieves slightly lower NLL and higher mean zero-shot accuracy with 90\% fewer gate parameters.
 
 \section{Related work}
 \paragraph{Depth recurrence and token selection.}
@@ -128,7 +128,7 @@ Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at ste
 We compare methods within each \(K\) because the number of distinct layers varies (Table~\ref{tab:geometry}). We use the released 34-layer layout at \(K=4\) and six passes through five middle layers at \(K=6\). Appendix~\ref{app:evaluation} details how we match training conditions and account for computation.
 
 \subsection{Evaluation protocol}
-The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We report downstream scores for the two full-budget checkpoints. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. All local tasks use zero demonstrations. Appendix~\ref{app:evaluation} gives the scoring rules and sample counts.
+The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We evaluate both full-budget checkpoints without in-context demonstrations, matching the zero-shot setting of the published MoR results \citep{bae2025mor}. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. Appendix~\ref{app:evaluation} gives the scoring rules, sample counts and Sangmin~Bae's clarification of the original evaluation protocol.
 
 \subsection{Full-budget results}
 \label{sec:full}
@@ -136,7 +136,7 @@ Table~\ref{tab:main} compares the two local runs with published references. Shar
 
 \begin{table}[htbp]
 \centering
-\caption{Published results from \citet[Table~3]{bae2025mor} and our two \(K=3\) runs. The upper panel reports non-embedding parameters (millions), training tokens (billions), work (\(10^{18}\) FLOPs) and FineWeb NLL. Published work follows the authors' convention. Local estimates count forward operations. The lower panel reports accuracy (\%). We compute local means before rounding to the published precision.}
+\caption{Published results from \citet[Table~3]{bae2025mor} and our two \(K=3\) runs. The upper panel reports non-embedding parameters (millions), training tokens (billions), work (\(10^{18}\) FLOPs) and FineWeb NLL. Published work follows the authors' convention. Local estimates count forward operations. The lower panel reports zero-shot accuracy (\%) for all models (Appendix~\ref{app:evaluation}). We compute local means before rounding to the published precision.}
 \label{tab:main}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
@@ -156,7 +156,7 @@ Recursion-specific ReZero & 118 & 30 & 18.2 & \textbf{2.8615}\\
 \toprule
 Model & LD & HS & PQ & WG & ARC & MMLU & Mean \(\uparrow\)\\
 \midrule
-\multicolumn{8}{@{}l}{\emph{Published results from Bae et al.}}\\
+\multicolumn{8}{@{}l}{\emph{Published zero-shot results from Bae et al.}}\\
 Vanilla & 32.0 & 37.8 & 65.6 & 50.5 & 39.6 & 28.0 & 42.3\\
 Token-choice MoR & 27.6 & 34.1 & 63.8 & 50.6 & 37.4 & 26.8 & 40.0\\
 \midrule
@@ -173,7 +173,7 @@ Recursion-specific ReZero & 27.8 & 35.2 & 65.3 & \textbf{52.2} & \textbf{39.6} &
 
 Layer-and-recursion-specific ReZero leads on four families before rounding, including MMLU (27.21\% versus 27.16\%). Each lead is below 0.60 percentage points. Recursion-specific ReZero gains 1.74 points on WinoGrande and 0.79 on ARC, giving it the higher mean. Both models assign about one third of tokens to each exit in the last interval.
 
-The closest published reference is Token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Our NLLs are numerically lower by 0.0484 and 0.0548 nats for Layer-and-recursion-specific ReZero and Recursion-specific ReZero, respectively. Both remain above the published NLLs for Vanilla and the fixed-depth recursive reference in Appendix~\ref{app:evaluation}. Our shot counts match the released defaults (Appendix~\ref{app:evaluation}). The original run settings and exact test prefix remain unverified, and the work conventions differ. These comparisons cannot isolate the effect of gating. We have no locally retrained full-budget Token-choice MoR control.
+The closest published reference is Token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Relative to this reference, Layer-and-recursion-specific ReZero and Recursion-specific ReZero achieve lower NLL by 0.0484 and 0.0548 nats and higher mean zero-shot accuracy by approximately 1.0 and 1.2 percentage points, respectively. Both NLLs remain above the published values for Vanilla and the fixed-depth recursive model (Appendix~\ref{app:evaluation}). Although the shot counts match, compute accounting differs and we cannot confirm that the same FineWeb test sequences were used. Without a locally trained full-budget Token-choice MoR control, these comparisons cannot isolate the effect of gating.
 
 \subsection{Matched early ablations}
 \label{sec:short}
@@ -320,10 +320,13 @@ We use training seed 1234 for all 15 local trajectories, including both full-bud
 The released linear token router uses softmax probabilities with temperature one and no routing warmup. Let \(f_r\) be the fraction of tokens assigned exit \(r\), and \(\bar p_r\) the mean predicted probability for exit \(r\) across all tokens. The load-balancing term is \(K\sum_{r=1}^{K} f_r\bar p_r\). The router z-loss averages \(\bigl(\log\sum_{r=1}^{K}\exp z_{t,r}\bigr)^2\) over tokens. The training objective adds these terms to next-token cross-entropy with coefficients \(0.1\) and \(10^{-5}\), respectively. Forward workload counts exclude backward recomputation from gradient checkpointing.
 
 \paragraph{Metrics and workload.}
-The downstream harness uses the released task definitions for LAMBADA \citep{lambada}, HellaSwag \citep{hellaswag}, PIQA \citep{piqa}, WinoGrande \citep{winogrande}, ARC \citep{arc}, and MMLU \citep{mmlu} in its continuation formulation. Local defaults resolve to zero shots. The run manifest records shot counts, task versions and sample counts. HellaSwag, PIQA and the two ARC splits normalize candidate log-likelihood by target byte length. Other columns use the corresponding task accuracy. LD, HS, PQ and WG in Table~\ref{tab:main} abbreviate the first four task names. Each task-family score is expressed as a percentage before averaging.
+The downstream harness uses the released task definitions for LAMBADA \citep{lambada}, HellaSwag \citep{hellaswag}, PIQA \citep{piqa}, WinoGrande \citep{winogrande}, ARC \citep{arc}, and MMLU \citep{mmlu} in its continuation formulation. The run manifest records shot counts, task versions and sample counts. HellaSwag, PIQA and the two ARC splits normalize candidate log-likelihood by target byte length. Other columns use the corresponding task accuracy. LD, HS, PQ and WG in Table~\ref{tab:main} abbreviate the first four task names. Each task-family score is expressed as a percentage before averaging.
 
-\paragraph{Comparison with the released evaluator.}
-\citet[Table~3]{bae2025mor} label the downstream results as few-shot. Their Appendix D gives no per-task counts. The released token-choice configuration \citep{upstream} leaves the number of demonstrations unspecified. The bundled evaluator resolves the defaults to zero demonstrations for every reported task, including all 57 MMLU continuation subjects. We cannot verify overrides in the original runs. Our length normalization follows the paper's byte convention, whereas the released evaluator counts characters. These lengths can differ for non-ASCII choices.
+\paragraph{Zero-shot evaluation.}
+Table~3 of \citet{bae2025mor} labels the downstream results as few-shot. Sangmin~Bae (personal communication) confirmed that the authors used zero in-context demonstrations for all downstream tasks. We therefore report those scores as zero-shot in Table~\ref{tab:main}. Our evaluation also uses zero demonstrations throughout, including all 57 MMLU subjects.
+
+\paragraph{Length normalization.}
+For length-normalized scores, we follow the paper's byte convention. The released evaluator \citep{upstream} counts characters. These lengths can differ for non-ASCII choices.
 
 \paragraph{Forward work.}
 At fixed \(K\), we match the data, router configuration, learning-rate schedule and input-token budget. Routing determines how many tokens reach each pass. We omit empty sequences and pad the rest to the largest active token count in the batch. Four tokens split \(3+1\) across two sequences require six positions per layer after padding, whereas a \(2+2\) split requires four. Table~\ref{tab:work} includes padding in the token-layer count per input token.
@@ -336,7 +339,7 @@ Both outer layers process every token. We count two FLOPs per multiply--accumula
 
 \clearpage
 \paragraph{Additional published context.}
-Table~\ref{tab:main} focuses on token-choice routing. For context, \citet[Table~3]{bae2025mor} also report fixed-depth recursive models. At \(K=2,3,4\), these models have 167M, 118M and 98M non-embedding parameters, respectively. Their FineWeb NLLs are 2.8079, 2.8466 and 2.8781, and their mean downstream accuracies are 42.6\%, 41.5\% and 41.0\%.
+Table~\ref{tab:main} focuses on token-choice routing. For context, \citet[Table~3]{bae2025mor} also report fixed-depth recursive models. At \(K=2,3,4\), these models have 167M, 118M and 98M non-embedding parameters, respectively. Their FineWeb NLLs are 2.8079, 2.8466 and 2.8781, and their mean zero-shot accuracies are 42.6\%, 41.5\% and 41.0\%.
 
 \paragraph{Downstream evaluation details.}
 The harness scored 5,153 LAMBADA examples, 10,042 HellaSwag examples, 1,838 PIQA examples, 1,267 WinoGrande examples, 2,376 ARC-Easy examples, 1,172 ARC-Challenge examples and 14,042 MMLU questions across 57 subjects. MMLU weights subjects by sample count. The respective accuracies of Layer-and-recursion-specific ReZero and Recursion-specific ReZero were 51.52\% and 51.81\% on ARC-Easy and 26.02\% and 27.30\% on ARC-Challenge. All differences and family means use unrounded scores.
