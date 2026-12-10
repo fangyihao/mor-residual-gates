@@ -94,7 +94,9 @@ All gates start at zero, making each repeated layer an identity mapping. Gates a
 
 \subsection{Uniform and normalized power-law scaling}
 \label{sec:controls}
-Uniform and normalized power-law scaling preserve the first pass and use fixed residual coefficients for each additional recursion step. These coefficients can vary by recursion step but remain constant throughout training. They sum to \(\Lambda_R\) across the \(K-1\) possible additional passes. Uniform scaling assigns \(\Lambda_R/(K-1)\) to each additional pass. Normalized power-law scaling assigns coefficients proportional to \(j^{-\zeta}\), giving earlier passes more weight when \(\zeta>0\). We use \(\Lambda_R=1\) and \(\zeta=1\). Appendix~\ref{app:fixed_recursive_scaling} gives the formulas.
+Both ablations preserve the first pass and fix the residual coefficients throughout training. Loop-\(\mu\)P \citep{loopmup} scales residual branches inversely with loop count. Our \emph{uniform scaling} applies this principle to the \(K-1\) additional passes, assigning each \(\Lambda_R/(K-1)\).
+
+LayerNorm Scaling \citep{lnscaling} multiplies normalization outputs by \(\ell^{-1/2}\) at layer \(\ell\). Our \emph{normalized power-law scaling} applies decay across recursion steps to the entire layer update. The coefficients are proportional to \(j^{-\zeta}\) and sum to \(\Lambda_R\) over \(j=2,\ldots,K\). We use \(\Lambda_R=\zeta=1\) (Appendix~\ref{app:fixed_recursive_scaling}).
 
 \section{Evaluation}
 \label{sec:evaluation}
@@ -378,7 +380,7 @@ The logger samples up to 16 evenly spaced positions in the hidden-state tensor a
 
 At the last full-budget observation, the median across the ten layers in Recursion-specific ReZero is 10.00 raw and 5.46 applied on the second pass, versus 15.55 raw and 2.87 applied on the third pass. Thus the third recursion step makes smaller typical updates even with larger raw proposals. The medians summarize separate distributions across layers. Their ratio need not equal an individual coefficient \(\alpha_{\ell,j}\).
 
-\setlength{\bibsep}{2pt}
+\setlength{\bibsep}{1pt}
 \begin{thebibliography}{99}\small
 \bibitem[Bae et~al.(2025a)]{bae2025mor}
 S.~Bae, Y.~Kim, R.~Bayat, S.~Kim, J.~Ha, T.~Schuster, A.~Fisch, H.~Harutyunyan, Z.~Ji, A.~Courville and S.-Y.~Yun.
@@ -420,6 +422,14 @@ A.~Jeddi, M.~Ciccone and B.~Taati.
 \bibitem[Yao et~al.(2026)]{arloop}
 Y.~Yao, Y.~Du, D.~Zhu and H.~Sun.
 \href{https://arxiv.org/abs/2611.05234}{ARLoop: Fully-Open Pre-trained Looped Transformers with Attention Residuals}. arXiv:2611.05234, 2026.
+
+\bibitem[Wang et~al.(2026)]{loopmup}
+S.~Wang, B.~Li, T.~Zhu, G.~Zhang, W.~Huang, S.~Yan and J.~Li.
+\href{https://arxiv.org/abs/2606.18524v3}{Loop-\(\mu\)P: Residual Scaling and Hyperparameter Transfer in Looped Transformers}. arXiv:2606.18524, 2026.
+
+\bibitem[Sun et~al.(2025)]{lnscaling}
+W.~Sun, X.~Song, P.~Li, L.~Yin, Y.~Zheng and S.~Liu.
+\href{https://proceedings.neurips.cc/paper_files/paper/2025/hash/eeb57fdf745eb31a3c7ef22c59a4661d-Abstract-Conference.html}{The Curse of Depth in Large Language Models}. NeurIPS, 2025.
 
 \bibitem[Penedo et~al.(2024)]{fineweb}
 G.~Penedo, H.~Kydl\'i\v{c}ek, L.~Ben Allal, A.~Lozhkov, M.~Mitchell, C.~Raffel, L.~von Werra and T.~Wolf.
