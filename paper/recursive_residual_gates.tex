@@ -199,7 +199,7 @@ Recursion-specific ReZero & 4.0741 & \(-0.0473\) & \textbf{4.0079} & \(-0.2564\)
 \end{tabular*}
 \end{table}
 
-As \(K\) increases, the advantage of learned gates over Token-choice MoR grows, but their advantage over power-law scaling narrows. The better of the two learned variants improves on power-law scaling by 0.1640, 0.1210 and 0.0750 nats at \(K=3,4,6\), respectively.
+Both ReZero variants achieve larger NLL reductions relative to Token-choice MoR as \(K\) increases.
 
 At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, versus 20.65 and 20.70 for the learned variants. Power-law scaling more closely matches their workload (20.61) and uses the same replacement rule. Appendix~\ref{app:routing} compares routing and coefficients.
 
