@@ -125,9 +125,7 @@ Maximum \(K\) & Virtual depth & Body layers \(B\) & Gates \( \alpha_{\ell,j} \) 
 
 Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at step 512 (1,073,741,824 tokens) and both main runs again at step 14,161 (29,697,769,472 tokens). Short runs retain the original learning-rate schedule. We report paired differences for one seed (Appendix~\ref{app:evaluation}).
 
-We compare methods within each \(K\) because the number of distinct layers varies (Table~\ref{tab:geometry}). We use the released 34-layer layout at \(K=4\) and six passes through five middle layers at \(K=6\).
-
-At fixed \(K\), we match the data, router configuration, learning-rate schedule and input-token budget. The router still determines how many tokens reach each pass. We pad nonempty sequences to the largest active token count in the batch. For example, four active tokens split \(3+1\) across two sequences require six positions per layer after padding, whereas a \(2+2\) split requires four. Table~\ref{tab:work} reports token-layer counts per input token, including padding.
+We compare methods within each \(K\) because the number of distinct layers varies (Table~\ref{tab:geometry}). We use the released 34-layer layout at \(K=4\) and six passes through five middle layers at \(K=6\). Appendix~\ref{app:evaluation} details how we match training conditions and account for computation.
 
 \subsection{Evaluation protocol}
 The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We report downstream scores for the two full-budget checkpoints. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. All local tasks use zero demonstrations. Appendix~\ref{app:evaluation} gives the scoring rules and sample counts.
@@ -328,11 +326,13 @@ The downstream harness uses the released task definitions for LAMBADA \citep{lam
 \citet[Table~3]{bae2025mor} label the downstream results as few-shot. Their Appendix D gives no per-task counts. The released token-choice configuration \citep{upstream} leaves the number of demonstrations unspecified. The bundled evaluator resolves the defaults to zero demonstrations for every reported task, including all 57 MMLU continuation subjects. We cannot verify overrides in the original runs. Our length normalization follows the paper's byte convention, whereas the released evaluator counts characters. These lengths can differ for non-ASCII choices.
 
 \paragraph{Forward work.}
-For each decoder layer execution \(i\) in the original training forward pass, we observe the executed batch size \(b_i\) and sequence length \(s_i\). Compacted batches omit empty sequences and pad the remaining rows to their longest selected sequence. We sum the executed token-layers \(W\) and causal query--key pairs \(P\) across workers as follows.
+At fixed \(K\), we match the data, router configuration, learning-rate schedule and input-token budget. Routing determines how many tokens reach each pass. We omit empty sequences and pad the rest to the largest active token count in the batch. Four tokens split \(3+1\) across two sequences require six positions per layer after padding, whereas a \(2+2\) split requires four. Table~\ref{tab:work} includes padding in the token-layer count per input token.
+
+For each forward layer execution \(i\), we record batch size \(b_i\) and padded length \(s_i\). Across workers, the total token-layers \(W\) and causal query--key pairs \(P\) are
 \begin{equation}
  W=\sum_i b_i s_i,\qquad P=\sum_i b_i\,s_i(s_i+1)/2.
 \end{equation}
-The two layers outside the shared body see every position. The estimate uses the observed token-layers for decoder projections, causal pairs for attention, and one projection with \(K\) outputs per input token for routing. It counts two FLOPs per multiply--accumulate in the decoder projections, causal query--key and attention--value products, linear routers, and vocabulary projection. Elementwise operations, backward computation, and checkpoint recomputation are excluded. The report records observed input tokens and unique non-embedding parameters alongside this estimate. Equality of token budgets alone does not establish equality of FLOPs to the published row.
+Both outer layers process every token. We count two FLOPs per multiply--accumulate for decoder projections using \(W\), attention products using \(P\), and router and vocabulary projections per input token. We exclude elementwise operations, backpropagation and checkpoint recomputation. We report input tokens and unique non-embedding parameters alongside these estimates. Matching token budgets alone does not guarantee equal FLOPs.
 
 \clearpage
 \paragraph{Additional published context.}
