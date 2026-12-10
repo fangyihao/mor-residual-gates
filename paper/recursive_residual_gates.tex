@@ -46,22 +46,34 @@ ReZero initializes a learnable scalar on a residual transformation to zero \cite
 
 \section{Methodology}
 \subsection{Execution order and notation}
-A \emph{layer} is one complete Transformer decoder block. In MoR's \emph{Middle-Cycle} layout \citep{bae2025mor,upstream}, every token passes through an initial layer, a shared body of \(B\) distinct layers \(F_1,\ldots,F_B\), and a final layer. Only the middle layers repeat. One \emph{recursion step} is a full pass from \(F_1\) through \(F_B\). A token that continues returns to \(F_1\). In our configuration, each \(F_\ell\) reuses its own attention, feed-forward and normalization weights across passes.
+MoR's \emph{Middle-Cycle} layout \citep{bae2025mor,upstream} applies the outer decoder layers \(F_{\rm in}\) and \(F_{\rm out}\) once each. Between them, each \emph{recursion step} applies \(F_1,\ldots,F_B\) in order. Each layer reuses its own attention, feed-forward and normalization weights across passes.
 
-The linear router maps each token's state \(h_t\) after the initial layer to \(K\) logits \(z_t\), where \(K\) is the maximum number of passes, including the first. For positions \(t=1,\ldots,T\), we define the exit depth \(d_t\) and the active set \(A_j\) at pass \(j\) as follows.
+A linear router maps the output \(h_t\) of \(F_{\rm in}\) at position \(t\) to \(K\) logits \(z_t\). The exit depth \(d_t\) counts passes including the first, up to \(K\). The set \(A_j\) contains the positions active on pass \(j\).
 \begin{equation}
   p_t=\operatorname{softmax}(z_t),\qquad
   d_t=\operatorname*{arg\,max}_{1\le r\le K}p_{t,r},\qquad
   A_j=\{t:d_t\ge j\}.
   \label{eq:routing}
 \end{equation}
-A token exiting after \(d_t\) passes executes \(2+B d_t\) layers. For example, our \(K=3\) model has 12 physical layers, including \(B=10\) middle layers. A token can therefore execute 12, 22 or 32 layers. On the longest path, virtual layers 2, 12 and 22 all use \(F_1\) (counting from one). Our gates preserve its first update at full strength and learn separate scales for its second and third updates.
-
-All tokens enter \(A_1\), and \(A_{j+1}\subseteq A_j\). We preserve token order for causal attention. Let \(X_{\ell,j}\) denote the active states entering \(F_\ell\) on pass \(j\). For \(\ell>1\), these come from \(F_{\ell-1}\) on the same pass.
+Each layer is a complete Transformer decoder block. In the \(K=3\) example below, each bracket represents one pass through the same \(B=10\) middle layers. A double arrow marks where the output of \(F_{10}\) becomes the input to \(F_1\) on the next pass.
+\[
+\begingroup
+\newcommand{\middlepass}{[F_1 \to \cdots \to F_{10}]}
+\newcommand{\nextpass}{\mathrel{\textcolor[HTML]{135C91}{\Rightarrow}}}
+\renewcommand{\arraystretch}{1.18}
+\begin{array}{clc}
+\text{Exit depth} & \text{Layer execution order} & \text{Executions}\\
+d_t=1 & F_{\rm in}\to \middlepass\to F_{\rm out} & 12\\
+d_t=2 & F_{\rm in}\to \middlepass\nextpass \middlepass\to F_{\rm out} & 22\\
+d_t=3 & F_{\rm in}\to \middlepass\nextpass \middlepass\nextpass \middlepass\to F_{\rm out} & 32
+\end{array}
+\endgroup
+\]
+All three paths use the same 12 physical layers. Our gates act only on passes two and three. In general, a token executes \(2+B d_t\) layers, with \(A_1=\{1,\ldots,T\}\) and \(A_{j+1}\subseteq A_j\).
 
 \subsection{Recursive hidden-state stabilization}
 \label{sec:stabilization}
-The first application is \(Y_{\ell,1}=F_\ell(X_{\ell,1})\). For each additional recursion step \(j\ge2\), define
+Let \(X_{\ell,j}\) contain the active states entering \(F_\ell\) on pass \(j\), in token order for causal attention. The first pass gives \(Y_{\ell,1}=F_\ell(X_{\ell,1})\). For \(j\ge2\), define
 \begin{align}
   \widetilde Y_{\ell,j}&=F_\ell(X_{\ell,j}),&
   \Delta_{\ell,j}&=\widetilde Y_{\ell,j}-X_{\ell,j}. \label{eq:recursive_delta}
@@ -72,13 +84,13 @@ Every residual-scaling variant uses the update
        \qquad j=2,\ldots,K.}
   \label{eq:general_recursive_scaling}
 \end{equation}
-The output of the final layer at each recursion step replaces the states at \(A_j\). Positions outside \(A_j\) retain their incoming states. For successive executions of a single physical layer, writing \(X_{\ell,j}=H_\ell^{(j-1)}\) and \(Y_{\ell,j}=H_\ell^{(j)}\) recovers the single-layer recurrence directly. Appendix~\ref{app:proof} establishes its initialization and gradient properties.
+Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). At the end of the pass, \(Y_{B,j}\) replaces the states at \(A_j\). All other states remain unchanged. For \(B=1\), this reduces to repeated updates of a single layer. Appendix~\ref{app:proof} derives the initialization and gradient properties.
 
 \subsection{Learnable ReZero-style recursive residual gates}
 \label{sec:rezero_recursion}
-\emph{Layer-and-recursion-specific ReZero} sets \(\epsilon_{\ell,j}=\alpha_{\ell,j}\) for \(j\ge2\). Each \(\alpha_{\ell,j}\) is an independent, unconstrained real scalar initialized to zero. At initialization each repeated layer therefore acts as the identity on all selected tokens. After training, a positive value below one damps the raw residual, a value above one extends the update along the same direction, and a negative value reverses it. Even when the gate is zero, the model evaluates the layer on the selected tokens to compute the residual and its gate gradient.
+\emph{Layer-and-recursion-specific ReZero} learns \(B(K-1)\) independent gates \(\epsilon_{\ell,j}=\alpha_{\ell,j}\) for \(j\ge2\). \emph{Recursion-specific ReZero} shares \(\epsilon_{\ell,j}=\beta_j\) across layers, so each of its \(K-1\) gates accumulates gradients from all \(B\) layers on its pass.
 
-\emph{Recursion-specific ReZero} sets \(\epsilon_{\ell,j}=\beta_j\) for every \(\ell\), also with \(\beta_j=0\) initially. Each shared scalar receives gradient contributions from all \(B\) layers at its recursion step. The two variants add \(B(K-1)\) and \(K-1\) trainable scalars, respectively. The scalars use the backbone learning-rate schedule in a dedicated AdamW group with zero weight decay.
+All gates start at zero, making each repeated layer an identity mapping. We still evaluate the layer to compute the gate gradient. Gates are unconstrained and can attenuate, amplify or reverse an update. We optimize them in a separate AdamW group with zero weight decay and the backbone learning-rate schedule.
 
 \subsection{Fixed schedules and Token-choice MoR}
 \label{sec:controls}
