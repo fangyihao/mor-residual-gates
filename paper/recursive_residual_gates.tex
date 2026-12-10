@@ -90,7 +90,7 @@ Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). At the end of the pas
 \label{sec:rezero_recursion}
 \emph{Layer-and-recursion-specific ReZero} learns \(B(K-1)\) independent gates \(\epsilon_{\ell,j}=\alpha_{\ell,j}\) for \(j\ge2\). \emph{Recursion-specific ReZero} shares \(\epsilon_{\ell,j}=\beta_j\) across layers, so each of its \(K-1\) gates accumulates gradients from all \(B\) layers on its pass.
 
-All gates start at zero, making each repeated layer an identity mapping. We still evaluate the layer to compute the gate gradient. Gates are unconstrained and can attenuate, amplify or reverse an update. We optimize them in a separate AdamW group with zero weight decay and the backbone learning-rate schedule.
+All gates start at zero, making each repeated layer an identity mapping. Gates are unconstrained and can attenuate, amplify or reverse an update. We optimize them in a separate AdamW group with zero weight decay and the backbone learning-rate schedule.
 
 \subsection{Fixed schedules and Token-choice MoR}
 \label{sec:controls}
