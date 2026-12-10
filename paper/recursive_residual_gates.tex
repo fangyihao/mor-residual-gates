@@ -27,8 +27,6 @@ Token-choice Mixture-of-Recursions (MoR) lets a language model devote more compu
 
 This distinction matters for parameter sharing. An update that helps on the first pass may be too large once a layer receives an already refined state. Across several visits, these changes may move representations away from the distribution that downstream layers can process effectively. The same weights must then accommodate different update magnitudes at different recursion steps. We hypothesize that learning the strength of each recursive update can ease this optimization problem and stabilize training while allowing later passes to refine earlier representations.
 
-Token-choice routing lets us separate recursion depth from update strength. Each token commits to an exit before entering the shared stack, so changing an intermediate update leaves its chosen depth intact during that forward pass. In expert-choice routing, an earlier update can influence which tokens enter the next recursion step \citep[Sec.~2.2.1]{bae2025mor}.
-
 We adapt ReZero \citep{rezero} to scale the residual update of each Transformer layer \(F_\ell\). The first pass applies every layer at full strength. At each additional recursion step \(j\), the layer returns \(x+\alpha_{\ell,j}(F_\ell(x)-x)\). Every gate starts at zero, so even the deepest route initially preserves the first-pass representation. Training can then attenuate, amplify or reverse each proposed update.
 
 Does each layer need its own gate? \emph{Layer-and-recursion-specific ReZero} learns one scalar for each layer at each additional recursion step. \emph{Recursion-specific ReZero} shares one scalar across all layers at each additional step.
