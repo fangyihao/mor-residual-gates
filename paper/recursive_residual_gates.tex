@@ -199,11 +199,11 @@ Recursion-specific ReZero & 4.0741 & \(-0.0473\) & \textbf{4.0079} & \(-0.2564\)
 \end{tabular*}
 \end{table}
 
-The NLL of Token-choice MoR rises from 4.1215 to 4.8375 as \(K\) increases, while both gated models remain near 4.01 at \(K=4,6\). Fixed scaling also recovers much of the difference at \(K=6\). In particular, the best learned variant improves on power-law scaling by 0.1640, 0.1210 and 0.0750 nats at \(K=3,4,6\), respectively. Thus the gap to Token-choice MoR widens while the incremental gain over power-law scaling narrows.
+As \(K\) increases, the advantage of learned gates over Token-choice MoR grows, but their advantage over power-law scaling narrows. The better of the two learned variants improves on power-law scaling by 0.1640, 0.1210 and 0.0750 nats at \(K=3,4,6\), respectively.
 
 At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, versus 20.65 and 20.70 for the learned variants. Power-law scaling more closely matches their workload (20.61) and uses the same replacement rule. Appendix~\ref{app:routing} compares routing and coefficients.
 
-Figure~\ref{fig:early} tracks the corresponding training losses. At \(K=3\) uniform and power-law scaling generally trail Token-choice MoR after warmup. At \(K=6\) all four replacement variants separate from Token-choice MoR early, and the two learned curves track one another closely. These training traces provide context for the held-out endpoint in Table~\ref{tab:short}.
+Figure~\ref{fig:early} shows that at \(K=3\), both fixed scaling methods generally trail Token-choice MoR after warmup. At \(K=6\), all four scaling methods achieve lower training loss than Token-choice MoR early in training, and the two learned variants track each other closely.
 
 \begin{figure}[htbp]
 \centering
@@ -212,7 +212,10 @@ Figure~\ref{fig:early} tracks the corresponding training losses. At \(K=3\) unif
 \label{fig:early}
 \end{figure}
 
+These results support the benefit of decoupling hidden-state update magnitude from recursion depth. As \(K\) increases from 3 to 6, held-out NLL rises from 4.1215 to 4.8375 for Token-choice MoR but stays between 4.0079 and 4.0741 for both ReZero variants. The router determines how many passes each token executes, while the gates let repeated layers apply smaller updates on later passes. Section~\ref{sec:learned_gates} examines the learned coefficients and compares proposed and applied update magnitudes across passes.
+
 \subsection{What the gates learn}
+\label{sec:learned_gates}
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\linewidth]{figures/gate_dynamics.pdf}
