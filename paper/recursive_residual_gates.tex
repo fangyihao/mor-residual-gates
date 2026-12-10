@@ -92,16 +92,16 @@ Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). At the end of the pas
 
 All gates start at zero, making each repeated layer an identity mapping. Gates are unconstrained and can attenuate, amplify or reverse an update. We optimize them in a separate AdamW group with zero weight decay and the backbone learning-rate schedule.
 
-\subsection{Fixed schedules and Token-choice MoR}
+\subsection{Uniform and normalized power-law scaling}
 \label{sec:controls}
-Uniform scaling allocates \(\Lambda_R/(K-1)\) to each additional recursion step. Normalized power-law scaling allocates the same total in proportion to \(j^{-\zeta}\). We use \(\Lambda_R=1\) and \(\zeta=1\). Both controls use the first pass and selected-position replacement defined above. Appendix~\ref{app:fixed_recursive_scaling} gives the full definitions, including the full-strength limiting case.
-
-All five methods use token-choice routing. We label the original baseline \emph{Token-choice MoR} \citep{bae2025mor}. It passes each continuing token's body output to the next recursion step. At its chosen exit \(d_t\), it returns \(h_t+p_{t,d_t}u_{t,d_t}\), where \(h_t\) is the state on entry to the shared body and \(u_{t,d_t}\) is the body output at exit. Our residual variants return the output of the last selected recursion step directly. This removes the continuous path from language-model loss through the selected probability. The router learns through its auxiliary objectives. Comparisons with Token-choice MoR include this change in writeback. Both ReZero variants use the same writeback and selection rule.
+Both fixed schedules preserve the first pass and distribute a total coefficient \(\Lambda_R\) across the \(K-1\) possible additional passes. Uniform scaling assigns \(\Lambda_R/(K-1)\) to each pass. Normalized power-law scaling assigns coefficients proportional to \(j^{-\zeta}\), giving earlier passes more weight when \(\zeta>0\). We use \(\Lambda_R=1\) and \(\zeta=1\). Appendix~\ref{app:fixed_recursive_scaling} gives the formulas for both schedules.
 
 \section{Evaluation}
 \label{sec:evaluation}
 \subsection{Training and comparison design}
 We train all local models from scratch on the deduplicated FineWeb-Edu subset of the SmolLM corpus \citep{fineweb,smolcorpus}, using the SmolLM-360M backbone configuration \citep{smolconfig}. The main runs follow the released token-choice, recursion-wise cache, Middle-Cycle recipe associated with the \(K=3\) fixed-FLOPs row of MoR Table~3 \citep{bae2025mor}. The initialization argument in Appendix~\ref{app:proof} also applies to a compatible pretrained body. Our experiments test training from scratch.
+
+All five methods use token-choice routing. The original \emph{Token-choice MoR} \citep{bae2025mor,upstream} passes the shared body's output to the next recursion step for continuing tokens. At exit \(d_t\), it returns \(h_t+p_{t,d_t}u_{t,d_t}\), where \(h_t\) is the state entering the shared body and \(u_{t,d_t}\) is its output at exit. Both ReZero variants and both fixed schedules return their final recursive state directly. This removes the language-model gradient through the selected routing probability, leaving auxiliary losses to train the router. Comparisons with Token-choice MoR therefore include a change in the exit rule. Comparisons between learned and fixed scaling hold that rule constant.
 
 \begin{table}[htbp]
 \centering
@@ -249,8 +249,6 @@ The inner product sums over selected tokens and hidden coordinates, with the los
 
 \section{Fixed recursive-residual scaling}
 \label{app:fixed_recursive_scaling}
-For full-strength residual scaling, \(\epsilon_{\ell,j}=1\) yields \(Y_{\ell,j}=F_\ell(X_{\ell,j})\) on every extra visit. This recovers the full update from the repeated layer in the replacement formulation. The Token-choice MoR reference uses the separate router-weighted rule in Section~\ref{sec:controls}.
-
 Let \(\Lambda_R\ge0\) be the aggregate coefficient mass assigned to the \(K-1\) possible extra visits of one physical layer. For \(K>1\), uniform and normalized power-law scaling use, respectively,
 \begin{align}
  \epsilon^{\rm unif}_{\ell,j}
