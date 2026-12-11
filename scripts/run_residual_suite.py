@@ -15,6 +15,7 @@ from omegaconf import DictConfig, OmegaConf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from util.evaluation import seed_tag
 from util.resume import checkpoint_step, evaluation_weights, has_weights, same_recipe, weights_at_step
 
 MODES = ("rezero", "rezero_stage", "full", "uniform", "power")
@@ -259,6 +260,7 @@ def main():
                 raise ValueError("Specify --auto-resume or the Hydra auto_resume override only once")
             overrides.append("auto_resume=" + str(args.auto_resume).lower())
         runs = plan(config, overrides, args.seeds, args.ablation_steps, args.full_budget_control, args.ablations_only, args.ablation_ks)
+        seed_label = seed_tag(run.seed for run in runs)
         if args.author_checkpoint:
             from scripts.paper_comparison import RELEASED_CONFIGS, recipe_changes
             released = RELEASED_CONFIGS[runs[0].config.mor.type]
@@ -287,7 +289,7 @@ def main():
         prefix = "paper_mor" if args.paper_comparison else "residual_suite"
         if runs[0].config.mor.type == "token":
             prefix += "_token"
-        base_output = ROOT / (args.output_file or f"{prefix}_fineweb.json")
+        base_output = ROOT / (args.output_file or f"{prefix}_fineweb_{seed_label}.json")
         output = base_output
         if args.ablation_steps and not args.output_file:
             output = base_output.with_name(f"{base_output.stem}.step-{args.ablation_steps}{base_output.suffix}")

@@ -34,10 +34,10 @@ from lm_dataset.data_preprocessing import AddLabels, RemoveIndex
 from model.util import load_model_from_config
 from model.sharing_strategy import SHARING_STRATEGY
 from model.relaxation.util import relax_weight_sharing
-from util.tokenizer import load_tokenizer_from_config
 from util.config import load_scoring_config, training_config_path
 from util.misc import get_torch_dtype, get_latest_checkpoint_path
 from util.device import select_npu
+from util.evaluation import seed_tag
 
 # LM_DATASETS definition (same as in the original code)
 LM_DATASETS = {
@@ -194,6 +194,7 @@ def evaluate_model(exp_name: str, global_sample_number: int, state=None, attn_im
     cfg_for_dataset = deepcopy(cfg)
     cfg_for_dataset.dataset = "fineweb_test"
 
+    from util.tokenizer import load_tokenizer_from_config
     tokenizer = load_tokenizer_from_config(cfg_for_dataset)
     dataset = load_dataset_from_config(cfg_for_dataset, tokenizer, continuous=data_manifest is None)
     if data_manifest is not None and state.is_main_process:
@@ -245,6 +246,14 @@ def evaluate_model(exp_name: str, global_sample_number: int, state=None, attn_im
     return avg_loss
 
 
+def default_output_file(experiment_names):
+    seeds = []
+    for name in experiment_names:
+        config = Path(training_config_path(Path(SAVE_DIR, "pretrain", name), "conf/pretrain"))
+        seeds.append(OmegaConf.load(config).get("seed") if config.is_file() else None)
+    return f"evaluation_results_{seed_tag(seeds)}.json"
+
+
 def main():
     parser = argparse.ArgumentParser(description="Evaluate multiple language model experiments.")
     parser.add_argument(
@@ -263,8 +272,7 @@ def main():
     parser.add_argument(
         "--output_file",
         type=str,
-        default="evaluation_results.json",
-        help="Path to save the JSON file with evaluation results."
+        help="Result JSON path (default includes the training seeds from the experiment configs)."
     )
 
     parser.add_argument("--native-mor-label", help="load the native MoR architecture for this external checkpoint label")
@@ -292,7 +300,6 @@ def main():
     state = evaluation_state()
     experiment_names = args.exp_names
     global_sample_number = args.sample_number
-    output_file_path = args.output_file
 
     if not experiment_names:
         print("Please provide at least one experiment name using --exp_names.")
@@ -320,6 +327,7 @@ def main():
         if len({m["input_ids_sha256"] for m in manifests.values()}) != 1:
             raise ValueError("The compared models received different packed validation tokens")
         args.data_manifest.write_text(json.dumps(manifests, indent=2) + "\n")
+    output_file_path = args.output_file or default_output_file(experiment_names)
     # Save the results to a JSON file
     try:
         with open(output_file_path, 'w') as f:

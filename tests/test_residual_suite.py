@@ -101,6 +101,7 @@ def test_suite_launch_and_eval(launch, backend):
                 f'output_dir="{directory}"'} <= set(argv)
     _, evaluation, visible = calls[-1]
     assert evaluation[evaluation.index("--exp_names") + 1:evaluation.index("--sample_number")] == directories
+    assert Path(evaluation[evaluation.index("--output_file") + 1]).name == "residual_suite_token_fineweb_seeds19-23.json"
     assert "--strict" in evaluation and evaluation[evaluation.index("--sample_number") + 1] == "4"
     if backend != "npu":
         assert "--nproc-per-node=2" in evaluation and visible == "0,1"
@@ -156,6 +157,7 @@ def test_eval_only_from_interrupted_suite(launch):
     assert result.returncode == 0, result.stderr
     assert len(calls) == 1 and str(checkpoint) in calls[0][1]
     assert "pretrain.py" not in calls[0][1]
+    assert (launch.repo / "residual_suite_token_fineweb_seed19.json").is_file()
     assert "step=6" in result.stdout and "Skipping pilot_rezero" in result.stdout
 
 
@@ -243,12 +245,12 @@ def test_paper_downstream_selection(launch, options, expected):
         assert argv[0] == "scripts/paper_benchmarks.py"
         weights = [Path(p) for p in argv[argv.index("--weights") + 1:argv.index("--output")]]
         output = Path(argv[argv.index("--output") + 1])
-        if output.name == "paper_mor_token_fineweb.step-512.benchmarks.json":
+        if output.name == "paper_mor_token_fineweb_seed1234.step-512.benchmarks.json":
             observed.append("short")
             assert len(weights) == 15 and all(p.name == "ablation-step-512" for p in weights)
         else:
             observed.append("full")
-            assert output.name == "paper_mor_token_fineweb.full-step-14161.benchmarks.json"
+            assert output.name == "paper_mor_token_fineweb_seed1234.full-step-14161.benchmarks.json"
             assert len(weights) == 2 and all(p.name.startswith("paper_mor_token_k3_rezero") for p in weights)
     assert observed == expected
     if "--downstream-only" in options:
@@ -301,3 +303,34 @@ def test_npu_paper_matrix(launch, options, short_step, only):
         short = short_step is not None and (only or k != 3 or method not in methods[:2])
         assert (f"stop_steps={short_step}" in args) == short
         assert (f"++ablation_checkpoint_step={short_step}" in args) == bool(short_step)
+
+
+def test_standalone_fineweb_seed_filenames(tmp_path, monkeypatch):
+    import evaluate_fineweb_test as fineweb
+    from types import SimpleNamespace
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(fineweb, "SAVE_DIR", str(tmp_path))
+    monkeypatch.setattr(fineweb, "evaluation_state", lambda: SimpleNamespace(is_main_process=True))
+    monkeypatch.setattr(fineweb, "evaluate_model", lambda *args, **kwargs: 3.0)
+    for name, seed in (("first", 1234), ("second", 2345)):
+        directory = tmp_path / "pretrain" / name
+        directory.mkdir(parents=True)
+        (directory / "training_config.yaml").write_text(f"seed: {seed}\n")
+        monkeypatch.setattr(sys, "argv", ["evaluate_fineweb_test.py", "--exp_names", name])
+        fineweb.main()
+    assert json.loads((tmp_path / "evaluation_results_seed1234.json").read_text()) == {"first": 3.0}
+    assert json.loads((tmp_path / "evaluation_results_seed2345.json").read_text()) == {"second": 3.0}
+    assert fineweb.default_output_file(["second", "first", "first"]) == "evaluation_results_seeds1234-2345.json"
+    assert fineweb.default_output_file(["first", "missing"]) == "evaluation_results_seeds1234-unknown.json"
+
+
+def test_long_seed_lists_have_distinct_bounded_names():
+    from util.evaluation import seed_tag
+
+    seeds = list(range(1000, 1200, 2))
+    other = seeds.copy()
+    other[50] += 1
+    assert seed_tag(reversed(seeds)) == seed_tag(seeds)
+    assert seed_tag(seeds) != seed_tag(other)
+    assert len(seed_tag(seeds)) < 120
