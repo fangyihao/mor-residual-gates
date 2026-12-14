@@ -179,7 +179,7 @@ Recursion-specific ReZero & 27.8 & 35.2 & 65.3 & \textbf{52.2} & \textbf{39.6} &
 \end{minipage}
 \end{table}
 
-Layer-and-recursion-specific ReZero leads on four families, including MMLU (27.21\% versus 27.16\%). Each lead is below 0.60 percentage points. Recursion-specific ReZero gains 1.74 points on WinoGrande and 0.79 on ARC, giving it the higher mean. Both models assign about one third of tokens to each exit in the last interval.
+Layer-and-recursion-specific ReZero leads on four families, including MMLU (27.21\% versus 27.16\%). Recursion-specific ReZero gains 1.74 points on WinoGrande and 0.79 on ARC, giving it the higher mean. Both models assign about one third of tokens to each exit in the last interval.
 
 The closest published reference is Token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Relative to this reference, Layer-and-recursion-specific ReZero and Recursion-specific ReZero achieve lower NLL by 0.0484 and 0.0548 nats and higher mean zero-shot accuracy by approximately 1.0 and 1.2 percentage points, respectively. Both NLLs remain above the published value for Vanilla (Table~\ref{tab:main}). Although the shot counts match, compute accounting differs and we cannot confirm that the same FineWeb test sequences were used.
 
@@ -321,9 +321,7 @@ Sharing a scalar still permits different update magnitudes across layers. In the
 \label{fig:spike}
 \end{figure}
 
-From step 9,650 to 9,660, Layer-and-recursion-specific ReZero's logged gradient norm rises from 0.21 to 3.59 while the fraction exiting on the third pass falls from 33.27\% to 32.48\% (Figure~\ref{fig:spike}). By step 9,690, training loss has returned to 2.956 and the third-pass fraction has risen to 33.04\%.
-
-Silent data corruption (SDC) can cause loss spikes \citep{ma2025sdc}. One possibility is that SDC briefly perturbed the router logits, changing the exits of tokens with nearly tied scores (Equation~\ref{eq:routing}). The loss recovered within 30 steps. Since the ten-step averages cover different batches, they cannot establish whether SDC occurred or a routing shift caused the spike.
+From step 9,650 to 9,660, Layer-and-recursion-specific ReZero's logged gradient norm rises from 0.21 to 3.59 while the fraction exiting on the third pass falls from 33.27\% to 32.48\% (Figure~\ref{fig:spike}). By step 9,690, training loss has returned to 2.956 and the third-pass fraction has risen to 33.04\%. The logs cannot establish whether silent data corruption \citep{ma2025sdc} briefly altered routing.
 
 \clearpage
 \section{Evaluation and reproducibility details}
