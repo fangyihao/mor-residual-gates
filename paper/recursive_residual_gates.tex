@@ -1,12 +1,16 @@
 \documentclass[11pt,letterpaper]{article}
-\usepackage[margin=0.92in]{geometry}
+\usepackage[margin=0.87in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype}
 \usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor}
-\usepackage[numbers,sort&compress]{natbib}
+\usepackage[authoryear,round]{natbib}
+\usepackage{xurl}
+\urlstyle{same}
 \usepackage[hidelinks]{hyperref}
 \usepackage{caption}
-\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=false}
+\setlength{\intextsep}{8pt}
+\setlength{\textfloatsep}{12pt}
+\captionsetup{font=small,skip=6pt,labelfont=bf,justification=raggedright,singlelinecheck=false}
 \newcommand{\paperauthors}{Yihao Fang}
 \newcommand{\rms}{\operatorname{RMS}}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
@@ -46,7 +50,13 @@ ReZero initializes a learnable scalar on a residual transformation to zero \cite
 
 \section{Methodology}
 \subsection{Execution order and notation}
-MoR's \emph{Middle-Cycle} layout \citep{bae2025mor,upstream} applies the outer decoder layers \(F_{\rm in}\) and \(F_{\rm out}\) once each. Between them, each \emph{recursion step} applies \(F_1,\ldots,F_B\) in order. Each layer reuses its own attention, feed-forward and normalization weights across passes.
+MoR's \emph{Middle-Cycle} layout \citep{bae2025mor} applies the outer decoder layers \(F_{\rm in}\) and \(F_{\rm out}\) once each.\footnote{\label{fn:mor-code}The \href{https://github.com/raymin0223/mixture_of_recursions/tree/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6}{Mixture-of-Recursions code} (revision \code{82c97f2}) accompanies the paper by Sangmin Bae, Yujin Kim, Reza Bayat, Sungnyun Kim, Jiyoun Ha, Tal Schuster, Adam Fisch, Hrayr Harutyunyan, Ziwei Ji, Aaron C. Courville, and Se-Young Yun. See the
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/mor_model/modeling_llama.py\#L384-L395}{Middle-Cycle layout},
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/sharing_strategy/llama.py\#L275-L311}{weight sharing},
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/mor_model/token_choice_router.py\#L265-L306}{token-choice router},
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/util/trainer_pt.py\#L904-L915}{training objective},
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/evaluator.py\#L274-L279}{shot-count handling}, and
+\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/api/task.py\#L1414}{choice normalization}.} Between them, each \emph{recursion step} applies \(F_1,\ldots,F_B\) in order. Each layer reuses its own attention, feed-forward and normalization weights across passes.
 
 A linear router maps the output \(h_t\) of \(F_{\rm in}\) at position \(t\) to \(K\) logits \(z_t\). The exit depth \(d_t\) counts passes including the first, up to \(K\). The set \(A_j\) contains the positions active on pass \(j\).
 \begin{equation}
@@ -101,11 +111,11 @@ LayerNorm Scaling \citep{lnscaling} multiplies normalization outputs by \(\ell^{
 \section{Evaluation}
 \label{sec:evaluation}
 \subsection{Training and comparison design}
-We use token-choice routing in both the main experiments and the ablation study. We train all models from scratch on the deduplicated FineWeb-Edu subset of the SmolLM corpus \citep{fineweb,smolcorpus} using the SmolLM-360M configuration \citep{smolconfig}. The main experiments follow the Middle-Cycle and recursion-wise caching settings of the published \(K=3\) Token-choice MoR model \citep[Table~3]{bae2025mor}.
+We use token-choice routing in both the main experiments and the ablation study. We train all models from scratch on the deduplicated FineWeb-Edu subset of the SmolLM corpus \citep{smolcorpus,fineweb} using the SmolLM-360M configuration \citep{smolconfig}. The main experiments follow the Middle-Cycle and recursion-wise caching settings of the published \(K=3\) Token-choice MoR model \citep[Table~3]{bae2025mor}.
 
 The main experiments compare \emph{Layer-and-recursion-specific ReZero} and \emph{Recursion-specific ReZero} at \(K=3\) after 29.70 billion tokens. We use the published Token-choice MoR scores as a reference (Table~\ref{tab:main}). In the ablation study, we compare both ReZero variants with three locally trained baselines (Token-choice MoR, uniform scaling and normalized power-law scaling) at \(K=3,4,6\) after 1.07 billion tokens (Table~\ref{tab:short}). The \(K=3\) ReZero ablation results come from intermediate checkpoints of the two main runs.
 
-The original Token-choice MoR \citep{bae2025mor,upstream} returns \(h_t+p_{t,d_t}u_{t,d_t}\) at exit, where \(h_t\) is the state entering the shared body and \(u_{t,d_t}\) is its output at the chosen depth. Both ReZero variants and both fixed scaling methods return the final recursive state directly. This removes the language-model gradient through the selected routing probability, leaving auxiliary losses to train the router. Comparisons with Token-choice MoR therefore include a change in the exit rule. Comparisons between learned and fixed scaling hold that rule constant.
+The original Token-choice MoR \citep{bae2025mor} returns \(h_t+p_{t,d_t}u_{t,d_t}\) at exit, where \(h_t\) is the state entering the shared body and \(u_{t,d_t}\) is its output at the chosen depth. Both ReZero variants and both fixed scaling methods return the final recursive state directly. This removes the language-model gradient through the selected routing probability, leaving auxiliary losses to train the router. Comparisons with Token-choice MoR therefore include a change in the exit rule. Comparisons between learned and fixed scaling hold that rule constant.
 
 \begin{table}[htbp]
 \centering
@@ -136,15 +146,15 @@ Table~\ref{tab:main} compares the two local runs with published references. Shar
 
 \begin{table}[htbp]
 \centering
-\caption{Published results from \citet[Table~3]{bae2025mor} and our two \(K=3\) runs. The upper panel reports non-embedding parameters (millions), training tokens (billions), work (\(10^{18}\) FLOPs) and FineWeb NLL. Published work follows the authors' convention. Local estimates count forward operations. The lower panel reports zero-shot accuracy (\%) for all models (Appendix~\ref{app:evaluation}). We compute local means before rounding to the published precision.}
+\caption{Published results from \citet[Table~3]{bae2025mor} and our two \(K=3\) runs. The upper panel reports non-embedding parameters (millions), training tokens (billions), work (\(10^{18}\) FLOPs) and FineWeb NLL. Published work follows the authors' convention. Local estimates count forward operations. The lower panel reports zero-shot accuracy (\%) for all models (Appendix~\ref{app:evaluation}). We compute local means from unrounded scores.}
 \label{tab:main}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
 \toprule
 Model & Parameters & Tokens & Work & FineWeb \(\downarrow\)\\
 \midrule
-Vanilla \citep{bae2025mor} & 315 & 20 & 16.5 & 2.7824\\
-Token-choice MoR, \(K=3\) \citep{bae2025mor} & 118 & 30 & 16.5 & 2.9163\\
+Vanilla & 315 & 20 & 16.5 & 2.7824\\
+Token-choice MoR, \(K=3\) & 118 & 30 & 16.5 & 2.9163\\
 \midrule
 Layer-and-recursion-specific ReZero & 118 & 30 & 18.3 & 2.8679\\
 Recursion-specific ReZero & 118 & 30 & 18.2 & \textbf{2.8615}\\
@@ -156,7 +166,7 @@ Recursion-specific ReZero & 118 & 30 & 18.2 & \textbf{2.8615}\\
 \toprule
 Model & LD & HS & PQ & WG & ARC & MMLU & Mean \(\uparrow\)\\
 \midrule
-\multicolumn{8}{@{}l}{\emph{Published zero-shot results from Bae et al.}}\\
+\multicolumn{8}{@{}l}{\emph{Published zero-shot results}}\\
 Vanilla & 32.0 & 37.8 & 65.6 & 50.5 & 39.6 & 28.0 & 42.3\\
 Token-choice MoR & 27.6 & 34.1 & 63.8 & 50.6 & 37.4 & 26.8 & 40.0\\
 \midrule
@@ -171,9 +181,9 @@ Recursion-specific ReZero & 27.8 & 35.2 & 65.3 & \textbf{52.2} & \textbf{39.6} &
 \end{minipage}
 \end{table}
 
-Layer-and-recursion-specific ReZero leads on four families before rounding, including MMLU (27.21\% versus 27.16\%). Each lead is below 0.60 percentage points. Recursion-specific ReZero gains 1.74 points on WinoGrande and 0.79 on ARC, giving it the higher mean. Both models assign about one third of tokens to each exit in the last interval.
+Layer-and-recursion-specific ReZero leads on four families, including MMLU (27.21\% versus 27.16\%). Each lead is below 0.60 percentage points. Recursion-specific ReZero gains 1.74 points on WinoGrande and 0.79 on ARC, giving it the higher mean. Both models assign about one third of tokens to each exit in the last interval.
 
-The closest published reference is Token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Relative to this reference, Layer-and-recursion-specific ReZero and Recursion-specific ReZero achieve lower NLL by 0.0484 and 0.0548 nats and higher mean zero-shot accuracy by approximately 1.0 and 1.2 percentage points, respectively. Both NLLs remain above the published values for Vanilla and the fixed-depth recursive model (Appendix~\ref{app:evaluation}). Although the shot counts match, compute accounting differs and we cannot confirm that the same FineWeb test sequences were used.
+The closest published reference is Token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Relative to this reference, Layer-and-recursion-specific ReZero and Recursion-specific ReZero achieve lower NLL by 0.0484 and 0.0548 nats and higher mean zero-shot accuracy by approximately 1.0 and 1.2 percentage points, respectively. Both NLLs remain above the published value for Vanilla (Table~\ref{tab:main}). Although the shot counts match, compute accounting differs and we cannot confirm that the same FineWeb test sequences were used.
 
 \subsection{Matched early ablations}
 \label{sec:short}
@@ -235,8 +245,9 @@ Token-choice MoR also differs in how it writes exit states and propagates gradie
 Expert-choice routing warrants separate study because updates can change which tokens continue. Local updates alone cannot establish feature preservation without a pretrained reference. Serving latency and generation quality remain open questions.
 
 \section{Conclusion}
-Both ReZero variants improve early FineWeb NLL over Token-choice MoR, uniform scaling and power-law scaling at all three depths. At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two gates. Longer runs at greater depths and additional seeds could test how broadly the benefits of sharing gates across layers hold.
+The token-choice router selects each token's recursion depth. Our ReZero gates scale each layer's residual update after the first pass. We initialize the gates to zero and learn either a separate gate for each layer and pass or one shared across layers per pass. Both variants improve early FineWeb NLL over Token-choice MoR, uniform scaling and power-law scaling at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two gates.
 
+At \(K=3\), the layer-specific gates yield lower NLL early in training, but the shared gates finish slightly ahead. Full-budget runs at \(K=4\) and \(K=6\) across multiple seeds could test whether this reversal recurs. To assess the value of the small third-pass update at \(K=3\), we could skip that pass at inference and measure the effect on NLL, downstream accuracy and decoding latency.
 
 \clearpage
 \appendix
@@ -266,7 +277,7 @@ Let \(\Lambda_R\ge0\) be the aggregate coefficient mass assigned to the \(K-1\) 
 \end{align}
 Both scaling methods satisfy \(\sum_{j=2}^K\epsilon_{\ell,j}=\Lambda_R\). At \(\zeta=0\) normalized power-law scaling reduces to uniform scaling. For \(K=3\), \(\Lambda_R=1\), and \(\zeta=1\), the uniform coefficients are \((1/2,1/2)\) and the power-law coefficients are \((3/5,2/5)\). For \(K=1\) the set of extra visits is empty. For a token exiting at depth \(d_t\), only the coefficients for \(2\le j\le d_t\) apply.
 
-The sum constrains scalar coefficients. Actual displacement depends on the magnitudes and directions of the successive residuals. Neither the compute ratio \(\rho_C\) nor the active-parameter ratio \(\rho_P\) is determined by \(\Lambda_R\). Realized workload depends on the selected positions and the sequence lengths processed by each layer. The choice of residual scaling method can affect the routing decisions learned during training.
+The sum constrains scalar coefficients. Actual displacement depends on the magnitudes and directions of the successive residuals. The choice of residual scaling method can affect the routing decisions learned during training.
 
 \clearpage
 \section{Exit imbalance and update direction after 512 steps}
@@ -283,7 +294,7 @@ All five methods weight the balancing loss by \(0.1\) (Appendix~\ref{app:evaluat
 
 At \(K=6\), Token-choice MoR sends the most tokens to exit one in 45 of 52 logged intervals. In the last interval, 38.3\% exit first and 4.4\% exit last. Equal loads would give 16.7\% per exit (Figure~\ref{fig:exits}).
 
-Token-choice MoR weights the exit state by the selected probability \citep{upstream}. The language-model gradient through this weight could oppose the balancing gradient. We did not measure their alignment. All four residual variants omit this weight, so only auxiliary losses directly train their router parameters. Both fixed scaling methods in Figure~\ref{fig:deep} yield nearly uniform exits, so learned gates alone cannot explain the difference.
+Token-choice MoR weights the exit state by the selected probability (see footnote~\ref{fn:mor-code}). The language-model gradient through this weight could oppose the balancing gradient. We did not measure their alignment. All four residual variants omit this weight, so only auxiliary losses directly train their router parameters. Both fixed scaling methods in Figure~\ref{fig:deep} yield nearly uniform exits, so learned gates alone cannot explain the difference.
 
 \begin{figure}[!ht]
 \centering
@@ -300,25 +311,27 @@ Sharing a scalar still permits different update magnitudes across layers. In the
 
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=\linewidth]{figures/residual_profiles.pdf}
+\includegraphics[width=.94\linewidth]{figures/residual_profiles.pdf}
 \caption{Sampled residual magnitudes in the interval ending at step 14,161. Dashed lines show the raw proposal \(\Delta_{\ell,j}\). Solid lines show the measured displacement \(Y_{\ell,j}-X_{\ell,j}\). Both panels use the same scale. For the signs of the learned gates, see Figure~\ref{fig:diagnostics}. Appendix~\ref{app:evaluation} describes sampling and padding.}
 \label{fig:profiles}
 \end{figure}
 
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=\linewidth]{figures/loss_spike.pdf}
+\includegraphics[width=.94\linewidth]{figures/loss_spike.pdf}
 \caption{Training near the transient loss increase in Figure~\ref{fig:diagnostics}. The dotted line marks step 9,660. Loss and exit fractions summarize ten-step intervals ending at the plotted updates. The middle panel shows the gradient norm logged at each reporting step. Both models use seed 1234.}
 \label{fig:spike}
 \end{figure}
 
-From step 9,650 to 9,660, Layer-and-recursion-specific ReZero's logged gradient norm rises from 0.21 to 3.59 while the fraction exiting on the third pass falls from 33.27\% to 32.48\% (Figure~\ref{fig:spike}). These fractions summarize different batches and cannot track individual routing decisions. This single event cannot identify the cause of the loss increase.
+From step 9,650 to 9,660, Layer-and-recursion-specific ReZero's logged gradient norm rises from 0.21 to 3.59 while the fraction exiting on the third pass falls from 33.27\% to 32.48\% (Figure~\ref{fig:spike}). By step 9,690, training loss has returned to 2.956 and the third-pass fraction has risen to 33.04\%.
+
+Silent data corruption (SDC) can cause loss spikes \citep{ma2025sdc}. One possibility is that SDC briefly perturbed the router logits, changing the exits of tokens with nearly tied scores (Equation~\ref{eq:routing}). The loss recovered within 30 steps. Since the ten-step averages cover different batches, they cannot establish whether SDC occurred or a routing shift caused the spike.
 
 \clearpage
 \section{Evaluation and reproducibility details}
 \label{app:evaluation}
-\paragraph{Data, optimizer and router.}
-We use training seed 1234 for all 15 local trajectories, including both full-budget runs in Table~\ref{tab:main}. We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
+\paragraph{Hardware, data, optimizer and router.}
+We trained all 15 local models on Huawei Ascend 910B1 neural processing units (NPUs) with seed 1234, including both full-budget runs in Table~\ref{tab:main}. We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
 
 The released linear token router uses softmax probabilities with temperature one and no routing warmup. Let \(f_r\) be the fraction of tokens assigned exit \(r\), and \(\bar p_r\) the mean predicted probability for exit \(r\) across all tokens. The load-balancing term is \(K\sum_{r=1}^{K} f_r\bar p_r\). The router z-loss averages \(\bigl(\log\sum_{r=1}^{K}\exp z_{t,r}\bigr)^2\) over tokens. The training objective adds these terms to next-token cross-entropy with coefficients \(0.1\) and \(10^{-5}\), respectively. Forward workload counts exclude backward recomputation from gradient checkpointing.
 
@@ -329,7 +342,7 @@ The downstream harness uses the released task definitions for LAMBADA \citep{lam
 Table~3 of \citet{bae2025mor} labels the downstream results as few-shot. Sangmin~Bae (personal communication) confirmed that the authors used zero in-context demonstrations for all downstream tasks. We therefore report those scores as zero-shot in Table~\ref{tab:main}. Our evaluation also uses zero demonstrations throughout, including all 57 MMLU subjects.
 
 \paragraph{Length normalization.}
-For length-normalized scores, we follow the paper's byte convention. The released evaluator \citep{upstream} counts characters. These lengths can differ for non-ASCII choices.
+For length-normalized scores, we follow the paper's byte convention. The released evaluator (see footnote~\ref{fn:mor-code}) counts characters. These lengths can differ for non-ASCII choices.
 
 \paragraph{Forward work.}
 At fixed \(K\), we match the data, router configuration, learning-rate schedule and input-token budget. Routing determines how many tokens reach each pass. We omit empty sequences and pad the rest to the largest active token count in the batch. Four tokens split \(3+1\) across two sequences require six positions per layer after padding, whereas a \(2+2\) split requires four. Table~\ref{tab:work} includes padding in the token-layer count per input token.
@@ -341,9 +354,6 @@ For each forward layer execution \(i\), we record batch size \(b_i\) and padded 
 Both outer layers process every token. We count two FLOPs per multiply--accumulate for decoder projections using \(W\), attention products using \(P\), and router and vocabulary projections per input token. We exclude elementwise operations, backpropagation and checkpoint recomputation. We report input tokens and unique non-embedding parameters alongside these estimates. Matching token budgets alone does not guarantee equal FLOPs.
 
 \clearpage
-\paragraph{Additional published context.}
-Table~\ref{tab:main} focuses on token-choice routing. For context, \citet[Table~3]{bae2025mor} also report fixed-depth recursive models. At \(K=2,3,4\), these models have 167M, 118M and 98M non-embedding parameters, respectively. Their FineWeb NLLs are 2.8079, 2.8466 and 2.8781, and their mean zero-shot accuracies are 42.6\%, 41.5\% and 41.0\%.
-
 \paragraph{Downstream evaluation details.}
 The harness scored 5,153 LAMBADA examples, 10,042 HellaSwag examples, 1,838 PIQA examples, 1,267 WinoGrande examples, 2,376 ARC-Easy examples, 1,172 ARC-Challenge examples and 14,042 MMLU questions across 57 subjects. MMLU weights subjects by sample count. The respective accuracies of Layer-and-recursion-specific ReZero and Recursion-specific ReZero were 51.52\% and 51.81\% on ARC-Easy and 26.02\% and 27.30\% on ARC-Challenge. All differences and family means use unrounded scores.
 
@@ -390,86 +400,131 @@ The logger samples up to 16 evenly spaced positions in the hidden-state tensor a
 
 At the last full-budget observation, the median across the ten layers in Recursion-specific ReZero is 10.00 raw and 5.46 applied on the second pass, versus 15.55 raw and 2.87 applied on the third pass. Thus the third recursion step makes smaller typical updates even with larger raw proposals. The medians summarize separate distributions across layers. Their ratio need not equal an individual coefficient \(\alpha_{\ell,j}\).
 
-\setlength{\bibsep}{1pt}
-\begin{thebibliography}{99}\small
-\bibitem[Bae et~al.(2025a)]{bae2025mor}
-S.~Bae, Y.~Kim, R.~Bayat, S.~Kim, J.~Ha, T.~Schuster, A.~Fisch, H.~Harutyunyan, Z.~Ji, A.~Courville and S.-Y.~Yun.
-\href{https://papers.nips.cc/paper_files/paper/2025/hash/8b08bbf8b420faa6eeb4020720582ec7-Abstract-Conference.html}{Mixture-of-Recursions: Learning Dynamic Recursive Depths for Adaptive Token-Level Computation}. NeurIPS, 2025.
-
-\bibitem[MoR authors(2025)]{upstream}
-MoR authors. \href{https://github.com/raymin0223/mixture_of_recursions/tree/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6}{Mixture-of-Recursions code}, revision \code{82c97f2}. See the
-\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/mor_model/modeling_llama.py#L384-L395}{Middle-Cycle layout},
-\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/sharing_strategy/llama.py#L275-L311}{weight sharing},
-\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/mor_model/token_choice_router.py#L265-L306}{token-choice router},
-\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/util/trainer_pt.py#L904-L915}{training objective},
-\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/evaluator.py#L274-L279}{shot-count handling}, and
-\href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/api/task.py#L1414}{choice normalization}.
+\clearpage
+\begingroup
+\renewcommand{\bibsection}{\section*{\centering References}}
+\setlength{\bibhang}{0.5in}
+\setlength{\bibsep}{0pt}
+\renewcommand{\bibfont}{\normalsize\setlength{\baselineskip}{22pt}}
+\begin{thebibliography}{99}
+\raggedright
+\interlinepenalty=10000
 
 \bibitem[Bachlechner et~al.(2021)]{rezero}
-T.~Bachlechner, B.~P.~Majumder, H.~Mao, G.~Cottrell and J.~McAuley.
-\href{https://proceedings.mlr.press/v161/bachlechner21a.html}{ReZero is all you need: Fast convergence at large depth}. UAI, PMLR 161, pp.~1352--1361, 2021.
+Bachlechner, T., Majumder, B.~P., Mao, H., Cottrell, G., \& McAuley, J. (2021).
+ReZero is all you need: Fast convergence at large depth.
+In C.~de Campos \& M.~H.~Maathuis (Eds.), \emph{Proceedings of the thirty-seventh Conference on Uncertainty in Artificial Intelligence} (Vol.~161, pp.~1352--1361).
+PMLR. \url{https://proceedings.mlr.press/v161/bachlechner21a.html}
 
-\bibitem[Dehghani et~al.(2019)]{universal}
-M.~Dehghani, S.~Gouws, O.~Vinyals, J.~Uszkoreit and {\L}.~Kaiser.
-\href{https://arxiv.org/abs/1807.03819}{Universal Transformers}. ICLR, 2019.
+\bibitem[Bae, Fisch, et~al.(2025)]{relaxed}
+Bae, S., Fisch, A., Harutyunyan, H., Ji, Z., Kim, S., \& Schuster, T. (2025).
+Relaxed recursive transformers: Effective parameter sharing with layer-wise LoRA.
+In \emph{Proceedings of the thirteenth International Conference on Learning Representations}.
+\url{https://proceedings.iclr.cc/paper_files/paper/2025/hash/54d6a55225cebbdc16fbb0e45c5bdf2b-Abstract-Conference.html}
 
-\bibitem[Bae et~al.(2025b)]{relaxed}
-S.~Bae, A.~Fisch, H.~Harutyunyan, Z.~Ji, S.~Kim and T.~Schuster.
-\href{https://proceedings.iclr.cc/paper_files/paper/2025/hash/54d6a55225cebbdc16fbb0e45c5bdf2b-Abstract-Conference.html}{Relaxed Recursive Transformers: Effective Parameter Sharing with Layer-wise LoRA}. ICLR, 2025.
-
-\bibitem[Raposo et~al.(2024)]{mod}
-D.~Raposo, S.~Ritter, B.~Richards, T.~Lillicrap, P.~C.~Humphreys and A.~Santoro.
-\href{https://arxiv.org/abs/2404.02258}{Mixture-of-Depths: Dynamically allocating compute in transformer-based language models}. arXiv:2404.02258, 2024.
-
-\bibitem[Touvron et~al.(2021)]{layerscale}
-H.~Touvron, M.~Cord, A.~Sablayrolles, G.~Synnaeve and H.~J\'egou.
-\href{https://openaccess.thecvf.com/content/ICCV2021/html/Touvron_Going_Deeper_With_Image_Transformers_ICCV_2021_paper.html}{Going Deeper with Image Transformers}. ICCV, 2021.
-
-\bibitem[Jeddi et~al.(2026)]{loopformer}
-A.~Jeddi, M.~Ciccone and B.~Taati.
-\href{https://openreview.net/forum?id=RzYXb5YWBs}{LoopFormer: Elastic-Depth Looped Transformers for Latent Reasoning via Shortcut Modulation}. ICLR, 2026.
-
-\bibitem[Yao et~al.(2026)]{arloop}
-Y.~Yao, Y.~Du, D.~Zhu and H.~Sun.
-\href{https://arxiv.org/abs/2611.05234}{ARLoop: Fully-Open Pre-trained Looped Transformers with Attention Residuals}. arXiv:2611.05234, 2026.
-
-\bibitem[Wang et~al.(2026)]{loopmup}
-S.~Wang, B.~Li, T.~Zhu, G.~Zhang, W.~Huang, S.~Yan and J.~Li.
-\href{https://arxiv.org/abs/2606.18524v3}{Loop-\(\mu\)P: Residual Scaling and Hyperparameter Transfer in Looped Transformers}. arXiv:2606.18524, 2026.
-
-\bibitem[Sun et~al.(2025)]{lnscaling}
-W.~Sun, X.~Song, P.~Li, L.~Yin, Y.~Zheng and S.~Liu.
-\href{https://proceedings.neurips.cc/paper_files/paper/2025/hash/eeb57fdf745eb31a3c7ef22c59a4661d-Abstract-Conference.html}{The Curse of Depth in Large Language Models}. NeurIPS, 2025.
-
-\bibitem[Penedo et~al.(2024)]{fineweb}
-G.~Penedo, H.~Kydl\'i\v{c}ek, L.~Ben Allal, A.~Lozhkov, M.~Mitchell, C.~Raffel, L.~von Werra and T.~Wolf.
-\href{https://arxiv.org/abs/2406.17557}{The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale}. NeurIPS Datasets and Benchmarks Track, 2024.
-
-\bibitem[Hugging Face(2024a)]{smolcorpus}
-Hugging Face. \href{https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus}{SmolLM-Corpus}. Dataset release, 2024.
-
-\bibitem[Hugging Face(2024b)]{smolconfig}
-Hugging Face. \href{https://huggingface.co/HuggingFaceTB/SmolLM-360M/blob/1182e7e/config.json}{SmolLM-360M model configuration}. Model release, 2024.
-
-\bibitem[Kim(n.d.)]{finewebtest}
-\texttt{kimyuji}. \href{https://huggingface.co/datasets/kimyuji/fineweb-test}{FineWeb test corpus used by the MoR evaluation pipeline}. Dataset release.
-
-\bibitem[Paperno et~al.(2016)]{lambada}
-D.~Paperno et~al. \href{https://aclanthology.org/P16-1144/}{The LAMBADA dataset: Word prediction requiring a broad discourse context}. ACL, 2016.
-
-\bibitem[Zellers et~al.(2019)]{hellaswag}
-R.~Zellers, A.~Holtzman, Y.~Bisk, A.~Farhadi and Y.~Choi. \href{https://aclanthology.org/P19-1472/}{HellaSwag: Can a Machine Really Finish Your Sentence?} ACL, 2019.
+\bibitem[Bae, Kim, et~al.(2025)]{bae2025mor}
+Bae, S., Kim, Y., Bayat, R., Kim, S., Ha, J., Schuster, T., Fisch, A., Harutyunyan, H., Ji, Z., Courville, A.~C., \& Yun, S.-Y. (2025).
+Mixture-of-Recursions: Learning dynamic recursive depths for adaptive token-level computation.
+\emph{Advances in Neural Information Processing Systems, 38}, 107088--107133.
+\url{https://doi.org/10.52202/085713-3229}
 
 \bibitem[Bisk et~al.(2020)]{piqa}
-Y.~Bisk, R.~Zellers, R.~Le Bras, J.~Gao and Y.~Choi. \href{https://arxiv.org/abs/1911.11641}{PIQA: Reasoning about physical commonsense in natural language}. AAAI, 2020.
-
-\bibitem[Sakaguchi et~al.(2020)]{winogrande}
-K.~Sakaguchi, R.~Le Bras, C.~Bhagavatula and Y.~Choi. \href{https://arxiv.org/abs/1907.10641}{WinoGrande: An adversarial Winograd schema challenge at scale}. AAAI, 2020.
+Bisk, Y., Zellers, R., Le Bras, R., Gao, J., \& Choi, Y. (2020).
+PIQA: Reasoning about physical commonsense in natural language.
+\emph{Proceedings of the AAAI Conference on Artificial Intelligence, 34}(5), 7432--7439.
+\url{https://doi.org/10.1609/aaai.v34i05.6239}
 
 \bibitem[Clark et~al.(2018)]{arc}
-P.~Clark et~al. \href{https://arxiv.org/abs/1803.05457}{Think you have solved question answering? Try ARC, the AI2 reasoning challenge}. arXiv:1803.05457, 2018.
+Clark, P., Cowhey, I., Etzioni, O., Khot, T., Sabharwal, A., Schoenick, C., \& Tafjord, O. (2018).
+\emph{Think you have solved question answering? Try ARC, the AI2 reasoning challenge} [Preprint].
+arXiv. \url{https://doi.org/10.48550/arXiv.1803.05457}
+
+\bibitem[Dehghani et~al.(2019)]{universal}
+Dehghani, M., Gouws, S., Vinyals, O., Uszkoreit, J., \& Kaiser, {\L}. (2019).
+Universal transformers.
+In \emph{Proceedings of the seventh International Conference on Learning Representations}.
+\url{https://openreview.net/forum?id=HyzdRiR9Y7}
 
 \bibitem[Hendrycks et~al.(2021)]{mmlu}
-D.~Hendrycks, C.~Burns, S.~Basart, A.~Zou, M.~Mazeika, D.~Song and J.~Steinhardt. \href{https://arxiv.org/abs/2009.03300}{Measuring massive multitask language understanding}. ICLR, 2021.
+Hendrycks, D., Burns, C., Basart, S., Zou, A., Mazeika, M., Song, D., \& Steinhardt, J. (2021).
+Measuring massive multitask language understanding.
+In \emph{Proceedings of the ninth International Conference on Learning Representations}.
+\url{https://openreview.net/forum?id=d7KBjmI3GmQ}
+
+\bibitem[Hugging Face(2024a)]{smolconfig}
+Hugging Face. (2024a). \emph{SmolLM-360M} (Revision 1182e7e) [Model configuration].
+\url{https://huggingface.co/HuggingFaceTB/SmolLM-360M/blob/1182e7e/config.json}
+
+\bibitem[Hugging Face(2024b)]{smolcorpus}
+Hugging Face. (2024b). \emph{SmolLM-Corpus} [Data set].
+\url{https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus}
+
+\bibitem[Jeddi et~al.(2026)]{loopformer}
+Jeddi, A., Ciccone, M., \& Taati, B. (2026).
+LoopFormer: Elastic-depth looped transformers for latent reasoning via shortcut modulation.
+In \emph{Proceedings of the fourteenth International Conference on Learning Representations}.
+\url{https://openreview.net/forum?id=RzYXb5YWBs}
+
+\bibitem[kimyuji(n.d.)]{finewebtest}
+kimyuji. (n.d.). \emph{FineWeb-test} [Data set]. Hugging Face.
+\url{https://huggingface.co/datasets/kimyuji/fineweb-test}
+
+\bibitem[Ma et~al.(2025)]{ma2025sdc}
+Ma, J.~J., Pei, H., Lausen, L., \& Karypis, G. (2025).
+Understanding silent data corruption in LLM training.
+In W.~Che, J.~Nabende, E.~Shutova, \& M.~T.~Pilehvar (Eds.), \emph{Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long papers)} (pp.~20372--20394).
+Association for Computational Linguistics. \url{https://doi.org/10.18653/v1/2025.acl-long.996}
+
+\bibitem[Paperno et~al.(2016)]{lambada}
+Paperno, D., Kruszewski, G., Lazaridou, A., Pham, N.~Q., Bernardi, R., Pezzelle, S., Baroni, M., Boleda, G., \& Fern\'andez, R. (2016).
+The LAMBADA dataset: Word prediction requiring a broad discourse context.
+In K.~Erk \& N.~A.~Smith (Eds.), \emph{Proceedings of the 54th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long papers)} (pp.~1525--1534).
+Association for Computational Linguistics. \url{https://doi.org/10.18653/v1/P16-1144}
+
+\bibitem[Penedo et~al.(2024)]{fineweb}
+Penedo, G., Kydl\'i\v{c}ek, H., Ben Allal, L., Lozhkov, A., Mitchell, M., Raffel, C., von Werra, L., \& Wolf, T. (2024).
+The FineWeb datasets: Decanting the web for the finest text data at scale.
+\emph{Advances in Neural Information Processing Systems, 37}, 30811--30849.
+\url{https://doi.org/10.52202/079017-0970}
+
+\bibitem[Raposo et~al.(2024)]{mod}
+Raposo, D., Ritter, S., Richards, B., Lillicrap, T., Humphreys, P.~C., \& Santoro, A. (2024).
+\emph{Mixture-of-Depths: Dynamically allocating compute in transformer-based language models} [Preprint].
+arXiv. \url{https://doi.org/10.48550/arXiv.2404.02258}
+
+\bibitem[Sakaguchi et~al.(2020)]{winogrande}
+Sakaguchi, K., Le Bras, R., Bhagavatula, C., \& Choi, Y. (2020).
+WinoGrande: An adversarial Winograd schema challenge at scale.
+\emph{Proceedings of the AAAI Conference on Artificial Intelligence, 34}(5), 8732--8740.
+\url{https://doi.org/10.1609/aaai.v34i05.6399}
+
+\bibitem[Sun et~al.(2025)]{lnscaling}
+Sun, W., Song, X., Li, P., Yin, L., Zheng, Y., \& Liu, S. (2025).
+The curse of depth in large language models.
+\emph{Advances in Neural Information Processing Systems, 38}, 181014--181046.
+\url{https://doi.org/10.52202/085713-5446}
+
+\bibitem[Touvron et~al.(2021)]{layerscale}
+Touvron, H., Cord, M., Sablayrolles, A., Synnaeve, G., \& J\'egou, H. (2021).
+Going deeper with image transformers.
+In \emph{2021 IEEE/CVF International Conference on Computer Vision (ICCV)} (pp.~32--42).
+IEEE. \url{https://doi.org/10.1109/ICCV48922.2021.00010}
+
+\bibitem[Wang et~al.(2026)]{loopmup}
+Wang, S., Li, B., Zhu, T., Zhang, G., Huang, W., Yan, S., \& Li, J. (2026).
+\emph{Loop-\(\mu\)P: Residual scaling and hyperparameter transfer in looped transformers} [Preprint].
+arXiv. \url{https://doi.org/10.48550/arXiv.2606.18524}
+
+\bibitem[Yao et~al.(2026)]{arloop}
+Yao, Y., Du, Y., Zhu, D., \& Sun, H. (2026).
+\emph{ARLoop: Fully-open pre-trained looped transformers with attention residuals} [Preprint].
+arXiv. \url{https://doi.org/10.48550/arXiv.2611.05234}
+
+\bibitem[Zellers et~al.(2019)]{hellaswag}
+Zellers, R., Holtzman, A., Bisk, Y., Farhadi, A., \& Choi, Y. (2019).
+HellaSwag: Can a machine really finish your sentence?
+In A.~Korhonen, D.~Traum, \& L.~M`arquez (Eds.), \emph{Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics} (pp.~4791--4800).
+Association for Computational Linguistics. \url{https://doi.org/10.18653/v1/P19-1472}
 \end{thebibliography}
+\endgroup
 \end{document}
