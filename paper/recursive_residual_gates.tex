@@ -3,9 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype}
 \usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor}
-\usepackage[authoryear,round]{natbib}
-\usepackage{xurl}
-\urlstyle{same}
+\usepackage[numbers,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
 \usepackage{caption}
 \setlength{\intextsep}{8pt}
@@ -111,7 +109,7 @@ LayerNorm Scaling \citep{lnscaling} multiplies normalization outputs by \(\ell^{
 \section{Evaluation}
 \label{sec:evaluation}
 \subsection{Training and comparison design}
-We use token-choice routing in both the main experiments and the ablation study. We train all models from scratch on the deduplicated FineWeb-Edu subset of the SmolLM corpus \citep{smolcorpus,fineweb} using the SmolLM-360M configuration \citep{smolconfig}. The main experiments follow the Middle-Cycle and recursion-wise caching settings of the published \(K=3\) Token-choice MoR model \citep[Table~3]{bae2025mor}.
+We use token-choice routing in both the main experiments and the ablation study. We train all models from scratch on the deduplicated FineWeb-Edu subset of the SmolLM corpus \citep{fineweb,smolcorpus} using the SmolLM-360M configuration \citep{smolconfig}. The main experiments follow the Middle-Cycle and recursion-wise caching settings of the published \(K=3\) Token-choice MoR model \citep[Table~3]{bae2025mor}.
 
 The main experiments compare \emph{Layer-and-recursion-specific ReZero} and \emph{Recursion-specific ReZero} at \(K=3\) after 29.70 billion tokens. We use the published Token-choice MoR scores as a reference (Table~\ref{tab:main}). In the ablation study, we compare both ReZero variants with three locally trained baselines (Token-choice MoR, uniform scaling and normalized power-law scaling) at \(K=3,4,6\) after 1.07 billion tokens (Table~\ref{tab:short}). The \(K=3\) ReZero ablation results come from intermediate checkpoints of the two main runs.
 
@@ -153,8 +151,8 @@ Table~\ref{tab:main} compares the two local runs with published references. Shar
 \toprule
 Model & Parameters & Tokens & Work & FineWeb \(\downarrow\)\\
 \midrule
-Vanilla & 315 & 20 & 16.5 & 2.7824\\
-Token-choice MoR, \(K=3\) & 118 & 30 & 16.5 & 2.9163\\
+Vanilla \citep{bae2025mor} & 315 & 20 & 16.5 & 2.7824\\
+Token-choice MoR, \(K=3\) \citep{bae2025mor} & 118 & 30 & 16.5 & 2.9163\\
 \midrule
 Layer-and-recursion-specific ReZero & 118 & 30 & 18.3 & 2.8679\\
 Recursion-specific ReZero & 118 & 30 & 18.2 & \textbf{2.8615}\\
@@ -400,131 +398,81 @@ The logger samples up to 16 evenly spaced positions in the hidden-state tensor a
 
 At the last full-budget observation, the median across the ten layers in Recursion-specific ReZero is 10.00 raw and 5.46 applied on the second pass, versus 15.55 raw and 2.87 applied on the third pass. Thus the third recursion step makes smaller typical updates even with larger raw proposals. The medians summarize separate distributions across layers. Their ratio need not equal an individual coefficient \(\alpha_{\ell,j}\).
 
-\clearpage
-\begingroup
-\renewcommand{\bibsection}{\section*{\centering References}}
-\setlength{\bibhang}{0.5in}
-\setlength{\bibsep}{0pt}
-\renewcommand{\bibfont}{\normalsize\setlength{\baselineskip}{22pt}}
-\begin{thebibliography}{99}
-\raggedright
-\interlinepenalty=10000
+\setlength{\bibsep}{1pt}
+\begin{thebibliography}{99}\small
+\bibitem[Bae et~al.(2025a)]{bae2025mor}
+S.~Bae, Y.~Kim, R.~Bayat, S.~Kim, J.~Ha, T.~Schuster, A.~Fisch, H.~Harutyunyan, Z.~Ji, A.~C.~Courville and S.-Y.~Yun.
+\href{https://papers.nips.cc/paper_files/paper/2025/hash/8b08bbf8b420faa6eeb4020720582ec7-Abstract-Conference.html}{Mixture-of-Recursions: Learning Dynamic Recursive Depths for Adaptive Token-Level Computation}. NeurIPS, 2025.
 
 \bibitem[Bachlechner et~al.(2021)]{rezero}
-Bachlechner, T., Majumder, B.~P., Mao, H., Cottrell, G., \& McAuley, J. (2021).
-ReZero is all you need: Fast convergence at large depth.
-In C.~de Campos \& M.~H.~Maathuis (Eds.), \emph{Proceedings of the thirty-seventh Conference on Uncertainty in Artificial Intelligence} (Vol.~161, pp.~1352--1361).
-PMLR. \url{https://proceedings.mlr.press/v161/bachlechner21a.html}
-
-\bibitem[Bae, Fisch, et~al.(2025)]{relaxed}
-Bae, S., Fisch, A., Harutyunyan, H., Ji, Z., Kim, S., \& Schuster, T. (2025).
-Relaxed recursive transformers: Effective parameter sharing with layer-wise LoRA.
-In \emph{Proceedings of the thirteenth International Conference on Learning Representations}.
-\url{https://proceedings.iclr.cc/paper_files/paper/2025/hash/54d6a55225cebbdc16fbb0e45c5bdf2b-Abstract-Conference.html}
-
-\bibitem[Bae, Kim, et~al.(2025)]{bae2025mor}
-Bae, S., Kim, Y., Bayat, R., Kim, S., Ha, J., Schuster, T., Fisch, A., Harutyunyan, H., Ji, Z., Courville, A.~C., \& Yun, S.-Y. (2025).
-Mixture-of-Recursions: Learning dynamic recursive depths for adaptive token-level computation.
-\emph{Advances in Neural Information Processing Systems, 38}, 107088--107133.
-\url{https://doi.org/10.52202/085713-3229}
-
-\bibitem[Bisk et~al.(2020)]{piqa}
-Bisk, Y., Zellers, R., Le Bras, R., Gao, J., \& Choi, Y. (2020).
-PIQA: Reasoning about physical commonsense in natural language.
-\emph{Proceedings of the AAAI Conference on Artificial Intelligence, 34}(5), 7432--7439.
-\url{https://doi.org/10.1609/aaai.v34i05.6239}
-
-\bibitem[Clark et~al.(2018)]{arc}
-Clark, P., Cowhey, I., Etzioni, O., Khot, T., Sabharwal, A., Schoenick, C., \& Tafjord, O. (2018).
-\emph{Think you have solved question answering? Try ARC, the AI2 reasoning challenge} [Preprint].
-arXiv. \url{https://doi.org/10.48550/arXiv.1803.05457}
+T.~Bachlechner, B.~P.~Majumder, H.~Mao, G.~Cottrell and J.~McAuley.
+\href{https://proceedings.mlr.press/v161/bachlechner21a.html}{ReZero is all you need: Fast convergence at large depth}. UAI, PMLR 161, pp.~1352--1361, 2021.
 
 \bibitem[Dehghani et~al.(2019)]{universal}
-Dehghani, M., Gouws, S., Vinyals, O., Uszkoreit, J., \& Kaiser, {\L}. (2019).
-Universal transformers.
-In \emph{Proceedings of the seventh International Conference on Learning Representations}.
-\url{https://openreview.net/forum?id=HyzdRiR9Y7}
+M.~Dehghani, S.~Gouws, O.~Vinyals, J.~Uszkoreit and {\L}.~Kaiser.
+\href{https://arxiv.org/abs/1807.03819}{Universal Transformers}. ICLR, 2019.
 
-\bibitem[Hendrycks et~al.(2021)]{mmlu}
-Hendrycks, D., Burns, C., Basart, S., Zou, A., Mazeika, M., Song, D., \& Steinhardt, J. (2021).
-Measuring massive multitask language understanding.
-In \emph{Proceedings of the ninth International Conference on Learning Representations}.
-\url{https://openreview.net/forum?id=d7KBjmI3GmQ}
-
-\bibitem[Hugging Face(2024a)]{smolconfig}
-Hugging Face. (2024a). \emph{SmolLM-360M} (Revision 1182e7e) [Model configuration].
-\url{https://huggingface.co/HuggingFaceTB/SmolLM-360M/blob/1182e7e/config.json}
-
-\bibitem[Hugging Face(2024b)]{smolcorpus}
-Hugging Face. (2024b). \emph{SmolLM-Corpus} [Data set].
-\url{https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus}
-
-\bibitem[Jeddi et~al.(2026)]{loopformer}
-Jeddi, A., Ciccone, M., \& Taati, B. (2026).
-LoopFormer: Elastic-depth looped transformers for latent reasoning via shortcut modulation.
-In \emph{Proceedings of the fourteenth International Conference on Learning Representations}.
-\url{https://openreview.net/forum?id=RzYXb5YWBs}
-
-\bibitem[kimyuji(n.d.)]{finewebtest}
-kimyuji. (n.d.). \emph{FineWeb-test} [Data set]. Hugging Face.
-\url{https://huggingface.co/datasets/kimyuji/fineweb-test}
-
-\bibitem[Ma et~al.(2025)]{ma2025sdc}
-Ma, J.~J., Pei, H., Lausen, L., \& Karypis, G. (2025).
-Understanding silent data corruption in LLM training.
-In W.~Che, J.~Nabende, E.~Shutova, \& M.~T.~Pilehvar (Eds.), \emph{Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long papers)} (pp.~20372--20394).
-Association for Computational Linguistics. \url{https://doi.org/10.18653/v1/2025.acl-long.996}
-
-\bibitem[Paperno et~al.(2016)]{lambada}
-Paperno, D., Kruszewski, G., Lazaridou, A., Pham, N.~Q., Bernardi, R., Pezzelle, S., Baroni, M., Boleda, G., \& Fern\'andez, R. (2016).
-The LAMBADA dataset: Word prediction requiring a broad discourse context.
-In K.~Erk \& N.~A.~Smith (Eds.), \emph{Proceedings of the 54th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long papers)} (pp.~1525--1534).
-Association for Computational Linguistics. \url{https://doi.org/10.18653/v1/P16-1144}
-
-\bibitem[Penedo et~al.(2024)]{fineweb}
-Penedo, G., Kydl\'i\v{c}ek, H., Ben Allal, L., Lozhkov, A., Mitchell, M., Raffel, C., von Werra, L., \& Wolf, T. (2024).
-The FineWeb datasets: Decanting the web for the finest text data at scale.
-\emph{Advances in Neural Information Processing Systems, 37}, 30811--30849.
-\url{https://doi.org/10.52202/079017-0970}
+\bibitem[Bae et~al.(2025b)]{relaxed}
+S.~Bae, A.~Fisch, H.~Harutyunyan, Z.~Ji, S.~Kim and T.~Schuster.
+\href{https://proceedings.iclr.cc/paper_files/paper/2025/hash/54d6a55225cebbdc16fbb0e45c5bdf2b-Abstract-Conference.html}{Relaxed Recursive Transformers: Effective Parameter Sharing with Layer-wise LoRA}. ICLR, 2025.
 
 \bibitem[Raposo et~al.(2024)]{mod}
-Raposo, D., Ritter, S., Richards, B., Lillicrap, T., Humphreys, P.~C., \& Santoro, A. (2024).
-\emph{Mixture-of-Depths: Dynamically allocating compute in transformer-based language models} [Preprint].
-arXiv. \url{https://doi.org/10.48550/arXiv.2404.02258}
-
-\bibitem[Sakaguchi et~al.(2020)]{winogrande}
-Sakaguchi, K., Le Bras, R., Bhagavatula, C., \& Choi, Y. (2020).
-WinoGrande: An adversarial Winograd schema challenge at scale.
-\emph{Proceedings of the AAAI Conference on Artificial Intelligence, 34}(5), 8732--8740.
-\url{https://doi.org/10.1609/aaai.v34i05.6399}
-
-\bibitem[Sun et~al.(2025)]{lnscaling}
-Sun, W., Song, X., Li, P., Yin, L., Zheng, Y., \& Liu, S. (2025).
-The curse of depth in large language models.
-\emph{Advances in Neural Information Processing Systems, 38}, 181014--181046.
-\url{https://doi.org/10.52202/085713-5446}
+D.~Raposo, S.~Ritter, B.~Richards, T.~Lillicrap, P.~C.~Humphreys and A.~Santoro.
+\href{https://arxiv.org/abs/2404.02258}{Mixture-of-Depths: Dynamically allocating compute in transformer-based language models}. arXiv:2404.02258, 2024.
 
 \bibitem[Touvron et~al.(2021)]{layerscale}
-Touvron, H., Cord, M., Sablayrolles, A., Synnaeve, G., \& J\'egou, H. (2021).
-Going deeper with image transformers.
-In \emph{2021 IEEE/CVF International Conference on Computer Vision (ICCV)} (pp.~32--42).
-IEEE. \url{https://doi.org/10.1109/ICCV48922.2021.00010}
+H.~Touvron, M.~Cord, A.~Sablayrolles, G.~Synnaeve and H.~J\'egou.
+\href{https://openaccess.thecvf.com/content/ICCV2021/html/Touvron_Going_Deeper_With_Image_Transformers_ICCV_2021_paper.html}{Going Deeper with Image Transformers}. ICCV, 2021.
 
-\bibitem[Wang et~al.(2026)]{loopmup}
-Wang, S., Li, B., Zhu, T., Zhang, G., Huang, W., Yan, S., \& Li, J. (2026).
-\emph{Loop-\(\mu\)P: Residual scaling and hyperparameter transfer in looped transformers} [Preprint].
-arXiv. \url{https://doi.org/10.48550/arXiv.2606.18524}
+\bibitem[Jeddi et~al.(2026)]{loopformer}
+A.~Jeddi, M.~Ciccone and B.~Taati.
+\href{https://openreview.net/forum?id=RzYXb5YWBs}{LoopFormer: Elastic-Depth Looped Transformers for Latent Reasoning via Shortcut Modulation}. ICLR, 2026.
 
 \bibitem[Yao et~al.(2026)]{arloop}
-Yao, Y., Du, Y., Zhu, D., \& Sun, H. (2026).
-\emph{ARLoop: Fully-open pre-trained looped transformers with attention residuals} [Preprint].
-arXiv. \url{https://doi.org/10.48550/arXiv.2611.05234}
+Y.~Yao, Y.~Du, D.~Zhu and H.~Sun.
+\href{https://arxiv.org/abs/2611.05234}{ARLoop: Fully-Open Pre-trained Looped Transformers with Attention Residuals}. arXiv:2611.05234, 2026.
+
+\bibitem[Wang et~al.(2026)]{loopmup}
+S.~Wang, B.~Li, T.~Zhu, G.~Zhang, W.~Huang, S.~Yan and J.~Li.
+\href{https://arxiv.org/abs/2606.18524v3}{Loop-\(\mu\)P: Residual Scaling and Hyperparameter Transfer in Looped Transformers}. arXiv:2606.18524, 2026.
+
+\bibitem[Sun et~al.(2025)]{lnscaling}
+W.~Sun, X.~Song, P.~Li, L.~Yin, Y.~Zheng and S.~Liu.
+\href{https://proceedings.neurips.cc/paper_files/paper/2025/hash/eeb57fdf745eb31a3c7ef22c59a4661d-Abstract-Conference.html}{The Curse of Depth in Large Language Models}. NeurIPS, 2025.
+
+\bibitem[Penedo et~al.(2024)]{fineweb}
+G.~Penedo, H.~Kydl\'i\v{c}ek, L.~Ben Allal, A.~Lozhkov, M.~Mitchell, C.~Raffel, L.~von Werra and T.~Wolf.
+\href{https://arxiv.org/abs/2406.17557}{The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale}. NeurIPS Datasets and Benchmarks Track, 2024.
+
+\bibitem[Hugging Face(2024a)]{smolcorpus}
+Hugging Face. \href{https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus}{SmolLM-Corpus}. Dataset release, 2024.
+
+\bibitem[Hugging Face(2024b)]{smolconfig}
+Hugging Face. \href{https://huggingface.co/HuggingFaceTB/SmolLM-360M/blob/1182e7e/config.json}{SmolLM-360M model configuration}. Model release, 2024.
+
+\bibitem[Kim(n.d.)]{finewebtest}
+\texttt{kimyuji}. \href{https://huggingface.co/datasets/kimyuji/fineweb-test}{FineWeb test corpus used by the MoR evaluation pipeline}. Dataset release.
+
+\bibitem[Ma et~al.(2025)]{ma2025sdc}
+J.~J.~Ma, H.~Pei, L.~Lausen and G.~Karypis.
+\href{https://aclanthology.org/2025.acl-long.996/}{Understanding Silent Data Corruption in LLM Training}. ACL, pp.~20372--20394, 2025.
+
+\bibitem[Paperno et~al.(2016)]{lambada}
+D.~Paperno et~al. \href{https://aclanthology.org/P16-1144/}{The LAMBADA dataset: Word prediction requiring a broad discourse context}. ACL, 2016.
 
 \bibitem[Zellers et~al.(2019)]{hellaswag}
-Zellers, R., Holtzman, A., Bisk, Y., Farhadi, A., \& Choi, Y. (2019).
-HellaSwag: Can a machine really finish your sentence?
-In A.~Korhonen, D.~Traum, \& L.~M`arquez (Eds.), \emph{Proceedings of the 57th Annual Meeting of the Association for Computational Linguistics} (pp.~4791--4800).
-Association for Computational Linguistics. \url{https://doi.org/10.18653/v1/P19-1472}
+R.~Zellers, A.~Holtzman, Y.~Bisk, A.~Farhadi and Y.~Choi. \href{https://aclanthology.org/P19-1472/}{HellaSwag: Can a Machine Really Finish Your Sentence?} ACL, 2019.
+
+\bibitem[Bisk et~al.(2020)]{piqa}
+Y.~Bisk, R.~Zellers, R.~Le Bras, J.~Gao and Y.~Choi. \href{https://arxiv.org/abs/1911.11641}{PIQA: Reasoning about physical commonsense in natural language}. AAAI, 2020.
+
+\bibitem[Sakaguchi et~al.(2020)]{winogrande}
+K.~Sakaguchi, R.~Le Bras, C.~Bhagavatula and Y.~Choi. \href{https://arxiv.org/abs/1907.10641}{WinoGrande: An adversarial Winograd schema challenge at scale}. AAAI, 2020.
+
+\bibitem[Clark et~al.(2018)]{arc}
+P.~Clark et~al. \href{https://arxiv.org/abs/1803.05457}{Think you have solved question answering? Try ARC, the AI2 reasoning challenge}. arXiv:1803.05457, 2018.
+
+\bibitem[Hendrycks et~al.(2021)]{mmlu}
+D.~Hendrycks, C.~Burns, S.~Basart, A.~Zou, M.~Mazeika, D.~Song and J.~Steinhardt. \href{https://arxiv.org/abs/2009.03300}{Measuring massive multitask language understanding}. ICLR, 2021.
 \end{thebibliography}
-\endgroup
 \end{document}
