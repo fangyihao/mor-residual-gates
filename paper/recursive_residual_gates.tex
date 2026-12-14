@@ -245,14 +245,7 @@ Expert-choice routing warrants separate study because updates can change which t
 \section{Conclusion}
 The token-choice router selects each token's recursion depth. Our ReZero gates scale each layer's residual update after the first pass. We initialize the gates to zero and learn either a separate gate for each layer and pass or one shared across layers per pass. Both variants improve early FineWeb NLL over Token-choice MoR, uniform scaling and power-law scaling at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two gates.
 
-These results raise four questions for future work.
-\begin{enumerate}
-\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
-\item \textbf{Partial gate sharing.} Given the sign pattern in Figure~\ref{fig:diagnostics}C, would learning one gate for layers 1--2 and another for layers 3--10 on each later pass lower NLL at \(K=3\)?
-\item \textbf{Token-dependent gates.} With exit depths held fixed, do gates conditioned on each token's hidden state yield lower NLL than gates shared across tokens?
-\item \textbf{Transfer across model sizes.} Can a larger model reach a target NLL in fewer training tokens by initializing its gates with values learned by a smaller model?
-\item \textbf{Adaptive stopping.} Can a router that predicts the reduction in next-token loss from another pass lower decoding latency at matched accuracy?
-\end{enumerate}
+Future work could explore token-dependent gates that scale each residual update according to the token's hidden state. We could also test whether initializing a larger model's gates with values learned by a smaller model reduces the number of training tokens needed to reach a target NLL. At inference, an adaptive stopping rule could reduce decoding latency by skipping further passes when the predicted reduction in next-token loss is small.
 
 \clearpage
 \appendix
