@@ -180,6 +180,94 @@ def spike_window(layer, shared, dest):
     save(fig, dest)
 
 
+def layer_summary(row):
+    """Median over physical layers per pass. Leave incomplete passes missing."""
+    k = row["k"]
+    body = {3: 10, 4: 8, 6: 5}[k]
+    keys = [[f"hidden/model.layers.1.block_list.{j}.{i}" for i in range(body)]
+            for j in range(k)]
+
+    def rms(field):
+        return np.array([[row.get(f"{prefix}/{field}_rms", np.nan) for prefix in stage]
+                         for stage in keys])
+
+    x, y, raw, applied = map(rms, ("input", "output", "raw_update", "update"))
+    # Polarization for the concatenated samples within each layer call.
+    # Compute 1 - cos first to retain precision for small angles.
+    with np.errstate(invalid="ignore", divide="ignore"):
+        distance = (applied**2 - (y - x)**2) / (2 * x * y)
+        angle = np.degrees(np.arccos(np.clip(1 - distance, -1, 1)))
+        relative = 100 * applied / x
+    return np.median([raw, applied, relative, angle], axis=2)
+
+
+def full_diagnostics(rows):
+    """Print the full-budget table and counts, excluding unobserved passes."""
+    post = [r for r in rows if r["step"] > 512]
+    stats = np.array([layer_summary(r) for r in post])
+    valid = np.isfinite(stats[:, :3, 1:]).all(axis=(1, 2))
+    subset = stats[valid]
+    print(rows[-1]["method"], "missing steps:", [r["step"] for r, ok in zip(post, valid) if not ok])
+    print("Complete observations:", len(subset), "pass 3 < pass 2 (raw, applied, relative):",
+          (subset[:, :3, 2] < subset[:, :3, 1]).sum(axis=0))
+    print("Final pass medians (raw, applied, relative %, degrees):", stats[-1].T.round(5))
+
+
+def routing_updates(archive, dest):
+    """Summarize the same 43 reporting intervals as the early loss curves."""
+    profiles = {}
+    for k in (3, 4, 6):
+        for method in METHODS:
+            name = f"pretrain/paper_mor_token_k{k}_{method}_seed1234/training_metrics.jsonl"
+            with archive.open(name) as stream:
+                rows = [r for r in map(json.loads, stream) if "lm_loss" in r and 100 <= r["step"] <= 512]
+            if [r["step"] for r in rows] != list(range(100, 511, 10)) + [512]:
+                raise ValueError(f"Unexpected reporting intervals in {name}")
+            branches = [f"router/model.layers.1/depth_{j}" for j in range(1, k + 1)]
+            f = np.array([[r[b + "/exit_fraction"] for b in branches] for r in rows])
+            q = np.array([[r[b + "/reach_fraction"] for b in branches] for r in rows])
+            np.testing.assert_allclose(q, f[:, ::-1].cumsum(axis=1)[:, ::-1], atol=1e-7)
+            entropy = -(f * np.log(np.where(f > 0, f, 1))).sum(axis=1) / np.log(k)
+            print(k, method, "median normalized exit entropy:", round(np.median(entropy), 6))
+            if k == 6:
+                stats = np.array([layer_summary(r) for r in rows])
+                if not np.isfinite(stats).all():
+                    raise ValueError(f"Missing layer measurements in {name}")
+                profiles[method] = np.vstack([100 * np.median(q, axis=0),
+                                               np.median(stats, axis=0)[[0, 2, 3]]])[:, 1:]
+                print("Reach %, proposal, relative %, degrees:", profiles[method].round(5))
+
+    fig, axes = plt.subplots(2, 2, figsize=(7.25, 4.76))
+    fig.subplots_adjust(left=.08, right=.986, top=.786, bottom=.108, wspace=.22, hspace=.51)
+    styles = [("#303843", "-", "s"), ("#775498", ":", "^"), ("#087c69", "-.", "D"),
+              ("#135c91", "-", "o"), ("#b65420", "--", "v")]
+    titles = ["A   Tokens reaching each pass (%)", "B   Raw update RMS",
+              "C   Relative update (%)", "D   Input–output angle (degrees)"]
+    for i, (ax, title) in enumerate(zip(axes.flat, titles)):
+        for (method, data), (color, style, marker) in zip(profiles.items(), styles):
+            ax.plot(range(2, 7), data[i], color=color, ls=style, marker=marker,
+                    lw=1.5, ms=4.2, label=METHODS[method])
+        ax.set_title(title, loc="left", fontsize=9.5, pad=5)
+        ax.set_xticks(range(2, 7))
+        ax.set_xlim(1.86, 6.14)
+        if i >= 2:
+            ax.set_yscale("log")
+            ax.set_yticks([.03, .1, .3, 1, 3], [".03", ".1", ".3", "1", "3"])
+            ax.set_ylim(.02, 8 if i == 2 else 5)
+            ax.minorticks_off()
+            ax.set_xlabel("Recursion step")
+        elif i == 0:
+            ax.set_ylim(0, 90)
+            ax.text(3.42, 72, "All four scaling methods", fontsize=8, color="#504653")
+        else:
+            ax.set_ylim(4, 9.6)
+        ax.grid(axis="y", color="#e1e5e8", lw=.6)
+        ax.set_axisbelow(True)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", frameon=False,
+               ncol=3, columnspacing=1.15, handletextpad=.5, handlelength=1.9)
+    save(fig, dest)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("logs", type=Path)
@@ -241,6 +329,9 @@ def main():
     with ZipFile(args.logs) as archive:
         ablations(archive, dest.with_name("early_training.pdf"))
         short = short_endpoints(archive)
+        routing_updates(archive, dest.with_name("routing_updates.pdf"))
+    full_diagnostics(layer)
+    full_diagnostics(shared)
     exit_map(short, dest.with_name("exit_depths.pdf"))
     deep_gates(short, dest.with_name("deep_gates.pdf"))
     residual_profiles(layer, shared, dest.with_name("residual_profiles.pdf"))
