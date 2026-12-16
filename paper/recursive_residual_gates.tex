@@ -281,32 +281,32 @@ At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token
 \clearpage
 \subsection{What the gates learn}
 \label{sec:learned_gates}
-Table~\ref{tab:final_pass} compares proposed and applied updates on the last possible pass (\(j=K\)). At each \(K\), the two ReZero variants have smaller median updates than all three baselines, even after normalization by input RMS.
+On the final pass (\(j=K\)), both ReZero variants have smaller median relative updates and smaller input--output angles than all three baselines at every depth (Table~\ref{tab:final_pass}).
 
 \begin{table}[!ht]
 \centering
-\caption{Final-pass updates in the 15 ablations. Arrows connect raw and applied RMS before exit weighting. Bold marks learned updates. \(R\) is applied RMS as a percentage of input RMS. We take medians across shared layers, then across the 43 intervals in Figure~\ref{fig:early}.}
+\caption{Final-pass updates before exit weighting. RMS columns show raw \(\to\) applied magnitudes. Bold marks learned updates. \(R\) is applied RMS relative to input RMS, and \(\theta\) is the angle between the sampled layer input and output. We take medians across shared layers, then across the 43 intervals in Figure~\ref{fig:early}.}
 \label{tab:final_pass}
-\small
-\setlength{\tabcolsep}{2.4pt}
-\renewcommand{\arraystretch}{1.08}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
 \toprule
-& \multicolumn{2}{c}{\(K=3\)} & \multicolumn{2}{c}{\(K=4\)} & \multicolumn{2}{c}{\(K=6\)}\\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
-Method & Raw \(\to\) Applied & \(R\) (\%) & Raw \(\to\) Applied & \(R\) (\%) & Raw \(\to\) Applied & \(R\) (\%)\\
+& \multicolumn{3}{c}{\(K=3\)} & \multicolumn{3}{c}{\(K=4\)} & \multicolumn{3}{c}{\(K=6\)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+Method & RMS & \(R\) (\%) & \(\theta\) (\(^{\circ}\)) & RMS & \(R\) (\%) & \(\theta\) (\(^{\circ}\)) & RMS & \(R\) (\%) & \(\theta\) (\(^{\circ}\))\\
 \midrule
-Token-choice MoR & 4.10\(\,\to\,\)4.10 & 3.17 & 4.06\(\,\to\,\)4.06 & 2.83 & 7.53\(\,\to\,\)7.53 & 3.26\\
-Uniform & 7.32\(\,\to\,\)3.67 & 2.70 & 6.66\(\,\to\,\)2.23 & 2.17 & 6.46\(\,\to\,\)1.30 & 1.94\\
-Power law & 6.75\(\,\to\,\)2.70 & 2.25 & 5.60\(\,\to\,\)1.30 & 1.41 & 6.28\(\,\to\,\)0.72 & 1.12\\
+Token-choice MoR & 4.10\(\,\to\,\)4.10 & 3.17 & 1.47 & 4.06\(\,\to\,\)4.06 & 2.83 & 1.39 & 7.53\(\,\to\,\)7.53 & 3.26 & 1.66\\
+Uniform & 7.32\(\,\to\,\)3.67 & 2.70 & 1.37 & 6.66\(\,\to\,\)2.23 & 2.17 & 1.05 & 6.46\(\,\to\,\)1.30 & 1.94 & 0.95\\
+Power law & 6.75\(\,\to\,\)2.70 & 2.25 & 1.12 & 5.60\(\,\to\,\)1.30 & 1.41 & 0.72 & 6.28\(\,\to\,\)0.72 & 1.12 & 0.51\\
 \midrule
-Layer-and-recursion-specific ReZero & 5.66\(\,\to\,\)\textbf{0.29} & 0.40 & 5.38\(\,\to\,\)\textbf{0.22} & 0.40 & 5.58\(\,\to\,\)\textbf{0.17} & 0.47\\
-Recursion-specific ReZero & 6.06\(\,\to\,\)\textbf{0.05} & 0.08 & 5.43\(\,\to\,\)\textbf{0.08} & 0.13 & 5.15\(\,\to\,\)\textbf{0.32} & 0.75\\
+Layer-and-recursion-specific ReZero & 5.66\(\,\to\,\)\textbf{0.29} & 0.40 & 0.19 & 5.38\(\,\to\,\)\textbf{0.22} & 0.40 & 0.22 & 5.58\(\,\to\,\)\textbf{0.17} & 0.47 & 0.25\\
+Recursion-specific ReZero & 6.06\(\,\to\,\)\textbf{0.05} & 0.08 & 0.05 & 5.43\(\,\to\,\)\textbf{0.08} & 0.13 & 0.08 & 5.15\(\,\to\,\)\textbf{0.32} & 0.75 & 0.37\\
 \bottomrule
 \end{tabular*}
 \end{table}
 
-At \(K=4\), about 25\% of tokens reach pass four under power-law scaling and both ReZero variants. Median raw RMS ranges from 5.38 to 5.60, yet median applied RMS is 1.30 for power-law scaling, 0.22 for Layer-and-recursion-specific ReZero and 0.08 for Recursion-specific ReZero. The gates attenuate similar proposals at comparable routing frequencies. The tokens reaching that pass can differ across models, so the comparison cannot isolate the effect of attenuation on NLL.
+At \(K=4\), about 25\% of tokens reach the final pass under power-law scaling and both ReZero variants. Median raw RMS ranges from 5.38 to 5.60. Power-law scaling produces an applied RMS of 1.30 and an angle of \(0.72^\circ\). Layer-and-recursion-specific ReZero yields 0.22 and \(0.22^\circ\), and Recursion-specific ReZero yields 0.08 and \(0.08^\circ\). Thus, for similar proposals and routing frequencies, the learned gates keep layer outputs closer to their inputs in both distance and direction.
 
 \begin{figure}[!ht]
 \centering
@@ -339,14 +339,24 @@ The 5\% most imbalanced intervals contain three of four reported norms above the
 
 \clearpage
 \section{Discussion and limitations}
-\paragraph{From local updates to drift.}
-For a token that reaches pass \(j\), let \(v_1,\ldots,v_m\) be its successive applied layer updates after the first pass, where \(m=B(j-1)\). Before exit weighting, the squared displacement from its first-pass state is
+\paragraph{What the angles measure.}
+A layer with output \(Y=2X\) doubles the input norm, giving \(R=100\%\) and \(\theta=0^\circ\). An update can also rotate a state while preserving its norm. For a single sampled layer call, let \(s=\rms(Y_{\ell,j})/\rms(X_{\ell,j})\). With \(R\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
+\begin{equation}
+ R^2=(s-1)^2+2s(1-\cos\theta).
+ \label{eq:angular_change}
+\end{equation}
+The first term captures a change in scale and the second a change in direction. This identity applies before taking medians. For a fixed input, the gate multiplies the perpendicular component of the proposal by \(\epsilon_{\ell,j}\). A small nonzero gate suppresses this source of directional drift while retaining a correction.
+
+\paragraph{From local changes to representation drift.}
+Consider a token that reaches pass \(j\) with nonzero states throughout. The angle between \(u_{t,1}\) and \(u_{t,j}\) is bounded by the sum of its intervening layer angles. Successive rotations can accumulate or cancel. Let \(v_1,\ldots,v_m\) be the \(m=B(j-1)\) applied layer updates after pass one. Before exit weighting, the squared displacement is
 \begin{equation}
  \|u_{t,j}-u_{t,1}\|^2 =
  \sum_{a=1}^{m}\|v_a\|^2 + 2\sum_{a<b}\langle v_a,v_b\rangle .
  \label{eq:drift}
 \end{equation}
-Aligned updates accumulate. Opposing updates can cancel even when each is large. Our measurements characterize individual updates, while the cross terms require tracking the same token across layers and passes. As the active set shrinks, both the sampled tokens and their attention context can change. Similar exit counts also leave open which tokens followed each route.
+The angles in Table~\ref{tab:final_pass} describe pooled samples whose tokens can change across passes. Summing these medians would give no bound for an individual token. To test whether gating reduces cumulative drift, we would track each token from its first pass to its chosen exit and measure both displacement and angular change. The logs lack these paired states and the cross terms in Eq.~\eqref{eq:drift}.
+
+The smallest angle need not give the lowest NLL. At \(K=3\), Recursion-specific ReZero has a smaller final-pass angle than Layer-and-recursion-specific ReZero (\(0.05^\circ\) versus \(0.19^\circ\)) but a higher early NLL (4.0741 versus 4.0526, Table~\ref{tab:short}). Useful refinement may require a change in direction.
 
 \paragraph{Optimization and controls.}
 Layer-and-recursion-specific ReZero exhibits a transient loss increase (Appendix~\ref{app:dynamics}). One run per method cannot establish a difference in stability or a reliable ranking. To separate the two effects of the original exit rule, a useful control would retain its forward computation while stopping the gradient through \(p_{t,d_t}\). A second control would keep direct state replacement and compare a fixed unit coefficient with trainable gates initialized to zero or one.
@@ -354,7 +364,7 @@ Layer-and-recursion-specific ReZero exhibits a transient loss increase (Appendix
 Our full-budget Token-choice MoR comparison uses published scores. The local \(K=4,6\) runs cover early training, and we evaluate downstream tasks only at full budget. Expert-choice routing warrants separate study because intermediate updates can affect which tokens continue.
 
 \section{Conclusion}
-Token-choice routing determines how often a layer executes. Our two ReZero-style gates learn how strongly each additional execution changes its input. Both variants improve early FineWeb NLL over Token-choice MoR and both fixed rules at \(K=3,4,6\). At \(K=6\), the learned variants make smaller late-pass updates than the fixed rules at similar routing frequencies. At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. Its third pass consistently applies a smaller update than its second, even as the raw proposal often grows.
+Token-choice routing determines how often a layer executes. Our two ReZero-style gates learn how strongly each additional execution changes its input. Both variants improve early FineWeb NLL over Token-choice MoR and both fixed rules at \(K=3,4,6\). At all three depths, the learned variants have smaller median final-pass updates and input--output angles than either fixed rule at similar routing frequencies. At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. Its third pass consistently applies a smaller update than its second, even as the raw proposal often grows.
 
 A natural next question is whether tokens assigned the same depth benefit from different update strengths. Token-dependent gates would let us test this directly.
 
@@ -445,7 +455,7 @@ For each layer and pass, define \(x=\rms(X_{\ell,j})\), \(y=\rms(Y_{\ell,j})\) a
  \theta=\arccos\!\left(\frac{x^2+y^2-a^2}{2xy}\right),\qquad x,y>0 .
  \label{eq:local_geometry}
 \end{equation}
-We pool coordinates across workers before measuring the angle. Positive rescaling can give a large \(R\) with zero angle. Both measures precede exit weighting. The median \(R\) across layers gives \(r_j\) in Eq.~\eqref{eq:strength}.
+We pool second moments across workers to recover the angle in degrees between the flattened input and output samples. Individual tokens can rotate by different amounts. Both measures precede exit weighting. The median \(R\) across layers gives \(r_j\) in Eq.~\eqref{eq:strength}.
 
 \begin{figure}[!ht]
 \centering

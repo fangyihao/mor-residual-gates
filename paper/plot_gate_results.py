@@ -235,10 +235,11 @@ def routing_updates(archive, dest):
             if not np.isfinite(stats).all():
                 raise ValueError(f"Missing layer measurements in {name}")
             medians = np.median(stats, axis=0)
-            raw, applied, relative = medians[:3, -1]
+            raw, applied, relative, angle = medians[:, -1]
             reach = 100 * np.median(q[:, -1])
             print(f"Final pass K={k} | {METHODS[method]} | raw={raw:.2f} | "
-                  f"applied={applied:.2f} | relative={relative:.2f}% | reach={reach:.2f}%")
+                  f"applied={applied:.2f} | relative={relative:.2f}% | "
+                  f"angle_deg={angle:.2f} | reach={reach:.2f}%")
             if k == 6:
                 profiles[method] = np.vstack([100 * np.median(q, axis=0),
                                                medians[[0, 2, 3]]])[:, 1:]
