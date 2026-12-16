@@ -229,12 +229,19 @@ def routing_updates(archive, dest):
             np.testing.assert_allclose(q, f[:, ::-1].cumsum(axis=1)[:, ::-1], atol=1e-7)
             entropy = -(f * np.log(np.where(f > 0, f, 1))).sum(axis=1) / np.log(k)
             print(k, method, "median normalized exit entropy:", round(np.median(entropy), 6))
+            # layer_summary takes the median over layers within each report.
+            # Compute the median over reports separately for each metric.
+            stats = np.array([layer_summary(r) for r in rows])
+            if not np.isfinite(stats).all():
+                raise ValueError(f"Missing layer measurements in {name}")
+            medians = np.median(stats, axis=0)
+            raw, applied, relative = medians[:3, -1]
+            reach = 100 * np.median(q[:, -1])
+            print(f"Final pass K={k} | {METHODS[method]} | raw={raw:.2f} | "
+                  f"applied={applied:.2f} | relative={relative:.2f}% | reach={reach:.2f}%")
             if k == 6:
-                stats = np.array([layer_summary(r) for r in rows])
-                if not np.isfinite(stats).all():
-                    raise ValueError(f"Missing layer measurements in {name}")
                 profiles[method] = np.vstack([100 * np.median(q, axis=0),
-                                               np.median(stats, axis=0)[[0, 2, 3]]])[:, 1:]
+                                               medians[[0, 2, 3]]])[:, 1:]
                 print("Reach %, proposal, relative %, degrees:", profiles[method].round(5))
 
     fig, axes = plt.subplots(2, 2, figsize=(7.25, 4.76))

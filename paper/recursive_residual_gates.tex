@@ -281,38 +281,41 @@ At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token
 \clearpage
 \subsection{What the gates learn}
 \label{sec:learned_gates}
-\begin{figure}[!ht]
+Table~\ref{tab:final_pass} compares proposed and applied updates on the last possible pass (\(j=K\)). At each \(K\), the two ReZero variants have smaller median updates than all three baselines, even after normalization by input RMS.
+
+\begin{table}[!ht]
 \centering
-\includegraphics[width=.925\linewidth]{figures/gate_dynamics.pdf}
-\caption{Full \(K=3\) runs. A and B show training LM loss and shared gates on a logarithmic token axis. C compares the final layer-specific gates (columns 1--10) with the shared gates (last column). Blue indicates positive values and orange negative values.}
-\label{fig:diagnostics}
-\end{figure}
-
-At \(K=3\), the final shared coefficients are 0.543 on pass two and 0.187 on pass three (Figure~\ref{fig:diagnostics}). Layer-and-recursion-specific ReZero learns the same ordering in layers 3--10. Negative gates reverse both updates in the first two layers. At \(K=6\), the shared coefficients after 512 steps are \(0.373,\ 0.094,\ 0.010,\ 0.007,\ -0.038\) (Figure~\ref{fig:deep}).
-
-From pass two to three, median applied RMS falls by 73\% for Layer-and-recursion-specific ReZero, with little change in the proposal. For Recursion-specific ReZero, the proposal grows by 56\% while applied RMS falls by 47\%. Normalizing by input RMS preserves this ordering (Table~\ref{tab:updates}).
-
-\begin{table}[htbp]
-\centering
-\caption{Medians across ten shared layers at step 14,161 (\(K=3\)). Raw and applied report proposal and update RMS. Relative divides update RMS by input RMS within each layer. The angle compares sampled layer inputs and outputs (Appendix~\ref{app:routing}).}
-\label{tab:updates}
+\caption{Final-pass updates in the 15 ablations. Arrows connect raw and applied RMS before exit weighting. Bold marks learned updates. \(R\) is applied RMS as a percentage of input RMS. We take medians across shared layers, then across the 43 intervals in Figure~\ref{fig:early}.}
+\label{tab:final_pass}
 \small
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\setlength{\tabcolsep}{2.4pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
-Method & Pass & Raw & Applied & Relative (\%) & Angle (\(^{\circ}\))\\
+& \multicolumn{2}{c}{\(K=3\)} & \multicolumn{2}{c}{\(K=4\)} & \multicolumn{2}{c}{\(K=6\)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Method & Raw \(\to\) Applied & \(R\) (\%) & Raw \(\to\) Applied & \(R\) (\%) & Raw \(\to\) Applied & \(R\) (\%)\\
 \midrule
-Layer-and-recursion-specific ReZero & 1 & 26.76 & 26.76 & 15.13 & 2.93\\
- & 2 & 14.06 & 6.60 & 2.72 & 0.92\\
- & 3 & 14.36 & 1.81 & 0.72 & 0.34\\
+Token-choice MoR & 4.10\(\,\to\,\)4.10 & 3.17 & 4.06\(\,\to\,\)4.06 & 2.83 & 7.53\(\,\to\,\)7.53 & 3.26\\
+Uniform & 7.32\(\,\to\,\)3.67 & 2.70 & 6.66\(\,\to\,\)2.23 & 2.17 & 6.46\(\,\to\,\)1.30 & 1.94\\
+Power law & 6.75\(\,\to\,\)2.70 & 2.25 & 5.60\(\,\to\,\)1.30 & 1.41 & 6.28\(\,\to\,\)0.72 & 1.12\\
 \midrule
-Recursion-specific ReZero & 1 & 17.89 & 17.89 & 15.84 & 3.95\\
- & 2 & 10.00 & 5.46 & 2.73 & 1.23\\
- & 3 & 15.55 & 2.87 & 1.67 & 0.82\\
+Layer-and-recursion-specific ReZero & 5.66\(\,\to\,\)\textbf{0.29} & 0.40 & 5.38\(\,\to\,\)\textbf{0.22} & 0.40 & 5.58\(\,\to\,\)\textbf{0.17} & 0.47\\
+Recursion-specific ReZero & 6.06\(\,\to\,\)\textbf{0.05} & 0.08 & 5.43\(\,\to\,\)\textbf{0.08} & 0.13 & 5.15\(\,\to\,\)\textbf{0.32} & 0.75\\
 \bottomrule
 \end{tabular*}
 \end{table}
 
-After step 512, median applied RMS is smaller on pass three than on pass two in all 1,374 complete reports for Layer-and-recursion-specific ReZero and all 1,373 for Recursion-specific ReZero. The median proposal is smaller in 234 and 92 reports, respectively. Appendix~\ref{app:evaluation} describes the missing observation.
+At \(K=4\), about 25\% of tokens reach pass four under power-law scaling and both ReZero variants. Median raw RMS ranges from 5.38 to 5.60, yet median applied RMS is 1.30 for power-law scaling, 0.22 for Layer-and-recursion-specific ReZero and 0.08 for Recursion-specific ReZero. The gates attenuate similar proposals at comparable routing frequencies. The tokens reaching that pass can differ across models, so the comparison cannot isolate the effect of attenuation on NLL.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.91\linewidth]{figures/gate_dynamics.pdf}
+\caption{Full \(K=3\) runs. A and B show training loss and shared gates on a logarithmic token axis. C compares final layer-specific gates with shared gates. Orange indicates negative values.}
+\label{fig:diagnostics}
+\end{figure}
+
+At full budget, Recursion-specific ReZero learns coefficients of 0.543 and 0.187 for passes two and three (Figure~\ref{fig:diagnostics}). From pass two to three, median raw RMS rises by 56\% while applied RMS falls by 47\% (Appendix~\ref{app:routing}, Table~\ref{tab:updates}).
 
 \clearpage
 \subsection{Routing imbalance and gradient fluctuations}
@@ -421,7 +424,7 @@ All five methods use a balancing weight of \(0.1\), which encourages equal loads
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=.79\linewidth]{figures/deep_gates.pdf}
-\caption{Coefficients at \(K=6\), step 512. The first five rows show Layer-and-recursion-specific ReZero. All learned sixth-pass gates are negative. This reverses the local proposal, which need not undo a previous update.}
+\caption{Coefficients at \(K=6\), step 512. The first five rows show Layer-and-recursion-specific ReZero. The shared coefficients on passes two through six are \(0.373,\ 0.094,\ 0.010,\ 0.007,\ -0.038\). All learned sixth-pass gates are negative. This reverses the local proposal, which need not undo a previous update.}
 \label{fig:deep}
 \end{figure}
 \endgroup
@@ -454,6 +457,43 @@ We pool coordinates across workers before measuring the angle. Positive rescalin
 On pass six, median reach is 16.6--16.7\% for all four scaling methods (Figure~\ref{fig:coupling}). Median \(R\) is 1.94\% for uniform scaling, 1.12\% for power-law scaling, 0.47\% for Layer-and-recursion-specific ReZero and 0.75\% for Recursion-specific ReZero. Both learned variants also make smaller relative updates on passes four and five.
 
 For Recursion-specific ReZero, median raw RMS stays between 4.84 and 5.15 on passes two through six. Median \(R\) falls from 1.31\% on pass two to 0.04\% on pass four, then rises to 0.75\% on pass six. The angles follow the same pattern (\(0.55^\circ,0.02^\circ,0.37^\circ\)). The samples do not track individual tokens across passes.
+
+\clearpage
+\subsection*{Learned updates at full budget}
+Table~\ref{tab:final_pass} compares methods at the same early training budget. To examine how the gates behave later in training, we follow the two \(K=3\) ReZero runs through step 14,161. Table~\ref{tab:updates} shows the final measurements for every pass, including the ungated first pass.
+
+\begin{table}[!ht]
+\centering
+\caption{Full-budget runs at \(K=3\), step 14,161. We report medians across ten shared layers for each pass. Raw and applied RMS use the definitions in Table~\ref{tab:final_pass}. Relative update and input--output angle use Eq.~\eqref{eq:local_geometry}.}
+\label{tab:updates}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Method & Pass & Raw & Applied & Relative (\%) & Angle (\(^{\circ}\))\\
+\midrule
+Layer-and-recursion-specific ReZero & 1 & 26.76 & 26.76 & 15.13 & 2.93\\
+ & 2 & 14.06 & 6.60 & 2.72 & 0.92\\
+ & 3 & 14.36 & 1.81 & 0.72 & 0.34\\
+\midrule
+Recursion-specific ReZero & 1 & 17.89 & 17.89 & 15.84 & 3.95\\
+ & 2 & 10.00 & 5.46 & 2.73 & 1.23\\
+ & 3 & 15.55 & 2.87 & 1.67 & 0.82\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+From pass two to pass three, the median proposal changes little for Layer-and-recursion-specific ReZero (14.06 to 14.36), while the applied RMS falls by 73\% (6.60 to 1.81). For Recursion-specific ReZero, the proposal increases from 10.00 to 15.55 while the applied RMS falls from 5.46 to 2.87. Relative update magnitude and input--output angle also decrease in both models.
+
+After step 512, median applied RMS is smaller on pass three than on pass two in all 1,374 complete reports for Layer-and-recursion-specific ReZero and all 1,373 for Recursion-specific ReZero. The median proposal is smaller in 234 and 92 reports, respectively. Appendix~\ref{app:evaluation} describes the missing observation.
+
+Layer-and-recursion-specific ReZero learns a larger gate on pass two than on pass three in layers 3--10. In the first two layers, negative gates reverse both proposals (Figure~\ref{fig:diagnostics}). Even with a shared gate, update magnitudes vary across layers. In the final \(K=3\) sample, the applied RMS at the third recursion step in Recursion-specific ReZero ranges from 2.44 to 4.33 (Figure~\ref{fig:profiles}). Layer-and-recursion-specific ReZero nearly suppresses this recursion step in layer four, where the raw RMS is 13.97 and the applied RMS is 0.12.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.94\linewidth]{figures/residual_profiles.pdf}
+\caption{Sampled residual magnitudes in the interval ending at step 14,161. Dashed lines show the raw proposal \(\Delta_{\ell,j}\). Solid lines show the measured displacement \(Y_{\ell,j}-X_{\ell,j}\). Both panels use the same scale. For the signs of the learned gates, see Figure~\ref{fig:diagnostics}. Appendix~\ref{app:evaluation} describes sampling and padding.}
+\label{fig:profiles}
+\end{figure}
 
 \clearpage
 \section{Routing, gradients and training dynamics}
@@ -496,22 +536,13 @@ We rank observations separately within each run, averaging ranks for ties. To pr
 
 Token-choice MoR shows a negative association between \(I\) and \(G\) at each depth. The association with the absolute log change in \(G\) is weaker, with \(\rho_V=-0.005\) at \(K=3\). At \(K=6\), the two ReZero runs have similarly balanced exits, yet their gradient norms have 95th percentiles of 0.464 and 0.746. These comparisons are descriptive. Training progress can affect both series, and successive reports need not be independent.
 
+\clearpage
 \subsection{Large gradients in the full runs}
 Among 1,374 reports per run after step 512, we compare norms above the clipping threshold of 1 with the 69 most imbalanced intervals. This comparison is exploratory. Consecutive reports can belong to one episode.
 
 For Layer-and-recursion-specific ReZero, norms above 1 occur in 3 of the 69 most imbalanced intervals and 1 of the remaining 1,305. For Recursion-specific ReZero the counts are 14 of 69 and 0 of 1,305. The top 1\% of intervals by imbalance capture 2 of 4 and 10 of 14 exceedances, respectively. Using only the 1,356 ten-step intervals per run leaves the top-5\% counts unchanged. The logs cannot resolve which change occurred first.
 
-\clearpage
-\subsection{Layer updates and the transient loss increase}
-Sharing a scalar still permits different update magnitudes across layers. In the final \(K=3\) sample, the applied RMS at the third recursion step in Recursion-specific ReZero ranges from 2.44 to 4.33 (Figure~\ref{fig:profiles}). Layer-and-recursion-specific ReZero nearly suppresses this recursion step in layer four, where the raw RMS is 13.97 and the applied RMS is 0.12.
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=.94\linewidth]{figures/residual_profiles.pdf}
-\caption{Sampled residual magnitudes in the interval ending at step 14,161. Dashed lines show the raw proposal \(\Delta_{\ell,j}\). Solid lines show the measured displacement \(Y_{\ell,j}-X_{\ell,j}\). Both panels use the same scale. For the signs of the learned gates, see Figure~\ref{fig:diagnostics}. Appendix~\ref{app:evaluation} describes sampling and padding.}
-\label{fig:profiles}
-\end{figure}
-
+\subsection{The transient loss increase}
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=.94\linewidth]{figures/loss_spike.pdf}
