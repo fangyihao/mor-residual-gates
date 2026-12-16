@@ -151,9 +151,34 @@ Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at ste
 
 We compare methods within each \(K\) because the number of distinct layers varies (Table~\ref{tab:geometry}). We use the released 34-layer layout at \(K=4\) and six passes through five middle layers at \(K=6\). Appendix~\ref{app:evaluation} details how we match training conditions and account for computation.
 
-\subsection{Evaluation protocol}
+\newpage
+\paragraph{Evaluation protocol.}
 The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We evaluate both full-budget checkpoints without in-context demonstrations, matching the zero-shot setting of the published MoR results \citep{bae2025mor}. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. Appendix~\ref{app:evaluation} gives the scoring rules, sample counts and Sangmin~Bae's clarification of the original evaluation protocol.
 
+\subsection{Recursive depth utilization versus effective update strength}
+\label{sec:utilization}
+A token can use a deep route while changing little on each extra pass. We measure both quantities in the 43 reporting intervals ending at steps 100 through 512. Within each interval, \(q_j\) is the fraction of input tokens reaching pass \(j\). Let \(r_j\) be the median across shared layers of the applied update RMS divided by the input RMS, using the sampled states from that pass. We summarize mean depth \(\bar d\), total reach-weighted relative update \(U\) and strength per additional visit \(S\) as
+\begin{equation}
+ \bar d=\sum_{j=1}^K q_j,\qquad
+ U=\sum_{j=2}^K q_j r_j,\qquad
+ S=\frac{U}{\bar d-1}\quad(\bar d>1).
+ \label{eq:strength}
+\end{equation}
+The first pass contributes to depth. Both update measures exclude it. \(U\) and \(S\) combine interval-wide reach with sampled layer statistics. They describe typical local changes and cannot recover a token's net displacement.
+
+At \(K=6\), median depth is 2.45 for Token-choice MoR and about 3.50 for all four scaling methods (Table~\ref{tab:joint}). Despite their greater depth, Layer-and-recursion-specific ReZero and Recursion-specific ReZero have median \(U\) of 3.28\% and 1.76\%, compared with 7.59\% for Token-choice MoR. At similar depth, median \(S\) is 2.07\% for uniform scaling and 2.27\% for power-law scaling, versus 1.31\% and 0.71\% for the learned variants. Both learned variants also have smaller \(S\) than either fixed rule at \(K=3,4\).
+
+The per-pass measurements help explain the difference in \(S\). At \(K=6\), the four scaling methods have nearly identical median reach on the final pass (16.6--16.7\%). Yet the median update is 1.94\% of input RMS for uniform scaling, 1.12\% for power-law scaling, 0.47\% for Layer-and-recursion-specific ReZero and 0.75\% for Recursion-specific ReZero (Figure~\ref{fig:coupling}). Both learned variants also make smaller relative updates on passes four and five.
+
+\subsection{Routing imbalance versus gradient instability}
+\label{sec:grad}
+We quantify exit imbalance by \(I=1-H_{\rm exit}\), where \(H_{\rm exit}\) is the normalized entropy of the hard exit fractions (Eq.~\eqref{eq:reach}). Uniform exits give \(I=0\), and a single occupied exit gives \(I=1\). We pair each interval with the logged global gradient norm \(G\) at its final optimizer step. To distinguish large gradients from rapid fluctuations, we also measure \(V_t=|\log G_t-\log G_{t-1}|\) between successive reports.
+
+Early in training, Token-choice MoR has the most imbalanced exits at every \(K\). At each depth, at least one scaling method has a higher 95th percentile of \(G\). Across the 15 runs, the within-run Spearman correlation between \(I_t\) and \(V_t\) ranges from \(-0.219\) to \(+0.355\) (Table~\ref{tab:joint}). We find no consistent association between exit imbalance and the magnitude of successive fluctuations.
+
+Large gradients in the two full \(K=3\) runs cluster in intervals with unusually uneven routing. After step 512, the 5\% most imbalanced intervals contain three of four recorded norms above 1 for Layer-and-recursion-specific ReZero and all fourteen for Recursion-specific ReZero (Figure~\ref{fig:gradient_tail}). Across all 1,374 reports per run in this period, the rank correlations between imbalance and gradient norm are just 0.103 and 0.130, respectively.
+
+\clearpage
 \subsection{Full-budget results}
 \label{sec:full}
 Table~\ref{tab:main} compares the two local runs with published references. Sharing gates across layers reduces FineWeb NLL from 2.8679 to 2.8615 and raises mean accuracy from 40.96\% to 41.22\%. It also reduces the number of trainable scalars added to Token-choice MoR from 20 to 2.
@@ -199,6 +224,7 @@ Layer-and-recursion-specific ReZero leads on four families, including MMLU (27.2
 
 The closest published reference is Token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Relative to this reference, Layer-and-recursion-specific ReZero and Recursion-specific ReZero achieve lower NLL by 0.0484 and 0.0548 nats and higher mean zero-shot accuracy by approximately 1.0 and 1.2 percentage points, respectively. Both NLLs remain above the published value for Vanilla (Table~\ref{tab:main}). Although the shot counts match, compute accounting differs and we cannot confirm that the same FineWeb test sequences were used.
 
+\clearpage
 \subsection{Matched early ablations}
 \label{sec:short}
 Both learned variants achieve lower FineWeb NLL than Token-choice MoR, uniform scaling and power-law scaling at each depth (Table~\ref{tab:short}). At step 512, Layer-and-recursion-specific ReZero leads at \(K=3\) and \(K=6\), while Recursion-specific ReZero leads at \(K=4\). At \(K=3\), the early lead of 0.0216 nats reverses by the end of training.
@@ -223,7 +249,7 @@ Recursion-specific ReZero & 4.0741 & \(-0.0473\) & \textbf{4.0079} & \(-0.2564\)
 \end{tabular*}
 \end{table}
 
-The NLL reduction relative to Token-choice MoR grows with \(K\). From \(K=3\) to \(K=6\), Token-choice MoR's NLL rises from 4.1215 to 4.8375. Both ReZero variants stay between 4.0079 and 4.0741 across all three depths.
+The NLL reduction relative to Token-choice MoR grows with \(K\). From \(K=3\) to \(K=6\), Token-choice MoR's NLL rises from 4.1215 to 4.8375. Both ReZero variants stay between 4.0079 and 4.0741 across all three depths. Section~\ref{sec:pred} compares losses across maximum depths and explains what these measurements establish about individual predictions.
 
 At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, versus 20.65 and 20.70 for the learned variants. Power-law scaling provides a closer comparison. It uses the same exit rule as ReZero and executes 20.61 token-layers per input token. Its NLL is 4.0864, compared with 4.0113 and 4.0127 for the learned variants.
 
@@ -236,8 +262,9 @@ Figure~\ref{fig:early} shows that at \(K=3\), both fixed scaling methods general
 \label{fig:early}
 \end{figure}
 
-At \(K=6\), how much does the last pass change the states that reach it? For Token-choice MoR, median reach is 5.3\% and the median update is 3.26\% of input RMS (Figure~\ref{fig:coupling}). All four scaling methods send 16.6--16.7\% of tokens to that pass. Yet relative updates are 1.94\% for uniform scaling, 1.12\% for power-law scaling, 0.47\% for Layer-and-recursion-specific ReZero and 0.75\% for Recursion-specific ReZero. Both learned variants also make smaller relative updates on passes four and five. Similar routing frequencies can coexist with different update magnitudes.
 
+
+\clearpage
 \subsection{What the gates learn}
 \label{sec:learned_gates}
 \begin{figure}[!t]
@@ -284,7 +311,7 @@ For a token that reaches pass \(j\), let \(v_1,\ldots,v_m\) be its successive ap
 \end{equation}
 Aligned updates accumulate. Opposing updates can cancel even when each is large. Our measurements characterize individual updates, while the cross terms require tracking the same token across layers and passes. As the active set shrinks, both the sampled tokens and their attention context can change. Similar exit counts also leave open which tokens followed each route.
 
-A direct test of harmful drift would compare earlier and later exits for the same tokens with model weights and context held fixed. It would measure both displacement and the change in next-token loss. The aggregate logs cannot establish that smaller local updates preserve a useful feature or cause the NLL gains.
+Testing whether displacement harms prediction requires comparing earlier and later exits for the same tokens (Section~\ref{sec:pred}). Aggregate layer measurements cannot establish that smaller updates preserve a useful feature or cause the NLL gains.
 
 \paragraph{Optimization and controls.}
 Layer-and-recursion-specific ReZero exhibits a transient loss increase (Appendix~\ref{app:dynamics}). One run per method cannot establish a difference in stability or a reliable ranking. To separate the two effects of the original exit rule, a useful control would retain its forward computation while stopping the gradient through \(p_{t,d_t}\). A second control would keep direct state replacement and compare a fixed unit coefficient with trainable gates initialized to zero or one.
@@ -295,6 +322,92 @@ Our full-budget Token-choice MoR comparison uses published scores. The local \(K
 Token-choice routing determines how often a layer executes. Our two ReZero-style gates learn how strongly each additional execution changes its input. Both variants improve early FineWeb NLL over Token-choice MoR and both fixed rules at \(K=3,4,6\). At \(K=6\), the learned variants make smaller late-pass updates than the fixed rules at similar routing frequencies. At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. Its third pass consistently applies a smaller update than its second, even as the raw proposal often grows.
 
 A natural next question is whether tokens assigned the same depth benefit from different update strengths. Token-dependent gates would let us test this directly.
+
+\clearpage
+\section{Supplementary experimental results}
+\label{sec:extra}
+
+\subsection{Update strength across maximum depths}
+The early comparison uses the same reporting intervals as Figure~\ref{fig:early}. For each interval we first compute \(\bar d\), \(S\) and \(U\) using Eq.~\eqref{eq:strength}, then report the median of each quantity across intervals. Consequently, \(\operatorname{median}(U)\) can differ from \((\operatorname{median}(\bar d)-1)\operatorname{median}(S)\). We use the RMS of the observed change, so a negative gate contributes its magnitude. Appendix~\ref{app:routing} describes the layer measurements.
+
+\begin{table}[!ht]
+\centering
+\caption{Depth, update strength and gradients in 15 runs through step 512. The columns \(\bar d\) through \(G\) report medians. \(S\) and \(U\) are percentages of local input RMS. \(G_{95}\) is the empirical 95th percentile of the gradient norm. \(\rho_G\) and \(\rho_V\) are within-run rank correlations of imbalance \(I\) with gradient norm and with its absolute log change, respectively.}
+\label{tab:joint}
+\begingroup\footnotesize
+\setlength{\tabcolsep}{2.4pt}
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrrrrr@{}}
+\toprule
+\(K\) & Method & \(\bar d\) & \(S\) & \(U\) & \(I\) & \(G\) & \(G_{95}\) & \(\rho_G\) & \(\rho_V\)\\
+\midrule
+3 & Token-choice MoR & 1.685 & 3.71 & 2.62 & \(6.98{\times}10^{-2}\) & 0.303 & 0.500 & \(-0.589\) & \(-0.005\)\\
+ & Uniform & 2.000 & 3.05 & 3.05 & \(6.85{\times}10^{-6}\) & 0.320 & 0.473 & \(+0.448\) & \(+0.026\)\\
+ & Power law & 1.999 & 3.46 & 3.45 & \(6.78{\times}10^{-6}\) & 0.334 & 0.495 & \(+0.020\) & \(-0.169\)\\
+ & Layer-and-recursion-specific ReZero & 2.001 & 0.47 & 0.48 & \(4.25{\times}10^{-6}\) & 0.307 & 0.582 & \(+0.108\) & \(+0.276\)\\
+ & Recursion-specific ReZero & 2.000 & 0.51 & 0.51 & \(5.03{\times}10^{-6}\) & 0.311 & 0.524 & \(+0.261\) & \(-0.166\)\\
+\midrule
+4 & Token-choice MoR & 1.789 & 4.26 & 3.54 & \(1.54{\times}10^{-1}\) & 0.312 & 0.502 & \(-0.704\) & \(-0.209\)\\
+ & Uniform & 2.500 & 2.19 & 3.26 & \(9.68{\times}10^{-6}\) & 0.334 & 0.623 & \(+0.297\) & \(+0.135\)\\
+ & Power law & 2.499 & 2.43 & 3.66 & \(1.19{\times}10^{-5}\) & 0.344 & 0.579 & \(+0.505\) & \(+0.022\)\\
+ & Layer-and-recursion-specific ReZero & 2.499 & 0.61 & 0.92 & \(7.96{\times}10^{-6}\) & 0.316 & 0.627 & \(+0.347\) & \(+0.145\)\\
+ & Recursion-specific ReZero & 2.502 & 0.53 & 0.80 & \(8.04{\times}10^{-6}\) & 0.344 & 0.536 & \(+0.362\) & \(+0.097\)\\
+\midrule
+6 & Token-choice MoR & 2.448 & 5.18 & 7.59 & \(1.13{\times}10^{-1}\) & 0.338 & 0.665 & \(-0.567\) & \(-0.219\)\\
+ & Uniform & 3.497 & 2.07 & 5.16 & \(1.06{\times}10^{-5}\) & 0.348 & 0.619 & \(+0.499\) & \(+0.104\)\\
+ & Power law & 3.500 & 2.27 & 5.67 & \(1.36{\times}10^{-5}\) & 0.336 & 0.566 & \(+0.309\) & \(+0.355\)\\
+ & Layer-and-recursion-specific ReZero & 3.502 & 1.31 & 3.28 & \(1.59{\times}10^{-5}\) & 0.334 & 0.464 & \(+0.443\) & \(-0.002\)\\
+ & Recursion-specific ReZero & 3.500 & 0.71 & 1.76 & \(9.81{\times}10^{-6}\) & 0.312 & 0.746 & \(+0.397\) & \(+0.247\)\\
+\bottomrule
+\end{tabular*}
+\endgroup
+\end{table}
+
+Both ReZero variants have smaller \(U\) than the other three methods at every \(K\). The fixed rules show why the distinction between \(S\) and \(U\) matters. At \(K=3\), uniform scaling reduces the typical update per extra visit from 3.71\% to 3.05\% relative to Token-choice MoR. The greater number of visits nevertheless raises \(U\) from 2.62\% to 3.05\%. At \(K=6\), uniform scaling reduces both quantities.
+
+\subsection{Early gradient fluctuations}
+We rank observations separately within each run, averaging ranks for ties. To preserve ties when computing \(\rho_V\), we rank the equivalent ratios \(\exp(V_t)=\max(G_t,G_{t-1})/\min(G_t,G_{t-1})\). The 43 reports give 43 pairs \((I_t,G_t)\) and 42 pairs \((I_t,V_t)\). The first 42 reports each cover ten optimizer steps and the last covers two. \(G_t\) measures the whole model at the reporting step. Gradients between reports and the router's own gradient norm are unavailable.
+
+Token-choice MoR shows a negative association between \(I\) and \(G\) at each depth. The association with the absolute log change in \(G\) is weaker, with \(\rho_V=-0.005\) at \(K=3\). At \(K=6\), the two ReZero runs have similarly balanced exits, yet their gradient norms have 95th percentiles of 0.464 and 0.746. These comparisons are descriptive. Training progress can affect both series, and successive reports need not be independent.
+
+\clearpage
+\subsection{Large gradients in the full runs}
+Among 1,374 reports per run after step 512, we compare norms above the clipping threshold of 1 with the 69 most imbalanced intervals. This comparison is exploratory. Consecutive reports can belong to one episode.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.94\linewidth]{figures/imbalance_gradients.pdf}
+\caption{Exit imbalance and global gradient norm after step 512, on logarithmic axes. Shading marks the most imbalanced 5\% of intervals. Orange points exceed 1. Spearman's \(\rho_s\) uses every report.}
+\label{fig:gradient_tail}
+\end{figure}
+
+For Layer-and-recursion-specific ReZero, norms above 1 occur in 3 of the 69 most imbalanced intervals and 1 of the remaining 1,305. For Recursion-specific ReZero the counts are 14 of 69 and 0 of 1,305. The top 1\% of intervals by imbalance capture 2 of 4 and 10 of 14 exceedances, respectively. Using only the 1,356 ten-step intervals per run leaves the top-5\% counts unchanged. The logs cannot resolve which change occurred first.
+
+\subsection{Prediction deterioration across recursions}
+\label{sec:pred}
+For token \(t\), let \(\ell_t(j)\) denote next-token loss if the model exits at pass \(j\). Deterioration means \(\ell_t(j)-\ell_t(j-1)>0\) at fixed weights and context. We have one held-out NLL per checkpoint and no paired exit predictions. Table~\ref{tab:deterioration} compares maximum depths on identical evaluation inputs.
+
+\begin{table}[!ht]
+\centering
+\caption{Changes in FineWeb NLL at step 512. Positive values indicate worse prediction. The training columns count intervals with higher LM loss at \(K=6\) than at \(K=3\) and give the median change. Differences use unrounded losses in nats per token.}
+\label{tab:deterioration}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{Held-out NLL change} & \multicolumn{2}{c}{Training, \(3\to6\)}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+Method & \(3\to4\) & \(4\to6\) & \(3\to6\) & Increases & Median\\
+\midrule
+Token-choice MoR & \(+0.1428\) & \(+0.5732\) & \(+0.7160\) & 43/43 & \(+0.5685\)\\
+Uniform & \(-0.1027\) & \(-0.0105\) & \(-0.1131\) & 0/43 & \(-0.1488\)\\
+Power law & \(-0.0876\) & \(-0.0426\) & \(-0.1302\) & 0/43 & \(-0.1702\)\\
+Layer-and-recursion-specific ReZero & \(-0.0386\) & \(-0.0026\) & \(-0.0412\) & 0/43 & \(-0.1126\)\\
+Recursion-specific ReZero & \(-0.0663\) & \(+0.0048\) & \(-0.0614\) & 0/43 & \(-0.1519\)\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+From \(K=3\) to \(K=6\), Token-choice MoR's NLL increases by 0.7160, with higher training loss in all 43 intervals. Both ReZero variants and both fixed rules improve over this range. Recursion-specific ReZero's NLL rises slightly (\(+0.0048\)) from \(K=4\) to \(K=6\). Since the shared layers, weights and routes differ across \(K\), these results cannot isolate the effect of one more pass on a token.
 
 \clearpage
 \appendix
