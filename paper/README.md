@@ -20,7 +20,7 @@ python plot_gate_results.py /path/to/mor-residual-gates-log-20261208.zip
 python analyze_recursions.py /path/to/mor-residual-gates-log-20261208.zip /path/to/mor-residual-gates-eval-20261209.zip
 ```
 
-- `plot_gate_results.py` generates Figures 1–2 and 4–8. It prints checks for Section 4.5, Table 6 and Appendix C. Missing hidden-state observations are omitted from paired comparisons. The Recursion-specific ReZero interval ending at step 6,380 has no third-pass hidden sample.
-- `analyze_recursions.py` generates Figure 3. It prints the comparisons across maximum depths (Section 4.3, Table 4), depth and update statistics (Section 4.4, Table 5), and gradient diagnostics (Section 4.6 and Appendix D, Table 7). It uses all post-512 reports for gradient diagnostics, including the one with a missing hidden sample. It verifies that the early checkpoints used identical packed evaluation inputs. The comparison across maximum depths cannot measure per-token loss changes between exits.
+- `plot_gate_results.py` generates Figures 1–2 and 4–8. It prints checks for Section 4.5, Table 5 and Appendix C. Missing hidden-state observations are omitted from paired comparisons. The Recursion-specific ReZero interval ending at step 6,380 has no third-pass hidden sample.
+- `analyze_recursions.py` generates Figure 3. It prints depth and update statistics (Section 4.4, Table 4) and gradient diagnostics (Section 4.6 and Appendix D, Table 6). It uses all post-512 reports for gradient diagnostics, including the one with a missing hidden sample. It verifies that the early checkpoints used identical packed evaluation inputs.
 
 The scripts write PDFs in `figures/` and print the statistics used in the manuscript. They leave the logs, training code and LaTeX source unchanged. The original log archives are separate from the source bundle.

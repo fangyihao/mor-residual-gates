@@ -227,43 +227,18 @@ Recursion-specific ReZero & 4.0741 & \(-0.0473\) & \textbf{4.0079} & \(-0.2564\)
 \end{tabular*}
 \end{table}
 
-The NLL advantage over Token-choice MoR grows with \(K\). The two ReZero variants stay between 4.0079 and 4.0741 across all three depths. At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, versus 20.65 and 20.70 for the learned variants. Power-law scaling offers a closer comparison. It uses the same exit rule as ReZero and executes 20.61 token-layers per input token. Its NLL is 4.0864, compared with 4.0113 and 4.0127 for the learned variants.
-
-\paragraph{Prediction loss across maximum depths.}
-\label{sec:pred}
-Table~\ref{tab:short} compares methods at fixed \(K\). Table~\ref{tab:deterioration} compares the same method trained with different maximum depths. We use identical held-out inputs at each depth and compare training losses over 43 matched intervals ending at steps \(100,110,\ldots,510,512\).
-
-\begin{table}[!ht]
-\centering
-\caption{Changes in FineWeb NLL at step 512. Positive values indicate worse prediction. The training columns count intervals with higher LM loss at \(K=6\) than at \(K=3\) and give the median change. Differences use unrounded losses in nats per token.}
-\label{tab:deterioration}
-\small
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
-\toprule
-& \multicolumn{3}{c}{Held-out NLL change} & \multicolumn{2}{c}{Training, \(3\to6\)}\\
-\cmidrule(lr){2-4}\cmidrule(l){5-6}
-Method & \(3\to4\) & \(4\to6\) & \(3\to6\) & Increases & Median\\
-\midrule
-Token-choice MoR & \(+0.1428\) & \(+0.5732\) & \(+0.7160\) & 43/43 & \(+0.5685\)\\
-Uniform & \(-0.1027\) & \(-0.0105\) & \(-0.1131\) & 0/43 & \(-0.1488\)\\
-Power law & \(-0.0876\) & \(-0.0426\) & \(-0.1302\) & 0/43 & \(-0.1702\)\\
-Layer-and-recursion-specific ReZero & \(-0.0386\) & \(-0.0026\) & \(-0.0412\) & 0/43 & \(-0.1126\)\\
-Recursion-specific ReZero & \(-0.0663\) & \(+0.0048\) & \(-0.0614\) & 0/43 & \(-0.1519\)\\
-\bottomrule
-\end{tabular*}
-\end{table}
-
-From \(K=3\) to \(K=6\), Token-choice MoR's NLL rises from 4.1215 to 4.8375, and training loss increases in all 43 matched intervals. Both ReZero variants and both fixed rules improve over this range. Recursion-specific ReZero's NLL rises slightly (\(+0.0048\)) from \(K=4\) to \(K=6\). Because each \(K\) uses a different number of shared layers, these comparisons cannot isolate the effect of one additional pass on a given token.
+At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, versus 20.65 and 20.70 for the learned variants. Power-law scaling offers a closer comparison. It uses the same exit rule as ReZero and executes 20.61 token-layers per input token. Its NLL is 4.0864, compared with 4.0113 and 4.0127 for the learned variants.
 
 Figure~\ref{fig:early} shows that at \(K=3\), both fixed scaling methods generally trail Token-choice MoR after warmup. At \(K=6\), all four scaling methods achieve lower training loss than Token-choice MoR early in training, and the two learned variants track each other closely.
 
-\begin{figure}[!t]
+\begin{figure}[!ht]
 \centering
 \includegraphics[width=\linewidth]{figures/early_training.pdf}
-\caption{Training language-model loss relative to local Token-choice MoR at the same step and depth, from step 100 through 512. Each point uses the logged interval loss with router penalties excluded. Values below the horizontal zero line favor the indicated variant. All panels share the same vertical scale.}
+\caption{Training loss difference relative to local Token-choice MoR at the same depth and step. We subtract the baseline language-model loss from each variant's loss over 43 reporting intervals ending at steps \(100,110,\ldots,510,512\). Both losses exclude router penalties. Negative values favor the variant. All panels share the same vertical scale.}
 \label{fig:early}
 \end{figure}
 
+\clearpage
 \subsection{Recursive depth and update strength}
 \label{sec:utilization}
 To distinguish how often a layer runs from how much it changes its input, we use the 43 intervals in Figure~\ref{fig:early}. Let \(q_j\) be the fraction of tokens reaching pass \(j\). Let \(r_j\) be the median across shared layers of the ratio of applied update RMS to input RMS on that pass. We compute mean depth \(\bar d\), total reach-weighted relative update \(U\) and strength per extra visit \(S\) as
@@ -281,7 +256,8 @@ The first pass contributes to \(\bar d\) alone. Both \(U\) and \(S\) combine int
 \centering
 \caption{Medians over 43 intervals. We compute \(S\) and \(U\) as percentages of local input RMS before taking medians, so the median of \(U\) can differ from the product of the medians of \(S\) and \(\bar d-1\).}
 \label{tab:strength}
-\footnotesize
+\small
+\renewcommand{\arraystretch}{1.16}
 \setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
 \toprule
@@ -368,9 +344,6 @@ For a token that reaches pass \(j\), let \(v_1,\ldots,v_m\) be its successive ap
  \label{eq:drift}
 \end{equation}
 Aligned updates accumulate. Opposing updates can cancel even when each is large. Our measurements characterize individual updates, while the cross terms require tracking the same token across layers and passes. As the active set shrinks, both the sampled tokens and their attention context can change. Similar exit counts also leave open which tokens followed each route.
-
-\paragraph{Prediction deterioration for individual tokens.}
-Let \(\ell_t(j)\) denote the next-token loss at position \(t\) if the model exits after pass \(j\). A deterioration on that pass means \(\ell_t(j)-\ell_t(j-1)>0\) at fixed weights and context. The ablations in Section~\ref{sec:short} compare separately trained models with different maximum depths. The logs contain one held-out NLL per checkpoint and no paired exit predictions. They cannot establish whether smaller local updates preserve useful features or cause the NLL gains.
 
 \paragraph{Optimization and controls.}
 Layer-and-recursion-specific ReZero exhibits a transient loss increase (Appendix~\ref{app:dynamics}). One run per method cannot establish a difference in stability or a reliable ranking. To separate the two effects of the original exit rule, a useful control would retain its forward computation while stopping the gradient through \(p_{t,d_t}\). A second control would keep direct state replacement and compare a fixed unit coefficient with trainable gates initialized to zero or one.
