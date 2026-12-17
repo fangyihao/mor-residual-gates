@@ -3,6 +3,12 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,microtype}
 \usepackage{amsmath,amssymb,booktabs,array,graphicx,xcolor}
+\usepackage{titlesec}
+\setlength{\parindent}{1em}
+\titlespacing*{\section}{0pt}{13pt plus 2pt minus 2pt}{7pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 2pt minus 1pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{8pt plus 1pt minus 1pt}{3pt}
+\titlespacing*{\paragraph}{0pt}{6pt plus 1pt}{0.65em}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
 \usepackage{caption}
@@ -12,49 +18,66 @@
 \newcommand{\paperauthors}{Yihao Fang and Boxing Chen}
 \newcommand{\rms}{\operatorname{RMS}}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
-\hypersetup{pdfauthor={\paperauthors},pdftitle={Learning the Strength of Recursive Updates in Token-Choice Mixture-of-Recursions}}
+\hypersetup{pdfauthor={\paperauthors},pdftitle={Decoupling Update Magnitude from Recursion Depth in Token-Choice Mixture-of-Recursions},bookmarksnumbered=true}
 \setlength{\emergencystretch}{1.4em}
 \raggedbottom
-\title{\bfseries Learning the Strength of Recursive Updates\\in Token-Choice Mixture-of-Recursions}
-\author{\paperauthors\\[2pt]\normalsize Huawei Technologies Canada Co., Ltd.}
+\newcommand{\papertitle}{Decoupling Update Magnitude from Recursion Depth\\[3pt]in Token-Choice Mixture-of-Recursions}
+\title{\papertitle}
+\newcommand{\affiliation}{Huawei Technologies Canada Co., Ltd.}
+\author{\paperauthors\\[2pt]\normalsize\affiliation}
 \date{}
 \begin{document}
-\maketitle
+\begingroup
+\centering
+{\LARGE\bfseries \papertitle\par}
+\vspace{9pt}
+{\large\paperauthors\par}
+\vspace{3pt}
+\affiliation\par
+\endgroup
+\vspace{3pt}
 \begin{abstract}
-Token-choice Mixture-of-Recursions (MoR) assigns each token a recursion depth but applies every repeated Transformer layer at full strength. If later passes disrupt useful representations, early exits may improve next-token prediction even when load balancing favors deeper routes. We propose two ReZero-style residual gates that decouple update magnitude from recursion depth. By allowing smaller corrections on deeper routes, we aim to mitigate representation shift and ease this potential conflict. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. Both preserve the first pass and initialize subsequent passes to the identity. After 1.07 billion training tokens, both variants achieve lower held-out FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both make smaller median relative updates than all three baselines on every additional pass. At depth six, the median update for Recursion-specific ReZero is smallest on pass four and grows on the last two passes. At depth three, the original study reports 2.9163 NLL and 40.0\% mean zero-shot accuracy for Token-choice MoR. After 29.70 billion tokens, Layer-and-recursion-specific ReZero achieves 2.8679 and 41.0\%. Recursion-specific ReZero achieves 2.8615 and 41.2\% with two additional trainable scalars. In the latter model, the median proposed update grows by 56\% from pass two to three, while the median applied update shrinks by 47\%.
+Token-choice Mixture-of-Recursions (MoR) assigns each token a recursion depth but applies every repeated Transformer layer at full strength. If later passes disrupt useful representations, prediction may favor early exits while load balancing encourages deeper routes. We propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar for each layer and additional pass. Recursion-specific ReZero shares one scalar across layers within each additional pass. After 1.07 billion training tokens, both yield lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. After 29.70 billion tokens at depth three, they achieve 2.8679 and 2.8615 NLL and 41.0\% and 41.2\% mean zero-shot accuracy, respectively. Published Token-choice MoR results are 2.9163 and 40.0\%. In the early ablations, both variants yield smaller median relative updates than all three baselines on every extra pass and smaller pooled input--output angles in nine of ten comparisons. At depth six, the four scaling methods average about 3.5 passes per token, yet the learned gates permit substantially smaller changes per visit.
 \end{abstract}
 
 \section{Introduction}
-Token-choice Mixture-of-Recursions (MoR) lets a language model devote more computation to some tokens by reusing Transformer layers \citep{bae2025mor}. The router chooses an exit depth for each token. Every layer in the shared stack applies its full update on each pass. A token may benefit from a third pass even if it needs only a small correction. Our central goal is to \emph{decouple update magnitude from recursion depth}.
+\label{sec:intro}
+Token-choice Mixture-of-Recursions (MoR) allocates computation by selecting how often each token traverses a shared sequence of layers \citep{bae2025mor}. Once the router has chosen that depth, how strongly should each layer change the representation it receives?
 
-One motivation is to mitigate excessive representation shift. Consider a token whose state already predicts the next token well after two passes. A third pass can amplify an earlier change or rotate the state even when its norm barely changes. We call the cumulative displacement from an earlier state \emph{representation drift}. Its effect on prediction depends on which features change.
+A token assigned three passes might need a substantial refinement on the second and a small correction on the third. In Token-choice MoR each layer applies its entire proposed update on both passes. Our central goal is to \emph{decouple update magnitude from recursion depth}.
 
-A second motivation is to reduce potential interference between next-token prediction and load balancing. During training, routing determines which tokens contribute to a shared layer's gradient on each pass. Updates to the language model in turn change the representations that guide future routing decisions. If many tokens benefit from exiting early, the load-balancing loss can encourage deeper routes even when further updates hurt prediction. A gate could ease this tension by attenuating an update without changing the chosen route.
+One motivation is to \emph{mitigate excessive representation shift}. Repeated updates can reinforce one another \citep{loopmup}. They can also rotate a hidden state while barely changing its norm. An update that helps construct a feature on the first pass may disrupt that feature on a later pass. We therefore examine both the magnitude and direction of local changes.
 
-Across passes, gradients on shared weights can reinforce or cancel one another \citep{deeploop}. We adapt ReZero \citep{rezero} to scale each repeated layer's update. The first pass runs at full strength. On pass \(j\geq2\), layer \(F_\ell\) returns \(x+\alpha_{\ell,j}(F_\ell(x)-x)\). All gates start at zero, so every route initially preserves the first-pass representation. Training can then attenuate, amplify or reverse each proposed update.
+A second motivation is to \emph{reduce potential interference between next-token prediction and load balancing}. If many tokens already predict well at shallow depths, balancing exits can send some of them through further transformations. Routing determines which tokens contribute to each repeated layer's gradient. Learning changes the representations that guide future routing decisions. Scaling a later update could ease this tension by preserving useful features on a deeper route.
 
-Does each layer need its own gate? \emph{Layer-and-recursion-specific ReZero} learns one scalar for each layer at each additional recursion step. \emph{Recursion-specific ReZero} shares one scalar across all layers at each additional step.
+Inspired by ReZero \citep{rezero}, we gate the residual of each complete layer after its first execution. \emph{Layer-and-recursion-specific ReZero} learns an independent scalar for each layer and additional pass. \emph{Recursion-specific ReZero} learns one scalar per additional pass, shared across all layers. Both start at zero and can learn signed updates.
 
-We compare the learned gates with two fixed rules. \emph{Uniform scaling} weights all additional passes equally. \emph{Normalized power-law scaling} favors earlier passes. All four scaling methods use the same exit rule (Eq.~\eqref{eq:exit}), so we can compare how strongly they update representations at a given depth.
+After 1.07 billion training tokens, both variants lower held-out NLL relative to Token-choice MoR, uniform scaling and normalized power-law scaling at \(K=3,4,6\). At \(K=3\) and 29.70 billion tokens, the two variants exceed the published Token-choice MoR mean zero-shot accuracy by 1.0 and 1.2 percentage points, respectively. The training records also reveal selective refinement. At \(K=6\), the shared gate nearly suppresses the fourth update but allows larger changes on the last two passes.
 
-We train all local models from scratch. After training on 1.07 billion tokens, both ReZero variants achieve lower held-out FineWeb NLL than Token-choice MoR, uniform scaling and power-law scaling at \(K=3,4,6\) (Table~\ref{tab:short}). The advantage over Token-choice MoR grows with depth. The best learned variant improves on power-law scaling by 0.1640, 0.1210 and 0.0750 nats per token at these depths, respectively.
-
-At \(K=3\), we continue both variants to 29.70 billion tokens (Table~\ref{tab:main}). \citet{bae2025mor} report 2.9163 FineWeb NLL and 40.0\% mean zero-shot accuracy for Token-choice MoR. On the same six task families, Layer-and-recursion-specific ReZero achieves 2.8679 NLL and 40.96\% mean accuracy with twenty additional trainable scalars. Recursion-specific ReZero achieves 2.8615 and 41.22\% with two. Its shared coefficients reach 0.543 on the second pass and 0.187 on the third. The median update proposed by the layers grows from 10.00 to 15.55 in root mean square (RMS), while the median change they actually apply falls from 5.46 to 2.87. The model thus learns to moderate a growing proposal on the later pass.
-
+\clearpage
 \section{Related work}
-\paragraph{Depth recurrence and token selection.}
-Universal Transformers reuse a transformation across depth and allow computation to vary by position \citep{universal}. Relaxed Recursive Transformers introduce loop-specific low-rank adaptations to shared layers \citep{relaxed}. Mixture-of-Depths limits the number of tokens processed by each layer \citep{mod}. We retain MoR's token-choice router, Middle-Cycle weight sharing and recursion-wise caching \citep{bae2025mor}. MoR multiplies a token's chosen output by its routing probability. We instead control the change inside each repeated layer before the next layer sees its input.
+\label{sec:related}
+\subsection{Recursive Transformers and parameter sharing}
+Universal Transformers reuse a transformation across depth and allow computation to vary by position \citep{universal}. Relaxed Recursive Transformers specialize shared layers with loop-specific low-rank adaptations \citep{relaxed}. LoopFormer conditions each loop on time and step size \citep{loopformer}, while ARLoop combines earlier states through attention \citep{arloop}. In Middle-Cycle sharing, a layer processes the outputs of earlier layers on its first visit and representations that have already traversed the shared sequence on subsequent visits. We ask how much control a scalar can provide across these different inputs.
 
-\paragraph{Residual scaling and loop-dependent updates.}
-ReZero initializes a scalar on a residual transformation to zero \citep{rezero}. LayerScale learns channel-wise residual scales in vision Transformers \citep{layerscale}. LoopFormer conditions each loop on time and step size \citep{loopformer}, while ARLoop combines earlier states through attention \citep{arloop}. Elastic Latent Recurrence learns a step size per token and channel for a recurrent block \citep{elr}.
+\subsection{Adaptive computation and token routing}
+Mixture-of-Depths limits the number of tokens processed by each layer \citep{mod}. Token-choice MoR selects how many passes each token takes through a shared sequence of layers \citep{bae2025mor}. The authors report that balancing exits can take a substantial part of early training. We retain their token-choice router, Middle-Cycle weight sharing and recursion-wise caching. We study whether similar exit distributions can coexist with different amounts of representation change.
 
-Two closely related approaches also leave the first pass ungated. \citet{loopcount} uses separate sigmoid gates for attention and feed-forward updates, initialized at 0.5, and study how the training distribution of loop counts affects their use. UpLoop learns channel-wise gates for those branches when adapting pretrained models \citep{uploop}. Our gates scale the net change of a complete Transformer layer. They start at zero, can become negative and vary by recursion step. We study whether they also need to vary by layer under token-choice routing.
+\subsection{Representation dynamics in recursive Transformers}
+Loop-\(\mu\)P links growth of the residual stream to correlated updates across repeated applications \citep{loopmup}. DeepLoop examines how gradients from different executions of the same layer combine \citep{deeploop}. \citet{fullylooped} observe oscillating gradients and rapid residual growth in some deeply looped models. STARS regularizes the recurrent Jacobian \citep{stars}. \citet{rld} study prediction degradation at greater inference depth using update modulation, direction correction and clipping. Under token routing, the population changes with depth. We therefore measure how many tokens reach each pass alongside the changes made to the states that reach it.
 
-\paragraph{Dynamics of shared layers.}
-Loop-\(\mu\)P relates residual growth to correlated increments across repeated applications \citep{loopmup}. DeepLoop analyzes how alignment across visits affects updates to shared weights \citep{deeploop}. \citet{fullylooped} observe oscillating gradients and rapid residual growth in some deeply looped models. STARS regularizes the recurrent Jacobian \citep{stars}, and \citet{rld} study prediction degradation at greater inference depth using update modulation, direction correction and clipping. We examine a complementary training question. When tokens can exit at different depths, how much does a layer change the states that reach it?
+\subsection{Residual scaling and optimization stability}
+ReZero initializes a residual multiplier to zero \citep{rezero}. LayerScale learns channel-wise residual scales in vision Transformers \citep{layerscale}. Elastic Latent Recurrence learns a step size per token and channel for a recurrent transformation \citep{elr}.
 
+Two closely related approaches also preserve the first pass. \citet{loopcount} initializes separate sigmoid gates for attention and feed-forward updates at 0.5 and studies the effect of training with different loop counts. UpLoop learns channel-wise gates for those branches when adapting pretrained models \citep{uploop}. Our gates scale the net change of a complete Transformer layer. They start at zero, can become negative and vary by recursion. We test how much is gained by letting them vary across layers as well.
+
+\paragraph{Scope of this study.}
+We study the strength of repeated updates when each token can exit at a different depth. The distinction matters for both evaluation and interpretation. A smaller aggregate change might arise because fewer tokens continue, because the shared layer proposes smaller residuals, or because the model applies a smaller fraction of each proposal. We measure these quantities separately, then examine whether exit imbalance and gradient fluctuations coincide during training.
+
+\clearpage
 \section{Methodology}
-\subsection{Execution order and notation}
+\label{sec:method}
+\subsection{Token-choice Mixture-of-Recursions}
 MoR's \emph{Middle-Cycle} layout \citep{bae2025mor} applies the outer decoder layers \(F_{\rm in}\) and \(F_{\rm out}\) once each.\footnote{\label{fn:mor-code}The \href{https://github.com/raymin0223/mixture_of_recursions/tree/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6}{Mixture-of-Recursions code} (revision \code{82c97f2}) accompanies the paper by Sangmin Bae, Yujin Kim, Reza Bayat, Sungnyun Kim, Jiyoun Ha, Tal Schuster, Adam Fisch, Hrayr Harutyunyan, Ziwei Ji, Aaron C. Courville, and Se-Young Yun. See the
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/mor_model/modeling_llama.py\#L384-L395}{Middle-Cycle layout},
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/model/sharing_strategy/llama.py\#L275-L311}{weight sharing},
@@ -70,7 +93,7 @@ A linear router maps the output \(h_t\) of \(F_{\rm in}\) at position \(t\) to \
   A_j=\{t:d_t\ge j\}.
   \label{eq:routing}
 \end{equation}
-Each layer is a complete Transformer decoder block. In the \(K=3\) example below, each bracket represents one pass through the same \(B=10\) middle layers. A double arrow marks where the output of \(F_{10}\) becomes the input to \(F_1\) on the next pass.
+We use \emph{layer} to mean a complete Transformer decoder block. In the \(K=3\) example below, each bracket represents one pass through the same \(B=10\) middle layers. A double arrow marks where the output of \(F_{10}\) becomes the input to \(F_1\) on the next pass.
 \[
 \begingroup
 \newcommand{\middlepass}{[F_1 \to \cdots \to F_{10}]}
@@ -86,7 +109,27 @@ d_t=3 & F_{\rm in}\to \middlepass\nextpass \middlepass\nextpass \middlepass\to F
 \]
 All three paths use the same 12 physical layers. Our gates act only on passes two and three. In general, a token executes \(2+B d_t\) layers, with \(A_1=\{1,\ldots,T\}\) and \(A_{j+1}\subseteq A_j\).
 
-\subsection{Recursive hidden-state stabilization}
+\subsection{Challenges of recursive representation learning}
+\subsubsection{Recursion depth and update magnitude}
+On each visit, Token-choice MoR applies the entire transformation \(F_\ell\) to every active token. The shared weights can learn to produce smaller changes on later inputs, but the router specifies only a depth. We seek an explicit way to adjust the strength of a repeated layer while keeping the chosen path intact.
+
+\subsubsection{Accumulation of representation shift}
+Let \(u_{t,j}\) be the state of token \(t\) at the end of pass \(j\), before the exit rule. For a token that reaches pass \(j\),
+\begin{equation}
+ u_{t,j}-u_{t,1}=\sum_{r=2}^{j} (u_{t,r}-u_{t,r-1}).
+ \label{eq:pass_shift}
+\end{equation}
+We call this cumulative displacement from the first pass \emph{representation drift}. Even modest changes can accumulate when aligned. Opposing changes can cancel. We measure local shifts within a layer and distinguish them from this token-level quantity (Appendix~\ref{app:measurement}).
+
+\subsubsection{Potential competition between training objectives}
+The training loss combines next-token cross-entropy, a load-balancing penalty and a penalty on router logits (Appendix~\ref{app:routing}).
+\begin{equation}
+ \mathcal L=\mathcal L_{\rm LM}+0.1\,\mathcal L_{\rm bal}+10^{-5}\mathcal L_z .
+ \label{eq:training}
+\end{equation}
+A balanced allocation can require additional passes for tokens whose predictions would benefit little from further changes. If a layer can attenuate its update on such a pass, reaching a deeper exit need not entail a large change. A gate shared by all active tokens controls the typical scale on that pass. It cannot decide which individual tokens need corrections.
+
+\subsection{Decoupling update magnitude from recursion depth}
 \label{sec:stabilization}
 Let \(X_{\ell,j}\) contain the active states entering \(F_\ell\) on pass \(j\), in token order for causal attention. The first pass gives \(Y_{\ell,1}=F_\ell(X_{\ell,1})\). For \(j\ge2\), define
 \begin{align}
@@ -99,43 +142,47 @@ Every residual-scaling variant uses the update
        \qquad j=2,\ldots,K.}
   \label{eq:general_recursive_scaling}
 \end{equation}
-Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). The last layer's output supplies the next pass's input at the positions that continue. In the four scaling methods, a token keeps the state it reaches at its chosen exit. For a given input and route, the local displacement has norm \(|\epsilon_{\ell,j}|\|\Delta_{\ell,j}\|\). The gate controls the multiplier, while the input, shared weights and active context determine the proposal. Appendix~\ref{app:proof} derives the initialization and gradient properties.
+Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). The positions that continue carry their last layer's output into the next pass. For fixed inputs and routes,
+\begin{equation}
+ \|Y_{\ell,j}-X_{\ell,j}\|_F=|\epsilon_{\ell,j}|\,\|\Delta_{\ell,j}\|_F .
+ \label{eq:scale}
+\end{equation}
+Thus the router selects the active set \(A_j\), the shared layer proposes a change \(\Delta_{\ell,j}\), and the coefficient determines how much of that proposal to apply. The input and attention context can still vary with the route. Decoupling here means separate control of the multiplier and the execution count.
 
 \subsection{Learnable ReZero-style recursive residual gates}
 \label{sec:rezero_recursion}
-\emph{Layer-and-recursion-specific ReZero} learns \(B(K-1)\) independent gates \(\epsilon_{\ell,j}=\alpha_{\ell,j}\) for \(j\ge2\). \emph{Recursion-specific ReZero} shares \(\epsilon_{\ell,j}=\beta_j\) across layers, so each of its \(K-1\) gates accumulates gradients from all \(B\) layers on its pass.
+\subsubsection{Layer-and-recursion-specific ReZero}
+Each pair of physical layer \(\ell\) and additional pass \(j\) has an independent scalar \(\epsilon_{\ell,j}=\alpha_{\ell,j}\). The \(B(K-1)\) scalars allow layers on the same pass to learn different strengths and signs. At \(K=3\) with ten shared layers, this adds twenty trainable scalars to Token-choice MoR.
 
-All gates start at zero, making each repeated layer an identity mapping. Gates are unconstrained and can attenuate, amplify or reverse an update. We optimize them in a separate AdamW group with zero weight decay and the backbone learning-rate schedule.
+\subsubsection{Recursion-specific ReZero}
+A single scalar \(\epsilon_{\ell,j}=\beta_j\) applies to all \(B\) layers on pass \(j\). Its gradient sums contributions from those layers. The \(K-1\) scalars allow different strengths across passes even when the multiplier is shared across layers. At \(K=3\), this adds two trainable scalars.
 
-\subsection{Uniform and normalized power-law scaling}
-\label{sec:controls}
-Both ablations preserve the first pass and fix the residual coefficients throughout training. Loop-\(\mu\)P \citep{loopmup} scales residual branches inversely with loop count. Our \emph{uniform scaling} applies this principle to the \(K-1\) additional passes, assigning each \(\Lambda_R/(K-1)\).
+\subsection{Initialization and gradient propagation}
+All additional gates start at zero. The first pass runs at full strength, and every later layer initially passes its input through unchanged. Its input Jacobian is then the identity and its direct contribution to the shared-weight gradient is zero. The first execution still trains the shared weights. The gate itself can learn whenever the proposed residual has a nonzero inner product with the incoming gradient (Appendix~\ref{app:proof}).
 
-LayerNorm Scaling \citep{lnscaling} multiplies normalization outputs by \(\ell^{-1/2}\) at layer \(\ell\). Our \emph{normalized power-law scaling} applies decay across recursion steps to the entire layer update. The coefficients are proportional to \(j^{-\zeta}\) and sum to \(\Lambda_R\) over \(j=2,\ldots,K\). We use \(\Lambda_R=\zeta=1\) (Appendix~\ref{app:fixed_recursive_scaling}).
+We optimize the unconstrained scalars in a separate AdamW group without weight decay, using the backbone learning-rate schedule. Positive values below one attenuate the proposal, values above one amplify it, and negative values reverse it.
 
-\section{Evaluation}
+For the gate shared across layers, the learning signal on pass \(j\) is
+\begin{equation}
+ \frac{\partial\mathcal L}{\partial\beta_j}
+ = \sum_{\ell=1}^{B}
+ \left\langle \frac{\partial\mathcal L}{\partial Y_{\ell,j}},
+                   \Delta_{\ell,j}\right\rangle_F .
+ \label{eq:shared_gate}
+\end{equation}
+Layers whose proposals favor the same change in the multiplier reinforce one another. Contributions with opposite signs can cancel. Layer-specific gates allow each layer to respond separately.
+
+\clearpage
+\section{Experimental evaluation}
 \label{sec:evaluation}
-
-\subsection{Training and evaluation protocol}
-
-We use token-choice routing in both the main experiments and the ablation study. We train all models from scratch on the deduplicated FineWeb-Edu subset of the SmolLM corpus \citep{fineweb,smolcorpus} using the SmolLM-360M configuration \citep{smolconfig}. The main experiments follow the Middle-Cycle and recursion-wise caching settings of the published \(K=3\) Token-choice MoR model \citep[Table~3]{bae2025mor}.
+\subsection{Experimental setup}
+We use token-choice routing in both the main experiments and the ablation study. We train all local models from scratch on the deduplicated FineWeb-Edu subset of the SmolLM corpus \citep{fineweb,smolcorpus} using the SmolLM-360M configuration \citep{smolconfig}. The main experiments follow the Middle-Cycle and recursion-wise caching settings of the published \(K=3\) Token-choice MoR model \citep[Table~3]{bae2025mor}.
 
 The main experiments compare \emph{Layer-and-recursion-specific ReZero} and \emph{Recursion-specific ReZero} at \(K=3\) after 29.70 billion tokens. We use the published Token-choice MoR scores as a reference (Table~\ref{tab:main}). In the ablation study, we compare both ReZero variants with three locally trained baselines (Token-choice MoR, uniform scaling and normalized power-law scaling) at \(K=3,4,6\) after 1.07 billion tokens (Table~\ref{tab:short}). The \(K=3\) ReZero ablation results come from intermediate checkpoints of the two main runs.
 
-Let \(u_{t,d_t}\) denote the state of token \(t\) after its chosen pass, before applying the exit rule. The state \(s_t\) supplied to \(F_{\rm out}\) is
-\begin{equation}
- s_t =
- \begin{cases}
- h_t+p_{t,d_t}u_{t,d_t} & \text{for Token-choice MoR \citep{bae2025mor}},\\
- u_{t,d_t} & \text{for both fixed rules and both ReZero variants}.
- \end{cases}
- \label{eq:exit}
-\end{equation}
-The first rule lets the language-model loss train the router through the selected probability. Under the second rule, the hard exit decision leaves only the auxiliary losses to train the router weights directly. Both rules still couple routing and representation learning through the states that enter the router and the tokens that reach each layer (Appendix~\ref{app:routing}).
-
-\begin{table}[htbp]
+\begin{table}[!ht]
 \centering
-\caption{Model geometry. Virtual depth counts the two layers outside the shared body and assumes every token executes all \(K\) recursion steps. The last two columns count gates for Layer-and-recursion-specific ReZero and Recursion-specific ReZero, respectively. Only the two gated \(K=3\) models continue to step 14,161.}
+\caption{Model geometry. Virtual depth counts the two layers outside the shared body and assumes every token executes all \(K\) recursion steps. The last two columns count gates for Layer-and-recursion-specific ReZero and Recursion-specific ReZero, respectively. Both gated \(K=3\) models continue to step 14,161.}
 \label{tab:geometry}
 \small
 \begin{tabular}{@{}rrrrr@{}}
@@ -149,19 +196,24 @@ Maximum \(K\) & Virtual depth & Body layers \(B\) & Gates \( \alpha_{\ell,j} \) 
 \end{tabular}
 \end{table}
 
+\paragraph{Baselines and controls.}
+Token-choice MoR applies each layer at full strength. Uniform scaling divides a unit coefficient mass equally among the \(K-1\) extra passes. Normalized power-law scaling assigns weights proportional to \(1/j\) over those passes (Appendix~\ref{app:fixed_recursive_scaling}). Both fixed methods and both learned methods use the same exit rule. Token-choice MoR also weights the chosen state by the routing probability and adds it to the router input (Appendix~\ref{app:routing}). Comparing learned and fixed scaling therefore holds the exit rule constant. Comparing either with Token-choice MoR measures the combined change.
+
+\paragraph{Training budgets.}
 Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at step 512 (1,073,741,824 tokens) and both main runs again at step 14,161 (29,697,769,472 tokens). Short runs retain the original learning-rate schedule. We report paired differences for one seed (Appendix~\ref{app:evaluation}).
 
-We compare methods within each \(K\) because the number of distinct layers varies (Table~\ref{tab:geometry}). We use the released 34-layer layout at \(K=4\) and six passes through five middle layers at \(K=6\). Appendix~\ref{app:evaluation} details how we match training conditions and account for computation.
-
-\newpage
 \paragraph{Evaluation protocol.}
 The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We evaluate both full-budget checkpoints without in-context demonstrations, matching the zero-shot setting of the published MoR results \citep{bae2025mor}. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. Appendix~\ref{app:evaluation} gives the scoring rules, sample counts and Sangmin~Bae's clarification of the original evaluation protocol.
 
-\subsection{Full-budget results}
-\label{sec:full}
-Table~\ref{tab:main} compares the two local runs with published references. Sharing gates across layers reduces FineWeb NLL from 2.8679 to 2.8615 and raises mean accuracy from 40.96\% to 41.22\%. It also reduces the number of trainable scalars added to Token-choice MoR from 20 to 2.
+\paragraph{Interpreting the comparisons.}
+At a fixed \(K\) we match the data, router configuration, learning-rate schedule and input-token budget. The two learned variants differ in how they share the gates. Their comparison with the fixed rules tests learned scaling, including its zero initialization. Comparisons with the published model use its reported scores. We account for differences in executed work separately (Appendix~\ref{app:work}).
 
-\begin{table}[htbp]
+\clearpage
+\subsection{Language modeling and downstream performance}
+\label{sec:full}
+Sharing gates across layers reduces FineWeb NLL from 2.8679 to 2.8615 and raises mean accuracy from 40.96\% to 41.22\% (Table~\ref{tab:main}). It also reduces the number of trainable scalars added to Token-choice MoR from 20 to 2.
+
+\begin{table}[!ht]
 \centering
 \caption{Published results from \citet[Table~3]{bae2025mor} and our two \(K=3\) runs. The upper panel reports non-embedding parameters (millions), training tokens (billions), work (\(10^{18}\) FLOPs) and FineWeb NLL. Published work follows the authors' convention. Local estimates count forward operations. The lower panel reports zero-shot accuracy (\%) for all models (Appendix~\ref{app:evaluation}). We compute local means from unrounded scores.}
 \label{tab:main}
@@ -200,14 +252,17 @@ Recursion-specific ReZero & 27.8 & 35.2 & 65.3 & \textbf{52.2} & \textbf{39.6} &
 
 Layer-and-recursion-specific ReZero leads on four families, including MMLU (27.21\% versus 27.16\%). Recursion-specific ReZero gains 1.74 points on WinoGrande and 0.79 on ARC, giving it the higher mean. Both models assign about one third of tokens to each exit in the last interval.
 
-The closest published reference is Token-choice MoR with recursion-wise caching and Middle-Cycle sharing. Relative to this reference, Layer-and-recursion-specific ReZero and Recursion-specific ReZero achieve lower NLL by 0.0484 and 0.0548 nats and higher mean zero-shot accuracy by approximately 1.0 and 1.2 percentage points, respectively. Both NLLs remain above the published value for Vanilla (Table~\ref{tab:main}). Although the shot counts match, compute accounting differs and we cannot confirm that the same FineWeb test sequences were used.
+Compared with the published Token-choice MoR result, the two variants lower NLL by 0.0484 and 0.0548 nats and raise mean zero-shot accuracy by about 1.0 and 1.2 percentage points. Both NLLs remain above the published Vanilla result. The studies use different compute accounting and may have used different FineWeb test sequences.
+
+\paragraph{Gate sharing across training budgets.}
+In the same two training trajectories, Layer-and-recursion-specific ReZero leads by 0.0216 nats at 1.07 billion tokens. By 29.70 billion tokens, Recursion-specific ReZero leads by 0.0064 nats. This reversal matters for interpreting the short ablations. They measure early progress, and the relative ordering of the gate parameterizations can change with training.
 
 \clearpage
-\subsection{Matched early ablations}
+\subsection{Early-training ablation studies}
 \label{sec:short}
-Both learned variants achieve lower FineWeb NLL than Token-choice MoR, uniform scaling and power-law scaling at each depth (Table~\ref{tab:short}). At step 512, Layer-and-recursion-specific ReZero leads at \(K=3\) and \(K=6\), while Recursion-specific ReZero leads at \(K=4\). At \(K=3\), the early lead of 0.0216 nats reverses by the end of training.
+Both learned variants achieve lower held-out NLL than all three baselines at every \(K\) (Table~\ref{tab:short}). Layer-and-recursion-specific ReZero leads at \(K=3,6\) and Recursion-specific ReZero at \(K=4\).
 
-\begin{table}[htbp]
+\begin{table}[!ht]
 \centering
 \caption{Held-out FineWeb NLL at step 512 (1.074B input tokens). \(D\) is the method's NLL minus the local Token-choice MoR NLL at the same depth. Negative values favor the method. Differences use unrounded losses. Bold marks the lowest NLL at each depth.}
 \label{tab:short}
@@ -227,21 +282,32 @@ Recursion-specific ReZero & 4.0741 & \(-0.0473\) & \textbf{4.0079} & \(-0.2564\)
 \end{tabular*}
 \end{table}
 
-At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, versus 20.65 and 20.70 for the learned variants. Power-law scaling offers a closer comparison. It uses the same exit rule as ReZero and executes 20.61 token-layers per input token. Its NLL is 4.0864, compared with 4.0113 and 4.0127 for the learned variants.
-
 Figure~\ref{fig:early} shows that at \(K=3\), both fixed scaling methods generally trail Token-choice MoR after warmup. At \(K=6\), all four scaling methods achieve lower training loss than Token-choice MoR early in training, and the two learned variants track each other closely.
 
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=\linewidth]{figures/early_training.pdf}
-\caption{Training loss difference relative to local Token-choice MoR at the same depth and step. We subtract the baseline language-model loss from each variant's loss over 43 reporting intervals ending at steps \(100,110,\ldots,510,512\). Both losses exclude router penalties. Negative values favor the variant. All panels share the same vertical scale.}
+\includegraphics[width=.95\linewidth]{figures/early_training.pdf}
+\caption{Training LM loss minus local Token-choice MoR loss at the same \(K\) and step. Negative values favor the variant. The 43 intervals end at steps \(100,110,\ldots,510,512\). Losses exclude router penalties.}
 \label{fig:early}
 \end{figure}
 
+\subsection{Sensitivity to maximum recursion depth}
+Relative to Token-choice MoR, NLL reductions grow from 0.0689 to 0.8261 for Layer-and-recursion-specific ReZero and from 0.0473 to 0.8247 for Recursion-specific ReZero as \(K\) increases from three to six. Each comparison holds \(K\) fixed. Across depths, the shared body also changes from ten to eight to five layers (Table~\ref{tab:geometry}).
+
+\subsection{Computational workload}
+At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, compared with 20.65 and 20.70 for the learned variants. Power-law scaling uses 20.61 with the same exit rule as both variants. It achieves 4.0864 NLL, compared with 4.0113 and 4.0127 for the learned gates. Appendix~\ref{app:work} details the accounting.
+
 \clearpage
-\subsection{Recursive depth and update strength}
+\section{Mechanistic analysis of recursive training dynamics}
+\label{sec:analysis}
+\subsection{Interaction between routing and representation learning}
+A decision to continue has two consequences during training. The token receives another sequence of transformations, and its loss contributes to the gradients of the layers it visits. In turn, training the layers upstream of the router changes the features on which later routing decisions depend. Within a forward pass the route is already set. Across optimizer updates the routing distribution can change along with the representations.
+
+We examine this interaction at two time scales. The 43 early intervals in Figure~\ref{fig:early} allow comparisons across methods at a common token budget. The two longer runs show whether the learned patterns persist. We distinguish the \emph{reach} of a pass, the fraction of tokens that execute it, from the \emph{strength} of the changes it makes.
+
+\subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
-To distinguish how often a layer runs from how much it changes its input, we use the 43 intervals in Figure~\ref{fig:early}. Let \(q_j\) be the fraction of tokens reaching pass \(j\). Let \(r_j\) be the median across shared layers of the ratio of applied update RMS to input RMS on that pass. We compute mean depth \(\bar d\), total reach-weighted relative update \(U\) and strength per extra visit \(S\) as
+Let \(q_j\) be the fraction of tokens reaching pass \(j\) in an interval. For each layer we divide the root mean square (RMS) of its applied update by its input RMS. Let \(r_j\) be the median of these ratios across the shared layers on that pass. Define the mean depth \(\bar d\), total reach-weighted relative update \(U\) and strength per extra visit \(S\) by
 
 \begin{equation}
  \bar d=\sum_{j=1}^K q_j,\qquad
@@ -274,18 +340,282 @@ Recursion-specific ReZero & 2.000 & 0.51 & 0.51 & 2.502 & 0.53 & 0.80 & 3.500 & 
 \end{tabular*}
 \end{table}
 
-Both ReZero variants have smaller \(S\) and \(U\) than all three baselines at every \(K\) (Table~\ref{tab:strength}). At \(K=6\), all four scaling methods average about 3.50 passes, versus 2.45 for Token-choice MoR. Yet median \(U\) is 3.28\% for Layer-and-recursion-specific ReZero and 1.76\% for Recursion-specific ReZero, compared with 7.59\% for Token-choice MoR. The two ReZero values of \(S\) are 1.31\% and 0.71\%, below the 2.07\% for uniform scaling and 2.27\% for power-law scaling. Figure~\ref{fig:coupling} breaks down the updates by pass.
+At \(K=6\), the four scaling methods average about 3.50 passes per token, yet the learned variants apply much smaller changes per visit (Table~\ref{tab:strength}). The median \(S\) falls from 2.27\% under power-law scaling to 1.31\% and 0.71\% under the two learned variants. Both learned variants have lower \(S\) and \(U\) than all three baselines at each \(K\).
 
-At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token-choice MoR. More tokens continue, raising \(U\) from 2.62\% to 3.05\%. At \(K=6\), uniform scaling lowers both.
+Reach matters when interpreting these differences. At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token-choice MoR. More tokens continue, raising \(U\) from 2.62\% to 3.05\%. A smaller update on each visit can therefore coexist with a larger total over the route.
 
 \clearpage
-\subsection{What the gates learn}
+\subsection{Mitigating local representation shift}
+\label{sec:local}
+We compare the raw proposal \(F_\ell(X)-X\) with the applied update \(Y-X\) before exit weighting. Each worker samples up to 16 positions on the first microbatch of an interval. The input--output angle measures rotation of the pooled sample. The sampled positions can change across passes (Appendix~\ref{app:measurement}).
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.84\linewidth]{figures/routing_updates.pdf}
+\caption{Routing and updates at \(K=6\). A shows median reach over 43 intervals. The four scaling curves overlap. B--D take medians over five layers, then over intervals. C and D use logarithmic vertical axes.}
+\label{fig:coupling}
+\end{figure}
+
+\subsubsection{Raw and applied residual magnitudes}
+At \(K=4\), about 25\% of tokens reach pass four under power-law scaling and both ReZero variants. Their raw RMS values are similar (5.60, 5.38 and 5.43), but their applied RMS values are 1.30, 0.22 and 0.08, respectively. On the ungated first pass, raw and applied RMS agree within each run. The models train separately, so first-pass magnitudes can differ across runs.
+
+\subsubsection{Relative update magnitude}
+Across all ten combinations of maximum depth \(K\) and additional pass \(j\), both learned variants have smaller median applied RMS and smaller median updates relative to input RMS than all three baselines (Table~\ref{tab:passes}). Figure~\ref{fig:coupling} shows how this separation emerges at \(K=6\) even as the four scaling methods send almost identical fractions of tokens to each pass.
+
+\subsubsection{Directional changes}
+On pass four at \(K=4\), the median angle is \(0.72^\circ\) for power-law scaling, \(0.22^\circ\) for Layer-and-recursion-specific ReZero and \(0.08^\circ\) for Recursion-specific ReZero. Both learned variants have smaller median angles than all three baselines in nine of ten comparisons. The exception is pass two at \(K=6\). Layer-and-recursion-specific ReZero makes a smaller relative update than uniform scaling (2.21\% versus 2.33\%) but rotates the sample more (\(1.03^\circ\) versus \(0.93^\circ\)). Update magnitude and rotation capture different aspects of local change.
+
+\clearpage
+\subsection{Emergence of learned recursive refinement}
 \label{sec:learned_gates}
-Table~\ref{tab:passes} follows each method from the ungated first pass through its maximum depth. Across all ten combinations of \(K\) and \(j\geq 2\), both ReZero variants have lower median applied RMS and smaller relative updates than all three baselines.
+At \(K=6\), the fraction of tokens reaching a pass can only decrease or stay constant. The strength of an update need not follow that pattern. Recursion-specific ReZero applies a median RMS of 0.59 on pass two, 0.33 on pass three and 0.02 on pass four. It then increases to 0.05 and 0.32 on passes five and six, even though raw RMS remains between 4.84 and 5.15 throughout (Table~\ref{tab:passes}).
+
+The last increase appears in all 43 reports for Recursion-specific ReZero, in 21 for Layer-and-recursion-specific ReZero and in none for power-law scaling. The shared sixth-pass gate is negative at all 43 report ends, reaching \(-0.038\) at step 512 (Figure~\ref{fig:deep}). A negative coefficient reverses the current proposal. Whether this corrects an earlier prediction depends on the direction of earlier updates and the final readout.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.98\linewidth]{figures/gate_dynamics.pdf}
+\caption{Full \(K=3\) runs. A and B show training loss and shared gates on a logarithmic token axis. C compares final layer-specific gates with shared gates. Orange indicates negative values.}
+\label{fig:diagnostics}
+\end{figure}
+
+At \(K=3\), the second and third shared gates reach 0.543 and 0.187 after 29.70 billion tokens (Figure~\ref{fig:diagnostics}). The median raw proposal grows by 56\% from pass two to pass three, while the median applied update shrinks by 47\%. For both gate parameterizations, the third pass applies a smaller median update than the second in every complete report after step 512 (Appendix~\ref{app:profiles}). The distinction persists even when the shared layers propose a larger change on the third pass.
+
+The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers gives up. The layer-specific model assigns negative gates to the first two layers on both extra passes, whereas the shared model uses a positive coefficient throughout each pass. The shared model can still vary the direction and magnitude of its applied updates through the layer proposals (Figure~\ref{fig:profiles}).
+
+\clearpage
+\subsection{Routing balance and competing optimization objectives}
+\label{sec:balance}
+All five methods use the same load-balancing coefficient of \(0.1\). The penalty encourages equal exit shares without enforcing quotas. At \(K=6\), exit one attracts the most tokens in 45 of the 52 early reports for Token-choice MoR. In the last interval, 38.3\% exit on pass one and 4.4\% on pass six (Figure~\ref{fig:exits}). \citet[Sec.~4.2 and Appendix~I.3]{bae2025mor} also report prolonged imbalance during training.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.79\linewidth]{figures/exit_depths.pdf}
+\caption{Exit percentages for steps 511--512. Each token counts once. Blank cells exceed \(K\). Mean depth uses unrounded fractions. Table~\ref{tab:work} reports cumulative work.}
+\label{fig:exits}
+\end{figure}
+
+The same difference appears across the 43 intervals after warmup. Median normalized exit entropy is 0.930, 0.846 and 0.887 for Token-choice MoR at \(K=3,4,6\), respectively. It exceeds 0.9999 for all twelve runs with fixed or learned scaling (Appendix~\ref{app:routing}). This balance is common to all four methods that share the modified exit rule. Learning the gate is therefore unnecessary for the near-uniform exit frequencies observed here.
+
+The strength of the final update distinguishes these methods. On pass six the scaled models process about one token in six, but the two learned variants apply smaller relative updates than either fixed rule (Figure~\ref{fig:coupling}). A model can thus allocate tokens evenly across exits while limiting changes on deeper routes. This is one way that refined control of update strength could ease the tension between prediction and load balancing. An exit histogram cannot establish which tokens benefit from continuing or whether the two objectives induce opposing gradients.
+
+\subsection{Gradient fluctuations and optimization dynamics}
+\label{sec:grad}
+We next ask whether intervals with uneven exit fractions also show larger or more variable gradients. We measure imbalance by \(I=1-H_{\rm exit}\), where \(H_{\rm exit}\) is the normalized entropy of the hard exit fractions (Appendix~\ref{app:routing}, Eq.~\eqref{eq:reach}). Uniform exits give \(I=0\), and a single occupied exit gives \(I=1\). We pair each interval with the global gradient norm \(G_t\) at its final step and measure fluctuations by \(V_t=|\log G_t-\log G_{t-1}|\) between successive reports.
+
+\paragraph{Early training.}
+Token-choice MoR has the most imbalanced exits at each \(K\). Yet at every depth at least one scaling method has a higher 95th percentile of \(G\). Across the 15 runs, the within-run Spearman correlation between \(I_t\) and \(V_t\) ranges from \(-0.219\) to \(+0.355\) (Table~\ref{tab:gradients}). We find no consistent association between imbalance and the magnitude of successive fluctuations.
+
+\clearpage
+\paragraph{Full-budget runs.}
+In the 1,374 reports per run after step 512, the rank correlations between \(I\) and \(G\) are 0.103 for Layer-and-recursion-specific ReZero and 0.130 for Recursion-specific ReZero. Large gradients occur disproportionately in the most imbalanced intervals (Figure~\ref{fig:gradient_tail}).
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.94\linewidth]{figures/imbalance_gradients.pdf}
+\caption{Exit imbalance and global gradient norm after step 512, on logarithmic axes. Shading marks the most imbalanced 5\% of intervals. Orange points exceed 1. Spearman's \(\rho_s\) uses every report.}
+\label{fig:gradient_tail}
+\end{figure}
+
+The 5\% most imbalanced intervals contain three of four reported norms above the clipping threshold of 1 for Layer-and-recursion-specific ReZero and all fourteen for Recursion-specific ReZero. Most norms in this group of 69 intervals per run still lie below the threshold. During the largest recorded loss increase for the layer-specific gates, the gradient norm rose from 0.21 to 3.59 while the third-exit share changed by 0.79 percentage points (Figure~\ref{fig:spike}). These observations describe co-occurrence. The reports cannot resolve which change came first (Appendix~\ref{app:dynamics}).
+
+\subsection{Connecting training dynamics to predictive performance}
+\label{sec:synthesis}
+At \(K=6\), the four scaling methods have similar average depth and executed work. The two learned variants achieve lower NLL with smaller updates per extra visit (Table~\ref{tab:synthesis}). Yet Recursion-specific ReZero has the smallest \(S\) and Layer-and-recursion-specific ReZero has the lowest NLL. This ordering suggests that the choice of which updates to attenuate deserves as much attention as their average magnitude.
 
 \begin{table}[!ht]
 \centering
-\caption{Layer updates by pass \(j\) in the 15 early ablations, before exit weighting. Each arrow connects raw RMS to applied RMS. Bold marks updates with learned gates. \(R\) is applied RMS relative to input RMS and \(\theta\) is the input--output angle. We take medians across shared layers, then across the 43 reporting intervals in Figure~\ref{fig:early}.}
+\caption{Early ablations at \(K=6\). Depth and \(S\) are medians over 43 intervals. Work counts executed token-layers per input token through step 512. NLL is measured at that checkpoint.}
+\label{tab:synthesis}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Method & Mean depth \(\bar d\) & \(S\) (\%) & Work & FineWeb NLL \(\downarrow\)\\
+\midrule
+Token-choice MoR & 2.448 & 5.18 & 16.86 & 4.8375\\
+Uniform & 3.497 & 2.07 & 20.71 & 4.1452\\
+Power law & 3.500 & 2.27 & 20.61 & 4.0864\\
+Layer-and-recursion-specific ReZero & 3.502 & 1.31 & 20.65 & \textbf{4.0113}\\
+Recursion-specific ReZero & 3.500 & 0.71 & 20.70 & 4.0127\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Uniform and power-law scaling offer a second check. Uniform scaling gives a smaller \(S\) than power-law scaling but higher NLL. Thus neither balanced exits nor smaller updates alone account for the observed ranking. Learning how much to change the representation on each pass gives a model more flexibility than either fixed rule.
+
+\clearpage
+\section{Discussion and limitations}
+\label{sec:discussion}
+\subsection{Implications for recursive Transformer design}
+The router and the gate answer different questions. The router decides whether a token reaches another pass. The gate scales what a layer proposes once that token arrives. Sharing a coefficient across layers still permits different changes because each layer produces its own proposal. At \(K=3\), two such coefficients give the best full-budget NLL and mean accuracy among the token-choice models in Table~\ref{tab:main}.
+
+\subsection{Representation preservation and useful refinement}
+The smallest angle need not give the lowest NLL. At \(K=3\), Recursion-specific ReZero has a smaller final-pass angle than Layer-and-recursion-specific ReZero (\(0.05^\circ\) versus \(0.19^\circ\)) but a higher early NLL (4.0741 versus 4.0526, Table~\ref{tab:short}). Useful refinement may require a change in direction.
+The gate can preserve a useful feature by suppressing an update, but it can also reverse a proposal. In particular, the last two passes at \(K=6\) show why a monotonic decay rule can miss a learned pattern of refinement.
+
+\subsection{Coupling between routing and optimization objectives}
+A layer can learn small updates on frequently used routes. This offers a possible way to accommodate the load-balancing objective while retaining features useful for prediction. Fixed scaling also produces balanced exits, and all four scaling methods share an exit rule that differs from Token-choice MoR. Their comparison with the original model cannot attribute changes in routing solely to learned gates. A matched comparison with the original exit rule and separate gradient measurements for each objective could test this interpretation (Appendix~\ref{app:routing}).
+
+\subsection{Limits of the measurements}
+The reported angles describe local changes in pooled samples. A token can experience several small rotations in the same direction or opposing rotations that cancel. Estimating its cumulative shift and the change in its prediction would require paired states and intermediate predictions. Similarly, a global gradient norm contains no information about the angle between the language-model and load-balancing gradients. The available logs cannot establish that the gates prevent harmful drift, eliminate gradient conflict or improve training stability.
+
+\subsection{Generalization across models and routing strategies}
+Our local comparisons use one seed per configuration and one model family. Only the two \(K=3\) gated runs continue to the full budget and receive downstream evaluation. The full-budget Token-choice MoR reference comes from a separate study. Larger models and repeated runs would test whether the observed ordering persists. Expert-choice routing raises a further question because a change to one pass can affect which tokens the next pass selects.
+
+\section{Conclusion}
+We decouple update magnitude from recursion depth by learning how much of each repeated layer's residual to apply. Both ReZero variants lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. At similar depth utilization, the learned gates permit smaller local shifts and can increase update strength again on later passes. A next step is to test whether tokens that share an exit depth benefit from different refinements and whether these changes reduce interference between prediction and load balancing.
+
+\clearpage
+\appendix
+\section{Mathematical properties of recursive residual gates}
+\label{app:proof}\label{app:rezero_recursion}
+\subsection{Identity at initialization}
+For every selected token and every layer on pass \(j\ge2\), setting \(\epsilon_{\ell,j}=0\) in Eq.~\eqref{eq:general_recursive_scaling} gives \(Y_{\ell,j}=X_{\ell,j}\). Composing the \(B\) identities preserves the active rows. Exited tokens retain their states. Induction over \(j\) gives the first-pass sequence at the end of the recursive body for any nested active sets. The extra passes still consume compute.
+
+In our experiments the reference is the randomly initialized one-pass body. With compatible pretrained weights, identical inputs, positions and masks would preserve that body's output. Tying previously distinct layers can itself change the one-pass computation.
+
+\subsection{Gate gradients and repeated use of shared weights}
+Holding the hard route fixed in a backward pass and denoting the incoming adjoint by \(G_{\ell,j}=\partial\mathcal L/\partial Y_{\ell,j}\), the local contribution to the gradient of \(\alpha_{\ell,j}\) is
+\begin{equation}
+ \frac{\partial\mathcal L}{\partial\alpha_{\ell,j}}
+   = \langle G_{\ell,j},\Delta_{\ell,j}\rangle_F.
+ \label{eq:gate_grad}
+\end{equation}
+The inner product sums over selected tokens and hidden coordinates. A shared \(\beta_j\) sums these contributions over layers. Even at zero gate, the inner product can be nonzero, so training still requires evaluation of the proposal.
+
+Let \(J_F\) and \(J_\theta F\) be the Jacobians of this layer with respect to its active input and weights. The gated layer has derivatives
+\begin{equation}
+ J_XY=I+\epsilon_{\ell,j}(J_F-I),\qquad
+ J_\theta Y=\epsilon_{\ell,j}J_\theta F .
+ \label{eq:jacobian}
+\end{equation}
+At initialization, each extra visit passes gradients through unchanged and contributes zero directly to the shared weights. Thereafter, Jacobians multiply along the route and contributions to shared weights add across visits \citep{deeploop}. Initial identity does not guarantee later contraction.
+
+\section{Fixed recursive residual scaling}
+\label{sec:controls}
+\label{app:fixed_recursive_scaling}
+Loop-\(\mu\)P scales residual branches inversely with loop count \citep{loopmup}. LayerNorm Scaling applies inverse-square-root decay to normalization outputs by layer depth \citep{lnscaling}. Our fixed controls instead scale complete layer residuals across additional passes.
+
+Let \(\Lambda_R\ge0\) be the aggregate coefficient mass assigned to the \(K-1\) possible extra visits of one physical layer. For \(K>1\), uniform and normalized power-law scaling use, respectively,
+\begin{align}
+ \epsilon^{\rm unif}_{\ell,j}
+   &=\frac{\Lambda_R}{K-1}, \label{eq:uniform_residual_scaling}\\
+ \epsilon^{\rm power}_{\ell,j}
+   &=\Lambda_R \frac{j^{-\zeta}}{\sum_{r=2}^{K}r^{-\zeta}},\qquad
+     \zeta\ge0,\quad j=2,\ldots,K. \label{eq:normalized_power_scaling}
+\end{align}
+Both rules give \(\sum_{j=2}^{K}\epsilon_{\ell,j}=\Lambda_R\) for \(K>1\). Setting \(\zeta=0\) recovers uniform scaling. We use \(\Lambda_R=\zeta=1\), giving \((1/2,1/2)\) and \((3/5,2/5)\) at \(K=3\). Only passes through \(d_t\) contribute for token \(t\). With \(K=1\) there are no extra visits. The sum fixes coefficient mass. Displacement depends on the proposals and their directions.
+
+
+\clearpage
+\section{Experimental and reproducibility details}
+\label{app:evaluation}
+\subsection{Model configurations and training}
+We trained all 15 local models on Huawei Ascend 910B1 neural processing units (NPUs) with seed 1234, including both full-budget runs in Table~\ref{tab:main}. We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
+
+We use the released 34-layer layout at \(K=4\) and six passes through five shared middle layers at \(K=6\). The two outer layers always execute once. The \(K=3\) ablation checkpoints for the two learned methods belong to the same trajectories as the main results. Across 15 training runs this gives 17 local evaluations at the two budgets.
+
+\subsection{Language modeling and downstream metrics}
+All local models use the same 500 packed FineWeb sequences for local NLL evaluation. We average negative log-likelihood over the scored next tokens. For downstream accuracy, each task family contributes one sixth of the reported mean. ARC contributes the mean of its Easy and Challenge scores.
+The downstream harness uses the released task definitions for LAMBADA \citep{lambada}, HellaSwag \citep{hellaswag}, PIQA \citep{piqa}, WinoGrande \citep{winogrande}, ARC \citep{arc}, and MMLU \citep{mmlu} in its continuation formulation. The run manifest records shot counts, task versions and sample counts. HellaSwag, PIQA and the two ARC splits normalize candidate log-likelihood by target byte length. Other columns use the corresponding task accuracy. LD, HS, PQ and WG in Table~\ref{tab:main} abbreviate the first four task names. Each task-family score is expressed as a percentage before averaging.
+
+\subsection{Zero-shot protocol and normalization}
+Table~3 of \citet{bae2025mor} labels the downstream results as few-shot. Sangmin~Bae (personal communication) confirmed that the authors used zero in-context demonstrations for all downstream tasks. We therefore report those scores as zero-shot in Table~\ref{tab:main}. Our evaluation also uses zero demonstrations throughout, including all 57 MMLU subjects.
+
+For length-normalized scores, we follow the paper's byte convention. The released evaluator (see footnote~\ref{fn:mor-code}) counts characters. These lengths can differ for non-ASCII choices.
+
+\subsection{Sample counts and ARC scores}
+The harness scored 5,153 LAMBADA examples, 10,042 HellaSwag examples, 1,838 PIQA examples, 1,267 WinoGrande examples, 2,376 ARC-Easy examples, 1,172 ARC-Challenge examples and 14,042 MMLU questions across 57 subjects. MMLU weights subjects by sample count. The respective accuracies of Layer-and-recursion-specific ReZero and Recursion-specific ReZero were 51.52\% and 51.81\% on ARC-Easy and 26.02\% and 27.30\% on ARC-Challenge. All differences and family means use unrounded scores.
+
+\clearpage
+\section{Routing and optimization objectives}
+\label{app:routing}
+\subsection{Training losses and depth utilization}
+The linear router uses a softmax with temperature one and no routing warmup. For a batch of \(N\) tokens let \(f_r=N^{-1}\sum_t\mathbf{1}[d_t=r]\) be the hard exit fraction and \(\bar p_r=N^{-1}\sum_t p_{t,r}\) be the mean routing probability. For the objective in Eq.~\eqref{eq:training}, the auxiliary losses are
+\begin{equation}
+ \mathcal L_{\rm bal}=K\sum_{r=1}^K f_r\bar p_r,\qquad
+ \mathcal L_z=\frac{1}{N}\sum_{t=1}^{N}
+ \left(\log\sum_{r=1}^K \exp z_{t,r}\right)^2 .
+ \label{eq:aux}
+\end{equation}
+For diagnostics we pool the hard counts across workers and microbatches within each reporting interval. Using the resulting exit fractions, we compute reach and normalized exit entropy
+\begin{equation}
+ q_j=\sum_{r=j}^K f_r,\qquad
+ H_{\rm exit}=-\frac{\sum_{r=1}^K f_r\log f_r}{\log K},\qquad 0\log 0=0.
+ \label{eq:reach}
+\end{equation}
+These statistics describe aggregate use of the exits. Equal shares can arise from many different assignments of tokens, regardless of whether the chosen depths benefit prediction.
+
+\subsection{Exit rules}
+Let \(u_{t,d_t}\) denote the state of token \(t\) after its chosen pass, before applying the exit rule. The state \(s_t\) supplied to \(F_{\rm out}\) is
+\begin{equation}
+ s_t =
+ \begin{cases}
+ h_t+p_{t,d_t}u_{t,d_t} & \text{for Token-choice MoR \citep{bae2025mor}},\\
+ u_{t,d_t} & \text{for both fixed rules and both ReZero variants}.
+ \end{cases}
+ \label{eq:exit}
+\end{equation}
+Token-choice MoR scales the chosen state and adds it to \(h_t\). Both fixed rules and both learned variants pass the chosen state to the last layer. All measurements of internal updates precede this step.
+
+\subsection{Gradient paths and remaining coupling}
+Let \(g_t=\nabla_{s_t}\mathcal L_{\rm LM}\) and let \(e_d\) denote the \(d\)-th basis vector. With the hard choices fixed, Token-choice MoR's probability-weighted exit in Eq.~\eqref{eq:exit} gives
+\begin{equation}
+ \nabla_{z_t}\mathcal L_{\rm LM}
+   = \langle g_t,u_{t,d_t}\rangle\,p_{t,d_t}(e_{d_t}-p_t).
+ \label{eq:router_gradient}
+\end{equation}
+This gradient measures sensitivity to the weight on the chosen state. It gives no direct comparison with the loss at another depth.
+
+Under direct replacement, \(\nabla_{z_t}\mathcal L_{\rm LM}=0\) through the hard choice. The balancing and router \(z\)-losses still train the router. Coupling persists through \(h_t\). Language modeling changes the input features used for future routing decisions, and routing selects the tokens that contribute to each repeated layer and gate gradient in Eq.~\eqref{eq:gate_grad}.
+
+\subsection{Controls for separating effects}
+A control that stops the gradient through \(p_{t,d_t}\) in the first rule would retain the same forward computation for fixed parameters. A second control could hold the second exit rule fixed and compare unit coefficients with learned coefficients initialized at zero or one. Comparing gradients from the separate objectives on shared parameters would distinguish cancellation from reinforcement. The current global norms do not support those comparisons.
+
+\clearpage
+\section{Measuring representation shift}
+\label{app:measurement}
+\subsection{Sampling and aggregation}
+For a tensor \(V\), define \(\rms(V)=\sqrt{\operatorname{mean}(V^2)}\). At a single forward observation in exact arithmetic,
+\(\rms(Y_{\ell,j}-X_{\ell,j})=|\epsilon_{\ell,j}|\,\rms(\Delta_{\ell,j})\).
+Each worker samples up to 16 evenly spaced positions per layer on the first microbatch of each interval. With 16 sequences this selects each sequence's first position. Compaction can change the sampled tokens and introduce padding. We pool second moments across workers. Gate values are recorded at interval end, so we use measured displacements.
+
+The interval ending at step 6,380 for Recursion-specific ReZero lacks third-pass samples. We exclude it from paired update comparisons. Exit fractions use every microbatch and remain available.
+
+We take the median across physical layers for each pass and report, then the median over reports for the early ablations. The local measurements weight sampled positions differently from the reach fractions, which cover all microbatches. The summaries in Eq.~\eqref{eq:strength} describe the scale of updates at each pass without reconstructing individual token trajectories.
+
+\subsection{Relative updates and pooled angles}
+For each layer and pass, define \(x=\rms(X_{\ell,j})\), \(y=\rms(Y_{\ell,j})\) and \(a=\rms(Y_{\ell,j}-X_{\ell,j})\) on the same sample. The relative update \(R\) and angle \(\theta\) between input and output satisfy
+\begin{equation}
+ R=\frac{a}{x},\qquad
+ \theta=\arccos\!\left(\frac{x^2+y^2-a^2}{2xy}\right),\qquad x,y>0 .
+ \label{eq:local_geometry}
+\end{equation}
+We pool second moments across workers to recover the angle in degrees between the flattened input and output samples. Individual tokens can rotate by different amounts. Both measures precede exit weighting. The median \(R\) across layers gives \(r_j\) in Eq.~\eqref{eq:strength}.
+
+A layer with output \(Y=2X\) doubles the input norm, giving \(R=100\%\) and \(\theta=0^\circ\). An update can also rotate a state while preserving its norm. For a single sampled layer call, let \(s=\rms(Y_{\ell,j})/\rms(X_{\ell,j})\). With \(R\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
+\begin{equation}
+ R^2=(s-1)^2+2s(1-\cos\theta).
+ \label{eq:angular_change}
+\end{equation}
+The first term captures a change in scale and the second a change in direction. This identity applies before taking medians. For a fixed input, the gate multiplies the perpendicular component of the proposal by \(\epsilon_{\ell,j}\). A small nonzero gate suppresses this source of directional drift while retaining a correction.
+
+\subsection{Cumulative displacement across recursions}
+Consider a token that reaches pass \(j\) with nonzero states throughout. The angle between \(u_{t,1}\) and \(u_{t,j}\) is bounded by the sum of its intervening layer angles. Successive rotations can accumulate or cancel. Let \(v_1,\ldots,v_m\) be the \(m=B(j-1)\) applied layer updates after pass one. Before exit weighting, the squared displacement is
+\begin{equation}
+ \|u_{t,j}-u_{t,1}\|^2 =
+ \sum_{a=1}^{m}\|v_a\|^2 + 2\sum_{a<b}\langle v_a,v_b\rangle .
+ \label{eq:drift}
+\end{equation}
+The angles in Table~\ref{tab:passes} describe pooled samples whose tokens can change across passes. Summing these medians would give no bound for an individual token. To test whether gating reduces cumulative drift, we would track each token from its first pass to its chosen exit and measure both displacement and angular change. The logs lack these paired states and the cross terms in Eq.~\eqref{eq:drift}.
+
+\clearpage
+\section{Detailed representation dynamics}
+\label{app:profiles}
+\subsection{Per-pass updates in the early-training ablations}
+\begin{table}[!ht]
+\centering
+\caption{Sampled layer updates by pass \(j\) in the 15 early ablations, before exit weighting. Each arrow connects raw RMS to applied RMS. Bold marks updates with learned gates. \(R\) is applied RMS relative to input RMS and \(\theta\) is the pooled input--output angle. We take medians across shared layers, then across the 43 reporting intervals in Figure~\ref{fig:early}.}
 \label{tab:passes}
 \small
 \setlength{\tabcolsep}{2.5pt}
@@ -352,177 +682,7 @@ Table~\ref{tab:passes} follows each method from the ungated first pass through i
 \end{table}
 
 \clearpage
-\paragraph{When attenuation begins.}
-Raw and applied RMS agree on pass one in every run. The models train separately, so their ungated first-pass magnitudes can differ. At \(K=3\), the relative update on pass two is 0.50\% for Layer-and-recursion-specific ReZero and 0.77\% for Recursion-specific ReZero, compared with 3.31--4.00\% for the baselines. At \(K=4\), Recursion-specific ReZero has the largest first-pass relative update (21.46\%) but the smallest fourth-pass update (0.13\%).
-
-\paragraph{Magnitude and direction.}
-At \(K=4\), about 25\% of tokens reach pass four under power-law scaling and both ReZero variants. Despite similar raw RMS (5.38--5.60), applied RMS is 1.30 for power-law scaling, 0.22 for Layer-and-recursion-specific ReZero and 0.08 for Recursion-specific ReZero. The corresponding angles are \(0.72^\circ\), \(0.22^\circ\) and \(0.08^\circ\). Both learned variants have smaller median angles than all three baselines in nine of the ten comparisons. The exception is pass two at \(K=6\). Layer-and-recursion-specific ReZero makes a smaller relative update than uniform scaling (2.21\% versus 2.33\%) but rotates the sampled input more (\(1.03^\circ\) versus \(0.93^\circ\)).
-
-\paragraph{A stronger last pass at \(K=6\).}
-Power-law scaling reduces the median applied RMS on each successive pass. Recursion-specific ReZero instead moves from 0.59 on pass two to 0.02 on pass four, then back up to 0.05 and 0.32 on passes five and six. Median raw RMS stays between 4.84 and 5.15 over these five passes. Applied RMS rises from pass five to six in all 43 reports for Recursion-specific ReZero, in 21 for Layer-and-recursion-specific ReZero and in none for power-law scaling. The shared sixth-pass gate is negative at all 43 report ends, reaching \(-0.038\) at step 512 (Figure~\ref{fig:deep}). This reverses the local proposal without necessarily undoing earlier updates.
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=.91\linewidth]{figures/gate_dynamics.pdf}
-\caption{Full \(K=3\) runs. A and B show training loss and shared gates on a logarithmic token axis. C compares final layer-specific gates with shared gates. Orange indicates negative values.}
-\label{fig:diagnostics}
-\end{figure}
-
-At \(K=3\), the median applied RMS for Recursion-specific ReZero is smaller on pass three than on pass two both early and at full budget. Its final coefficients are 0.543 and 0.187 (Figure~\ref{fig:diagnostics}). From pass two to three, median raw RMS rises by 56\% while applied RMS falls by 47\% (Appendix~\ref{app:routing}, Table~\ref{tab:updates}).
-
-\clearpage
-\subsection{Routing imbalance and gradient fluctuations}
-\label{sec:grad}
-We next ask whether intervals with uneven exit fractions also show larger or more variable gradients. We measure imbalance by \(I=1-H_{\rm exit}\), where \(H_{\rm exit}\) is the normalized entropy of the hard exit fractions (Appendix~\ref{app:routing}, Eq.~\eqref{eq:reach}). Uniform exits give \(I=0\), and a single occupied exit gives \(I=1\). We pair each interval with the global gradient norm \(G_t\) at its final step and measure fluctuations by \(V_t=|\log G_t-\log G_{t-1}|\) between successive reports.
-
-\paragraph{Early training.}
-Token-choice MoR has the most imbalanced exits at each \(K\). Yet at every depth at least one scaling method has a higher 95th percentile of \(G\). Across the 15 runs, the within-run Spearman correlation between \(I_t\) and \(V_t\) ranges from \(-0.219\) to \(+0.355\) (Table~\ref{tab:gradients}). We find no consistent association between imbalance and the magnitude of successive fluctuations.
-
-\paragraph{Full-budget runs.}
-In the 1,374 reports per run after step 512, the rank correlations between \(I\) and \(G\) are 0.103 for Layer-and-recursion-specific ReZero and 0.130 for Recursion-specific ReZero. Large gradients occur disproportionately in the most imbalanced intervals (Figure~\ref{fig:gradient_tail}).
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=.94\linewidth]{figures/imbalance_gradients.pdf}
-\caption{Exit imbalance and global gradient norm after step 512, on logarithmic axes. Shading marks the most imbalanced 5\% of intervals. Orange points exceed 1. Spearman's \(\rho_s\) uses every report.}
-\label{fig:gradient_tail}
-\end{figure}
-
-The 5\% most imbalanced intervals contain three of four reported norms above the clipping threshold of 1 for Layer-and-recursion-specific ReZero and all fourteen for Recursion-specific ReZero. Even in this group of 69 intervals per run, most norms remain below the threshold. The logs cannot resolve whether the imbalance preceded the large gradients. Appendix~\ref{app:dynamics} examines how the choice of cutoff affects these counts and analyzes the transient loss increase.
-
-\clearpage
-\section{Discussion and limitations}
-\paragraph{What the angles measure.}
-A layer with output \(Y=2X\) doubles the input norm, giving \(R=100\%\) and \(\theta=0^\circ\). An update can also rotate a state while preserving its norm. For a single sampled layer call, let \(s=\rms(Y_{\ell,j})/\rms(X_{\ell,j})\). With \(R\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
-\begin{equation}
- R^2=(s-1)^2+2s(1-\cos\theta).
- \label{eq:angular_change}
-\end{equation}
-The first term captures a change in scale and the second a change in direction. This identity applies before taking medians. For a fixed input, the gate multiplies the perpendicular component of the proposal by \(\epsilon_{\ell,j}\). A small nonzero gate suppresses this source of directional drift while retaining a correction.
-
-\paragraph{From local changes to representation drift.}
-Consider a token that reaches pass \(j\) with nonzero states throughout. The angle between \(u_{t,1}\) and \(u_{t,j}\) is bounded by the sum of its intervening layer angles. Successive rotations can accumulate or cancel. Let \(v_1,\ldots,v_m\) be the \(m=B(j-1)\) applied layer updates after pass one. Before exit weighting, the squared displacement is
-\begin{equation}
- \|u_{t,j}-u_{t,1}\|^2 =
- \sum_{a=1}^{m}\|v_a\|^2 + 2\sum_{a<b}\langle v_a,v_b\rangle .
- \label{eq:drift}
-\end{equation}
-The angles in Table~\ref{tab:passes} describe pooled samples whose tokens can change across passes. Summing these medians would give no bound for an individual token. To test whether gating reduces cumulative drift, we would track each token from its first pass to its chosen exit and measure both displacement and angular change. The logs lack these paired states and the cross terms in Eq.~\eqref{eq:drift}.
-
-The smallest angle need not give the lowest NLL. At \(K=3\), Recursion-specific ReZero has a smaller final-pass angle than Layer-and-recursion-specific ReZero (\(0.05^\circ\) versus \(0.19^\circ\)) but a higher early NLL (4.0741 versus 4.0526, Table~\ref{tab:short}). Useful refinement may require a change in direction.
-
-\paragraph{Optimization and controls.}
-Global gradient norms cannot reveal whether prediction and load balancing induce opposing gradients on shared parameters. One run per method cannot establish a reliable ranking or a difference in stability (Appendix~\ref{app:dynamics}). To isolate the role of router gradients, a control could retain the original forward computation while stopping the gradient through \(p_{t,d_t}\). A second control could compare a fixed unit coefficient with gates initialized to zero or one under direct state replacement.
-
-Our full-budget Token-choice MoR comparison uses published scores. The local \(K=4,6\) runs cover early training, and we evaluate downstream tasks only at full budget. Expert-choice routing warrants separate study because intermediate updates can affect which tokens continue.
-
-\section{Conclusion}
-Token-choice routing determines how often a layer executes. Our two ReZero-style gates learn how strongly each additional execution changes its input. Both variants improve early FineWeb NLL over Token-choice MoR and both fixed rules at \(K=3,4,6\). Both variants make smaller median relative updates than all three baselines on every extra pass. At \(K=6\), the median update for Recursion-specific ReZero grows again on the last two passes. At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. Its third pass consistently applies a smaller update than its second, even as the raw proposal often grows.
-
-A natural next question is whether tokens assigned the same depth benefit from different update strengths. Token-dependent gates would let us test this directly.
-
-\clearpage
-\appendix
-\section{Initialization and gradients}
-\label{app:proof}\label{app:rezero_recursion}
-On the first pass all tokens traverse the shared body at full strength. At recursion step \(j\ge2\), substitution of \(\alpha_{\ell,j}=0\) into Eq.~\eqref{eq:general_recursive_scaling} gives \(Y_{\ell,j}=X_{\ell,j}\) at every layer for all selected tokens. Composition over \(B\) layers leaves the selected rows unchanged. Replacing those rows in the full sequence also leaves every other row unchanged. Induction over \(j\) gives the same sequence at the end of the recursive body as after one pass, for any allowed nested selections. This statement concerns the forward state at initialization. Executing the additional recursion steps still consumes compute.
-
-If the weights come from a compatible pretrained one-pass body, and that pass has the same inputs, positions, masks and computation, its representation is preserved under this construction. In the paper suite the one-pass reference is the randomly initialized shared body. In particular, the identity argument does not reconstruct an arbitrary pretrained dense stack after its independently learned layers have been tied.
-
-Holding the hard route fixed in a backward pass and denoting the incoming adjoint by \(G_{\ell,j}=\partial\mathcal L/\partial Y_{\ell,j}\), the local contribution to the gradient of \(\alpha_{\ell,j}\) is
-\begin{equation}
- \frac{\partial\mathcal L}{\partial\alpha_{\ell,j}}
-   = \langle G_{\ell,j},\Delta_{\ell,j}\rangle_F.
- \label{eq:gate_grad}
-\end{equation}
-The inner product sums over selected tokens and hidden coordinates. A shared \(\beta_j\) sums these contributions over layers. Even at zero gate, the inner product can be nonzero, so training still requires evaluation of the proposal.
-
-Let \(J_F\) and \(J_\theta F\) be the Jacobians of this layer with respect to its active input and weights. The gated layer has derivatives
-\begin{equation}
- J_XY=I+\epsilon_{\ell,j}(J_F-I),\qquad
- J_\theta Y=\epsilon_{\ell,j}J_\theta F .
- \label{eq:jacobian}
-\end{equation}
-At initialization every extra visit passes its incoming gradient through unchanged and contributes zero directly to the shared weights. The first pass still trains those weights. As gates move away from zero, backpropagation multiplies the input Jacobians along the route and sums weight gradients from each visit. These products can amplify or attenuate perturbations. Zero initialization gives a local identity at the outset, with no guarantee of contraction later.
-
-\section{Fixed recursive-residual scaling}
-\label{app:fixed_recursive_scaling}
-Let \(\Lambda_R\ge0\) be the aggregate coefficient mass assigned to the \(K-1\) possible extra visits of one physical layer. For \(K>1\), uniform and normalized power-law scaling use, respectively,
-\begin{align}
- \epsilon^{\rm unif}_{\ell,j}
-   &=\frac{\Lambda_R}{K-1}, \label{eq:uniform_residual_scaling}\\
- \epsilon^{\rm power}_{\ell,j}
-   &=\Lambda_R \frac{j^{-\zeta}}{\sum_{r=2}^{K}r^{-\zeta}},\qquad
-     \zeta\ge0,\quad j=2,\ldots,K. \label{eq:normalized_power_scaling}
-\end{align}
-Both scaling methods satisfy \(\sum_{j=2}^K\epsilon_{\ell,j}=\Lambda_R\). At \(\zeta=0\) normalized power-law scaling reduces to uniform scaling. For \(K=3\), \(\Lambda_R=1\), and \(\zeta=1\), the uniform coefficients are \((1/2,1/2)\) and the power-law coefficients are \((3/5,2/5)\). For \(K=1\) the set of extra visits is empty. For a token exiting at depth \(d_t\), only the coefficients for \(2\le j\le d_t\) apply.
-
-The sum constrains scalar coefficients. Actual displacement depends on the magnitudes and directions of the successive residuals. The choice of residual scaling method can affect the routing decisions learned during training.
-
-\clearpage
-\section{Routing and representation learning}
-\label{app:routing}
-\begingroup\setlength{\intextsep}{8pt}
-\paragraph{How the exit rule affects the router.}
-Let \(g_t=\nabla_{s_t}\mathcal L_{\rm LM}\) and let \(e_d\) denote the \(d\)-th basis vector. With the hard choices fixed, Token-choice MoR's probability-weighted exit in Eq.~\eqref{eq:exit} gives
-\begin{equation}
- \nabla_{z_t}\mathcal L_{\rm LM}
-   = \langle g_t,u_{t,d_t}\rangle\,p_{t,d_t}(e_{d_t}-p_t).
- \label{eq:router_gradient}
-\end{equation}
-This gradient measures sensitivity to the weight on the chosen state. It gives no direct comparison with the loss at another depth.
-
-Under direct replacement, \(\nabla_{z_t}\mathcal L_{\rm LM}=0\) through the hard choice. The balancing and router \(z\)-losses still train the router. Coupling persists through \(h_t\). Language modeling changes the input features used for future routing decisions, and routing selects the tokens that contribute to each repeated layer and gate gradient in Eq.~\eqref{eq:gate_grad}.
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=.79\linewidth]{figures/exit_depths.pdf}
-\caption{Exit percentages for steps 511--512. Each token counts once. Blank cells exceed \(K\). Mean depth uses unrounded fractions. Table~\ref{tab:work} reports cumulative work.}
-\label{fig:exits}
-\end{figure}
-
-\paragraph{Exit imbalance.}
-All five methods use a balancing weight of \(0.1\), which encourages equal loads without imposing quotas. \citet[Sec.~4.2 and Appendix~I.3]{bae2025mor} report prolonged imbalance. At \(K=6\), Token-choice MoR favors exit one in 45 of 52 intervals. In the last, 38.3\% exit first and 4.4\% exit last. The gradient in Eq.~\eqref{eq:router_gradient} can reinforce or oppose balancing. The logs do not separate the two gradients.
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=.79\linewidth]{figures/deep_gates.pdf}
-\caption{Coefficients at \(K=6\), step 512. The first five rows show Layer-and-recursion-specific ReZero. The shared coefficients on passes two through six are \(0.373,\ 0.094,\ 0.010,\ 0.007,\ -0.038\). All learned sixth-pass gates are negative. This reverses the local proposal, which need not undo a previous update.}
-\label{fig:deep}
-\end{figure}
-\endgroup
-
-\clearpage
-\subsection*{Measuring changes within a layer}
-From the pooled exit fractions \(f_r\) in each of the 43 early intervals, we compute reach and exit entropy
-\begin{equation}
- q_j=\sum_{r=j}^K f_r,\qquad
- H_{\rm exit}=-\frac{\sum_{r=1}^K f_r\log f_r}{\log K},\qquad 0\log 0=0.
- \label{eq:reach}
-\end{equation}
-Median \(H_{\rm exit}\) for Token-choice MoR is 0.930, 0.846 and 0.887 at \(K=3,4,6\). It exceeds 0.9999 in all twelve runs with direct replacement. These values measure balance across exits. They reveal neither token-level confidence nor the utility of a chosen depth.
-
-For each layer and pass, define \(x=\rms(X_{\ell,j})\), \(y=\rms(Y_{\ell,j})\) and \(a=\rms(Y_{\ell,j}-X_{\ell,j})\) on the same sample. The relative update \(R\) and angle \(\theta\) between input and output satisfy
-\begin{equation}
- R=\frac{a}{x},\qquad
- \theta=\arccos\!\left(\frac{x^2+y^2-a^2}{2xy}\right),\qquad x,y>0 .
- \label{eq:local_geometry}
-\end{equation}
-We pool second moments across workers to recover the angle in degrees between the flattened input and output samples. Individual tokens can rotate by different amounts. Both measures precede exit weighting. The median \(R\) across layers gives \(r_j\) in Eq.~\eqref{eq:strength}.
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=.84\linewidth]{figures/routing_updates.pdf}
-\caption{Routing and updates at \(K=6\). A shows median reach over 43 intervals. The four scaling curves overlap. B--D take medians over five layers, then over intervals. C and D use logarithmic vertical axes.}
-\label{fig:coupling}
-\end{figure}
-
-On pass six, median reach is 16.6--16.7\% for all four scaling methods (Figure~\ref{fig:coupling}). Median \(R\) is 1.94\% for uniform scaling, 1.12\% for power-law scaling, 0.47\% for Layer-and-recursion-specific ReZero and 0.75\% for Recursion-specific ReZero. Both learned variants also make smaller relative updates on passes four and five.
-
-For Recursion-specific ReZero, median raw RMS stays between 4.84 and 5.15 on passes two through six. Median \(R\) falls from 1.31\% on pass two to 0.04\% on pass four, then rises to 0.75\% on pass six. The angles follow the same pattern (\(0.55^\circ,0.02^\circ,0.37^\circ\)). The samples do not track individual tokens across passes.
-
-\clearpage
-\subsection*{Learned updates at full budget}
+\subsection{Full-budget updates and layer profiles}
 Table~\ref{tab:passes} compares methods at the same early training budget. To examine how the gates behave later in training, we follow the two \(K=3\) ReZero runs through step 14,161. Table~\ref{tab:updates} shows the final measurements for every pass, including the ungated first pass.
 
 \begin{table}[!ht]
@@ -547,23 +707,32 @@ Recursion-specific ReZero & 1 & 17.89 & 17.89 & 15.84 & 3.95\\
 
 From pass two to pass three, the median proposal changes little for Layer-and-recursion-specific ReZero (14.06 to 14.36), while the applied RMS falls by 73\% (6.60 to 1.81). For Recursion-specific ReZero, the proposal increases from 10.00 to 15.55 while the applied RMS falls from 5.46 to 2.87. Relative update magnitude and input--output angle also decrease in both models.
 
-After step 512, median applied RMS is smaller on pass three than on pass two in all 1,374 complete reports for Layer-and-recursion-specific ReZero and all 1,373 for Recursion-specific ReZero. The median proposal is smaller in 234 and 92 reports, respectively. Appendix~\ref{app:evaluation} describes the missing observation.
+After step 512, median applied RMS is smaller on pass three than on pass two in all 1,374 complete reports for Layer-and-recursion-specific ReZero and all 1,373 for Recursion-specific ReZero. The median proposal is smaller in 234 and 92 reports, respectively. Appendix~\ref{app:measurement} describes the missing observation.
 
 Layer-and-recursion-specific ReZero learns a larger gate on pass two than on pass three in layers 3--10. In the first two layers, negative gates reverse both proposals (Figure~\ref{fig:diagnostics}). Even with a shared gate, update magnitudes vary across layers. In the final \(K=3\) sample, the applied RMS at the third recursion step in Recursion-specific ReZero ranges from 2.44 to 4.33 (Figure~\ref{fig:profiles}). Layer-and-recursion-specific ReZero nearly suppresses this recursion step in layer four, where the raw RMS is 13.97 and the applied RMS is 0.12.
 
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=.94\linewidth]{figures/residual_profiles.pdf}
-\caption{Sampled residual magnitudes in the interval ending at step 14,161. Dashed lines show the raw proposal \(\Delta_{\ell,j}\). Solid lines show the measured displacement \(Y_{\ell,j}-X_{\ell,j}\). Both panels use the same scale. For the signs of the learned gates, see Figure~\ref{fig:diagnostics}. Appendix~\ref{app:evaluation} describes sampling and padding.}
+\caption{Sampled residual magnitudes in the interval ending at step 14,161. Dashed lines show the raw proposal \(\Delta_{\ell,j}\). Solid lines show the measured displacement \(Y_{\ell,j}-X_{\ell,j}\). Both panels use the same scale. For the signs of the learned gates, see Figure~\ref{fig:diagnostics}. Appendix~\ref{app:measurement} describes sampling and padding.}
 \label{fig:profiles}
 \end{figure}
 
 \clearpage
-\section{Routing, gradients and training dynamics}
+\subsection{Signed coefficients at greater depth}
+At \(K=6\), all five physical layers learn negative coefficients on the last pass. The shared model makes the same sign choice with one scalar. The sign describes the direction relative to each layer's proposal.
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.71\linewidth]{figures/deep_gates.pdf}
+\caption{Coefficients at \(K=6\), step 512. The first five rows show Layer-and-recursion-specific ReZero. The shared coefficients on passes two through six are \(0.373,\ 0.094,\ 0.010,\ 0.007,\ -0.038\). All learned sixth-pass gates are negative. This reverses the local proposal, which need not undo a previous update.}
+\label{fig:deep}
+\end{figure}
+
+\section{Supplementary optimization diagnostics}
 \label{app:dynamics}
 \label{app:gradients}
 \subsection{Early gradient fluctuations}
-We rank observations separately within each run, averaging ranks for ties. To preserve ties when computing \(\rho_V\), we rank the equivalent ratios \(\exp(V_t)=\max(G_t,G_{t-1})/\min(G_t,G_{t-1})\). The 43 reports give 43 pairs \((I_t,G_t)\) and 42 pairs \((I_t,V_t)\). The first 42 reports each cover ten optimizer steps and the last covers two. \(G_t\) measures the whole model at the reporting step. Gradients between reports and the router's own gradient norm are unavailable.
+Within each run we average tied ranks. For \(\rho_V\) we rank \(\exp(V_t)=\max(G_t,G_{t-1})/\min(G_t,G_{t-1})\) to preserve ties. The 43 reports give 43 pairs \((I_t,G_t)\) and 42 pairs \((I_t,V_t)\). The first 42 intervals each cover ten steps and the last covers two.
 
 \begin{table}[!ht]
 \centering
@@ -597,13 +766,15 @@ We rank observations separately within each run, averaging ranks for ties. To pr
 \end{tabular*}
 \end{table}
 
-Token-choice MoR shows a negative association between \(I\) and \(G\) at each depth. The association with the absolute log change in \(G\) is weaker, with \(\rho_V=-0.005\) at \(K=3\). At \(K=6\), the two ReZero runs have similarly balanced exits, yet their gradient norms have 95th percentiles of 0.464 and 0.746. These comparisons are descriptive. Training progress can affect both series, and successive reports need not be independent.
+At every depth Token-choice MoR shows a negative association between \(I\) and \(G\). At \(K=6\), the ReZero runs have similarly balanced exits but 95th percentiles of 0.464 and 0.746. Time trends and dependence between reports limit interpretation.
 
 \clearpage
 \subsection{Large gradients in the full runs}
 Among 1,374 reports per run after step 512, we compare norms above the clipping threshold of 1 with the 69 most imbalanced intervals. This comparison is exploratory. Consecutive reports can belong to one episode.
 
 For Layer-and-recursion-specific ReZero, norms above 1 occur in 3 of the 69 most imbalanced intervals and 1 of the remaining 1,305. For Recursion-specific ReZero the counts are 14 of 69 and 0 of 1,305. The top 1\% of intervals by imbalance capture 2 of 4 and 10 of 14 exceedances, respectively. Using only the 1,356 ten-step intervals per run leaves the top-5\% counts unchanged. The logs cannot resolve which change occurred first.
+
+These counts concern the gradient norm at each reporting step. We cannot count threshold crossings between reports or determine how much of any recorded norm comes from the router. A direct test of competition would measure the two loss gradients on the same parameters and minibatch and compare their inner product with their norms.
 
 \subsection{The transient loss increase}
 \begin{figure}[!ht]
@@ -616,37 +787,19 @@ For Layer-and-recursion-specific ReZero, norms above 1 occur in 3 of the 69 most
 Between steps 9,650 and 9,660, Layer-and-recursion-specific ReZero's training loss rises from 2.956 to 4.544 and its logged gradient norm from 0.21 to 3.59. The third-exit share falls by 0.79 percentage points (33.27\% to 32.48\%). The router \(z\)-loss rises from 1.72 to 11.25 and reaches 49.50 at step 9,670, when the language-model loss has already fallen to 3.100. By step 9,690 the latter returns to 2.956. The timing alone cannot identify the cause of the spike or establish whether silent data corruption \citep{ma2025sdc} occurred.
 
 \clearpage
-\section{Evaluation and reproducibility details}
-\label{app:evaluation}
-\paragraph{Hardware, data, optimizer and router.}
-We trained all 15 local models on Huawei Ascend 910B1 neural processing units (NPUs) with seed 1234, including both full-budget runs in Table~\ref{tab:main}. We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
-
-The released linear token router uses softmax probabilities with temperature one and no routing warmup. Let \(f_r\) be the fraction of tokens assigned exit \(r\), and \(\bar p_r\) the mean predicted probability for exit \(r\) across all tokens. The load-balancing term is \(K\sum_{r=1}^{K} f_r\bar p_r\). The router z-loss averages \(\bigl(\log\sum_{r=1}^{K}\exp z_{t,r}\bigr)^2\) over tokens. The training objective adds these terms to next-token cross-entropy with coefficients \(0.1\) and \(10^{-5}\), respectively. Forward workload counts exclude backward recomputation from gradient checkpointing.
-
-\paragraph{Metrics and workload.}
-The downstream harness uses the released task definitions for LAMBADA \citep{lambada}, HellaSwag \citep{hellaswag}, PIQA \citep{piqa}, WinoGrande \citep{winogrande}, ARC \citep{arc}, and MMLU \citep{mmlu} in its continuation formulation. The run manifest records shot counts, task versions and sample counts. HellaSwag, PIQA and the two ARC splits normalize candidate log-likelihood by target byte length. Other columns use the corresponding task accuracy. LD, HS, PQ and WG in Table~\ref{tab:main} abbreviate the first four task names. Each task-family score is expressed as a percentage before averaging.
-
-\paragraph{Zero-shot evaluation.}
-Table~3 of \citet{bae2025mor} labels the downstream results as few-shot. Sangmin~Bae (personal communication) confirmed that the authors used zero in-context demonstrations for all downstream tasks. We therefore report those scores as zero-shot in Table~\ref{tab:main}. Our evaluation also uses zero demonstrations throughout, including all 57 MMLU subjects.
-
-\paragraph{Length normalization.}
-For length-normalized scores, we follow the paper's byte convention. The released evaluator (see footnote~\ref{fn:mor-code}) counts characters. These lengths can differ for non-ASCII choices.
-
-\paragraph{Forward work.}
-At fixed \(K\), we match the data, router configuration, learning-rate schedule and input-token budget. Routing determines how many tokens reach each pass. We omit empty sequences and pad the rest to the largest active token count in the batch. Four tokens split \(3+1\) across two sequences require six positions per layer after padding, whereas a \(2+2\) split requires four. Table~\ref{tab:work} includes padding in the token-layer count per input token.
+\section{Computational workload and additional results}
+\label{app:work}
+\subsection{Forward work and padding}
+We drop sequences with no active tokens and pad the rest to the longest active length. Four tokens split \(3+1\) require six positions per layer after padding. A \(2+2\) split requires four. Both counts enter the workload in Table~\ref{tab:work}.
 
 For each forward layer execution \(i\), we record batch size \(b_i\) and padded length \(s_i\). Across workers, the total token-layers \(W\) and causal query--key pairs \(P\) are
 \begin{equation}
  W=\sum_i b_i s_i,\qquad P=\sum_i b_i\,s_i(s_i+1)/2.
 \end{equation}
-Both outer layers process every token. We count two FLOPs per multiply--accumulate for decoder projections using \(W\), attention products using \(P\), and router and vocabulary projections per input token. We exclude elementwise operations, backpropagation and checkpoint recomputation. We report input tokens and unique non-embedding parameters alongside these estimates. Matching token budgets alone does not guarantee equal FLOPs.
+We count two FLOPs per multiply--accumulate, using \(W\) for decoder projections, \(P\) for attention products and input-token counts for the router and vocabulary projections. We exclude elementwise operations, backpropagation and checkpoint recomputation.
 
-\clearpage
-\paragraph{Downstream evaluation details.}
-The harness scored 5,153 LAMBADA examples, 10,042 HellaSwag examples, 1,838 PIQA examples, 1,267 WinoGrande examples, 2,376 ARC-Easy examples, 1,172 ARC-Challenge examples and 14,042 MMLU questions across 57 subjects. MMLU weights subjects by sample count. The respective accuracies of Layer-and-recursion-specific ReZero and Recursion-specific ReZero were 51.52\% and 51.81\% on ARC-Easy and 26.02\% and 27.30\% on ARC-Challenge. All differences and family means use unrounded scores.
-
-\paragraph{Training loss, routing and work.}
-Table~\ref{tab:work} reports an unweighted mean of the last four logged language-model losses. This statistic excludes router penalties. The short intervals end at steps 490, 500, 510 and 512. The last short interval covers only two steps. For the full runs the intervals end at steps 14,140, 14,150, 14,160 and 14,161. The mean exit depth uses the exit fractions in the final interval. In contrast, executed work accumulates over the entire trajectory and includes padding. These two quantities can therefore differ even after accounting for the number of layers per visit. At full budget Layer-and-recursion-specific ReZero and Recursion-specific ReZero have 117,991,700 and 117,991,682 non-embedding parameters, respectively. Both used bfloat16 with gradient checkpointing and a per-device training batch of 16.
+\subsection{Training loss, routing and work}
+We average the four training language-model losses ending at steps 490, 500, 510 and 512 or at steps 14,140, 14,150, 14,160 and 14,161. Intervals receive equal weight despite their different lengths. Exit depth uses the final interval. Work includes padding over the full trajectory. At \(K=3\), the two learned models have 117,991,700 and 117,991,682 non-embedding parameters. Both use bfloat16 with gradient checkpointing and 16 sequences per device.
 
 \begin{table}[!ht]
 \centering
@@ -681,13 +834,6 @@ Steps & \(K\) & Method & LM & Exit & Work\\
 \end{tabular}
 \end{table}
 
-\paragraph{Gate and representation measurements.}
-For a tensor \(V\), define \(\rms(V)=\sqrt{\operatorname{mean}(V^2)}\). At a single forward observation in exact arithmetic,
-\(\rms(Y_{\ell,j}-X_{\ell,j})=|\epsilon_{\ell,j}|\,\rms(\Delta_{\ell,j})\).
-Each worker samples up to 16 evenly spaced positions per layer on the first microbatch of each interval. With 16 sequences this selects each sequence's first position. Compaction can change the sampled tokens and introduce padding. We pool second moments across workers. Gate values are recorded at interval end, so we use measured displacements.
-
-The interval ending at step 6,380 for Recursion-specific ReZero lacks third-pass samples. We exclude it from paired update comparisons. Exit fractions use every microbatch and remain available.
-
 \clearpage
 \setlength{\bibsep}{0pt}
 \begin{thebibliography}{99}\small
@@ -696,9 +842,9 @@ The interval ending at step 6,380 for Recursion-specific ReZero lacks third-pass
 S.~Bae, Y.~Kim, R.~Bayat, S.~Kim, J.~Ha, T.~Schuster, A.~Fisch, H.~Harutyunyan, Z.~Ji, A.~C.~Courville and S.-Y.~Yun.
 \href{https://papers.nips.cc/paper_files/paper/2025/hash/8b08bbf8b420faa6eeb4020720582ec7-Abstract-Conference.html}{Mixture-of-Recursions: Learning Dynamic Recursive Depths for Adaptive Token-Level Computation}. NeurIPS, 2025.
 
-\bibitem[Li et~al.(2026)]{deeploop}
-S.~Li, Y.~Zhang, J.~Guo, Q.~Gu and M.~Wang.
-\href{https://arxiv.org/abs/2607.13491}{DeepLoop: Depth Scaling for Looped Transformers}. arXiv:2607.13491, 2026.
+\bibitem[Wang et~al.(2026)]{loopmup}
+S.~Wang, B.~Li, T.~Zhu, G.~Zhang, W.~Huang, S.~Yan and J.~Li.
+\href{https://arxiv.org/abs/2606.18524v3}{Loop-\(\mu\)P: Residual Scaling and Hyperparameter Transfer in Looped Transformers}. arXiv:2606.18524, 2026.
 
 \bibitem[Bachlechner et~al.(2021)]{rezero}
 T.~Bachlechner, B.~P.~Majumder, H.~Mao, G.~Cottrell and J.~McAuley.
@@ -712,14 +858,6 @@ M.~Dehghani, S.~Gouws, O.~Vinyals, J.~Uszkoreit and {\L}.~Kaiser.
 S.~Bae, A.~Fisch, H.~Harutyunyan, Z.~Ji, S.~Kim and T.~Schuster.
 \href{https://proceedings.iclr.cc/paper_files/paper/2025/hash/54d6a55225cebbdc16fbb0e45c5bdf2b-Abstract-Conference.html}{Relaxed Recursive Transformers: Effective Parameter Sharing with Layer-wise LoRA}. ICLR, 2025.
 
-\bibitem[Raposo et~al.(2024)]{mod}
-D.~Raposo, S.~Ritter, B.~Richards, T.~Lillicrap, P.~C.~Humphreys and A.~Santoro.
-\href{https://arxiv.org/abs/2404.02258}{Mixture-of-Depths: Dynamically allocating compute in transformer-based language models}. arXiv:2404.02258, 2024.
-
-\bibitem[Touvron et~al.(2021)]{layerscale}
-H.~Touvron, M.~Cord, A.~Sablayrolles, G.~Synnaeve and H.~J\'egou.
-\href{https://openaccess.thecvf.com/content/ICCV2021/html/Touvron_Going_Deeper_With_Image_Transformers_ICCV_2021_paper.html}{Going Deeper with Image Transformers}. ICCV, 2021.
-
 \bibitem[Jeddi et~al.(2026)]{loopformer}
 A.~Jeddi, M.~Ciccone and B.~Taati.
 \href{https://openreview.net/forum?id=RzYXb5YWBs}{LoopFormer: Elastic-Depth Looped Transformers for Latent Reasoning via Shortcut Modulation}. ICLR, 2026.
@@ -728,21 +866,13 @@ A.~Jeddi, M.~Ciccone and B.~Taati.
 Y.~Yao, Y.~Du, D.~Zhu and H.~Sun.
 \href{https://arxiv.org/abs/2611.05234}{ARLoop: Fully-Open Pre-trained Looped Transformers with Attention Residuals}. arXiv:2611.05234, 2026.
 
-\bibitem[Ladhak et~al.(2026)]{elr}
-F.~Ladhak, S.~Acharya, S.~Akle Serano, S.~Sun, B.~Ginsburg and K.~C.~Puvvada.
-\href{https://arxiv.org/abs/2610.12582}{One Model to Loop Them All: Elastic Latent Recurrence for Language Models}. arXiv:2610.12582, 2026.
+\bibitem[Raposo et~al.(2024)]{mod}
+D.~Raposo, S.~Ritter, B.~Richards, T.~Lillicrap, P.~C.~Humphreys and A.~Santoro.
+\href{https://arxiv.org/abs/2404.02258}{Mixture-of-Depths: Dynamically allocating compute in transformer-based language models}. arXiv:2404.02258, 2024.
 
-\bibitem[Kolokolov(2026)]{loopcount}
-K.~Kolokolov.
-\href{https://arxiv.org/abs/2611.29704}{Loop-Count Schedules in Looped Transformers: An Empirical Study}. arXiv:2611.29704, 2026.
-
-\bibitem[Chen et~al.(2026)]{uploop}
-T.~Chen, H.~Liu, Y.~Zhang, S.~Li, T.~Pan, W.~Lin and J.~Li.
-\href{https://arxiv.org/abs/2610.25004}{UpLoop: Upcycling Large Language Models with Gated Loop}. arXiv:2610.25004, 2026.
-
-\bibitem[Wang et~al.(2026)]{loopmup}
-S.~Wang, B.~Li, T.~Zhu, G.~Zhang, W.~Huang, S.~Yan and J.~Li.
-\href{https://arxiv.org/abs/2606.18524v3}{Loop-\(\mu\)P: Residual Scaling and Hyperparameter Transfer in Looped Transformers}. arXiv:2606.18524, 2026.
+\bibitem[Li et~al.(2026)]{deeploop}
+S.~Li, Y.~Zhang, J.~Guo, Q.~Gu and M.~Wang.
+\href{https://arxiv.org/abs/2607.13491}{DeepLoop: Depth Scaling for Looped Transformers}. arXiv:2607.13491, 2026.
 
 \bibitem[Fu et~al.(2026)]{fullylooped}
 R.~Fu, Z.~Yang, J.~Zhang, J.~Ma, H.~Chen, Y.~Li and Y.~Chang.
@@ -756,9 +886,21 @@ X.-W.~Yang, Z.~Han, X.-H.~Zhang, W.-D.~Wei, J.-J.~Shao, L.-Z.~Guo and Y.-F.~Li.
 J.~Liu, M.~Guo, J.~Wang, L.~Wang and Y.~Wang.
 \href{https://arxiv.org/abs/2611.37814}{Rectifying Latent Dynamics inside Looped Transformers}. arXiv:2611.37814, 2026.
 
-\bibitem[Sun et~al.(2025)]{lnscaling}
-W.~Sun, X.~Song, P.~Li, L.~Yin, Y.~Zheng and S.~Liu.
-\href{https://proceedings.neurips.cc/paper_files/paper/2025/hash/eeb57fdf745eb31a3c7ef22c59a4661d-Abstract-Conference.html}{The Curse of Depth in Large Language Models}. NeurIPS, 2025.
+\bibitem[Touvron et~al.(2021)]{layerscale}
+H.~Touvron, M.~Cord, A.~Sablayrolles, G.~Synnaeve and H.~J\'egou.
+\href{https://openaccess.thecvf.com/content/ICCV2021/html/Touvron_Going_Deeper_With_Image_Transformers_ICCV_2021_paper.html}{Going Deeper with Image Transformers}. ICCV, 2021.
+
+\bibitem[Ladhak et~al.(2026)]{elr}
+F.~Ladhak, S.~Acharya, S.~Akle Serano, S.~Sun, B.~Ginsburg and K.~C.~Puvvada.
+\href{https://arxiv.org/abs/2610.12582}{One Model to Loop Them All: Elastic Latent Recurrence for Language Models}. arXiv:2610.12582, 2026.
+
+\bibitem[Kolokolov(2026)]{loopcount}
+K.~Kolokolov.
+\href{https://arxiv.org/abs/2611.29704}{Loop-Count Schedules in Looped Transformers: An Empirical Study}. arXiv:2611.29704, 2026.
+
+\bibitem[Chen et~al.(2026)]{uploop}
+T.~Chen, H.~Liu, Y.~Zhang, S.~Li, T.~Pan, W.~Lin and J.~Li.
+\href{https://arxiv.org/abs/2610.25004}{UpLoop: Upcycling Large Language Models with Gated Loop}. arXiv:2610.25004, 2026.
 
 \bibitem[Penedo et~al.(2024)]{fineweb}
 G.~Penedo, H.~Kydl\'i\v{c}ek, L.~Ben Allal, A.~Lozhkov, M.~Mitchell, C.~Raffel, L.~von Werra and T.~Wolf.
@@ -773,9 +915,9 @@ Hugging Face. \href{https://huggingface.co/HuggingFaceTB/SmolLM-360M/blob/1182e7
 \bibitem[Kim(n.d.)]{finewebtest}
 \texttt{kimyuji}. \href{https://huggingface.co/datasets/kimyuji/fineweb-test}{FineWeb test corpus used by the MoR evaluation pipeline}. Dataset release.
 
-\bibitem[Ma et~al.(2025)]{ma2025sdc}
-J.~J.~Ma, H.~Pei, L.~Lausen and G.~Karypis.
-\href{https://aclanthology.org/2025.acl-long.996/}{Understanding Silent Data Corruption in LLM Training}. ACL, pp.~20372--20394, 2025.
+\bibitem[Sun et~al.(2025)]{lnscaling}
+W.~Sun, X.~Song, P.~Li, L.~Yin, Y.~Zheng and S.~Liu.
+\href{https://proceedings.neurips.cc/paper_files/paper/2025/hash/eeb57fdf745eb31a3c7ef22c59a4661d-Abstract-Conference.html}{The Curse of Depth in Large Language Models}. NeurIPS, 2025.
 
 \bibitem[Paperno et~al.(2016)]{lambada}
 D.~Paperno et~al. \href{https://aclanthology.org/P16-1144/}{The LAMBADA dataset: Word prediction requiring a broad discourse context}. ACL, 2016.
@@ -794,5 +936,10 @@ P.~Clark et~al. \href{https://arxiv.org/abs/1803.05457}{Think you have solved qu
 
 \bibitem[Hendrycks et~al.(2021)]{mmlu}
 D.~Hendrycks, C.~Burns, S.~Basart, A.~Zou, M.~Mazeika, D.~Song and J.~Steinhardt. \href{https://arxiv.org/abs/2009.03300}{Measuring massive multitask language understanding}. ICLR, 2021.
+
+\bibitem[Ma et~al.(2025)]{ma2025sdc}
+J.~J.~Ma, H.~Pei, L.~Lausen and G.~Karypis.
+\href{https://aclanthology.org/2025.acl-long.996/}{Understanding Silent Data Corruption in LLM Training}. ACL, pp.~20372--20394, 2025.
 \end{thebibliography}
 \end{document}
+

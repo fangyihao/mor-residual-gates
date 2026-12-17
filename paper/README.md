@@ -1,4 +1,4 @@
-# Learning the Strength of Recursive Updates in Token-Choice Mixture-of-Recursions
+# Decoupling Update Magnitude from Recursion Depth in Token-Choice Mixture-of-Recursions
 
 ## Build the manuscript
 
@@ -20,9 +20,10 @@ python plot_gate_results.py /path/to/mor-residual-gates-log-20261208.zip
 python analyze_recursions.py /path/to/mor-residual-gates-log-20261208.zip /path/to/mor-residual-gates-eval-20261209.zip
 ```
 
-- `plot_gate_results.py` generates Figures 1–2 and 4–8. For Table 5 it prints one line per method, maximum depth K and pass j, including the ungated first pass (65 lines). Each line reports raw and applied RMS, relative update magnitude (%), input–output angle (degrees) and the fraction of tokens reaching the pass (%). The script computes ratios and angles from each layer's pooled RMS values, takes medians across layers within each report, then takes medians over the 43 reports. Reach is the median of the 43 reported fractions.
+- `plot_gate_results.py` generates Figures 1–4 and 6–8. For Table 6 in Appendix F.1, it prints one line per method, maximum depth K and pass j, including the ungated first pass (65 lines). Each line reports raw and applied RMS, relative update magnitude (%), input–output angle (degrees) and the fraction of tokens reaching the pass (%). The script computes ratios and angles from each layer's pooled RMS values, takes medians across layers within each report, then takes medians over the 43 reports. Reach is the median of the 43 reported fractions.
   - At K = 6, the script compares the layer medians of applied RMS on passes 5 and 6 within each report. It also counts negative shared gates on pass 6 at report ends. Hidden states are sampled on the first microbatch of each interval. Gate parameters are logged at the end.
-  - For Table 6 in Appendix C, the script prints the final per-pass medians and counts of complete post-512 observations for both full runs. The Recursion-specific ReZero interval ending at step 6,380 has no third-pass hidden sample and is excluded from paired comparisons.
-- `analyze_recursions.py` generates Figure 3. It prints depth and update statistics (Section 4.4, Table 4) and gradient diagnostics (Section 4.6 and Appendix D, Table 7). It uses all post-512 reports for gradient diagnostics, including the one with a missing hidden sample. It verifies that the early checkpoints used identical packed evaluation inputs.
+  - For Table 7 in Appendix F.2, the script prints the final per-pass medians and counts of complete post-512 observations for both full runs. The Recursion-specific ReZero interval ending at step 6,380 has no third-pass hidden sample and is excluded from paired comparisons.
+- `analyze_recursions.py` generates Figure 5. It prints depth and update statistics (Section 5.2, Table 4) and gradient diagnostics (Section 5.6 and Appendix G.1, Table 8). It uses all post-512 reports for gradient diagnostics, including the one with a missing hidden sample. It verifies that the early checkpoints used identical packed evaluation inputs.
+- Table 5 brings together the K = 6 early-training results from Tables 3, 4 and 9. It uses the median of the interval mean depths from Table 4. The Exit column in Table 9 covers the final interval alone.
 
 The scripts write PDFs in `figures/` and print the statistics used in the manuscript. They leave the logs, training code and LaTeX source unchanged. The original log archives are separate from the source bundle.
