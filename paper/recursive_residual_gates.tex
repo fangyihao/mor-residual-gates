@@ -265,7 +265,7 @@ Layer-and-recursion-specific ReZero leads on four families, including MMLU (27.2
 Compared with the published Token-choice MoR result, the two variants lower NLL by 0.0484 and 0.0548 nats and raise mean zero-shot accuracy by about 1.0 and 1.2 percentage points. Both NLLs remain above the published Vanilla result. The studies use different compute accounting and may have used different FineWeb test sequences.
 
 \paragraph{Gate sharing across training budgets.}
-In the same two training trajectories, Layer-and-recursion-specific ReZero leads by 0.0216 nats at 1.07 billion tokens. By 29.70 billion tokens, Recursion-specific ReZero leads by 0.0064 nats. This reversal matters for interpreting the short ablations. They measure early progress, and the relative ordering of the gate parameterizations can change with training.
+At \(K=3\), Layer-and-recursion-specific ReZero leads by 0.0216 nats after 1.07 billion tokens (Table~\ref{tab:short}). After 29.70 billion tokens, Recursion-specific ReZero leads by 0.0064 nats (Table~\ref{tab:main}). This reversal suggests that the relative advantage of the two gate parameterizations can change over the course of training.
 
 \subsection{Early-training ablation studies}
 \label{sec:short}
