@@ -152,9 +152,11 @@ Every residual-scaling variant uses the update
 \end{equation}
 Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). The row of \(Y_{B,j}\) corresponding to position \(t\) is the hidden-state vector \(\mathbf{u}_{t,j}\) defined in Section~\ref{sec:pass_state}. If the token continues, this vector becomes its input to \(F_1\) on the next pass. For fixed inputs and routes,
 \begin{equation}
- \|Y_{\ell,j}-X_{\ell,j}\|_F=|\epsilon_{\ell,j}|\,\|\Delta_{\ell,j}\|_F .
+ \|Y_{\ell,j}-X_{\ell,j}\|_F=|\epsilon_{\ell,j}|\,\|\Delta_{\ell,j}\|_F,
  \label{eq:scale}
 \end{equation}
+where \(\|\cdot\|_F\) denotes the Frobenius norm.
+
 The router selects \(A_j\), the layer proposes \(\Delta_{\ell,j}\), and the coefficient scales that proposal for all active tokens. The model can adjust the multiplier without changing the chosen depth. The actual change can still vary with the route through the inputs and attention context.
 
 \subsection{Learnable ReZero-style recursive residual gates}
