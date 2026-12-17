@@ -56,7 +56,7 @@ Inspired by ReZero \citep{rezero}, we leave the first pass unchanged and initial
 
 We define two fixed baselines (Appendix~\ref{app:fixed_recursive_scaling}). Uniform scaling parallels the inverse loop-count factor in Loop-\(\mu\)P \citep{loopmup}. Normalized power-law scaling reduces the coefficient with each extra pass, much as LayerNorm Scaling \citep{lnscaling} does with layer depth.
 
-After 1.07 billion tokens, both gates yield lower NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). On pass three at \(K=3\), the median update relative to the layer input is 3.17\% for Token-choice MoR, 0.40\% for Layer-and-recursion-specific ReZero and 0.08\% for Recursion-specific ReZero. Smaller pooled input--output angles also indicate less local representation shift (Table~\ref{tab:passes}). After 29.70 billion tokens at \(K=3\), the two variants exceed the published Token-choice MoR mean zero-shot accuracy by 1.0 and 1.2 percentage points, respectively.
+After 1.07 billion tokens, both gates yield lower NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). On pass three at \(K=3\), the median update relative to the layer input is 3.17\% for Token-choice MoR, 0.40\% for Layer-and-recursion-specific ReZero and 0.08\% for Recursion-specific ReZero. Smaller pooled input--output angles also indicate less local representation shift (Table~\ref{tab:passes} in Appendix~\ref{app:early_passes}). After 29.70 billion tokens at \(K=3\), the two variants exceed the published Token-choice MoR mean zero-shot accuracy by 1.0 and 1.2 percentage points, respectively.
 
 \par\endgroup
 \clearpage
@@ -619,6 +619,7 @@ The angles in Table~\ref{tab:passes} describe pooled samples whose tokens can ch
 \section{Detailed representation dynamics}
 \label{app:profiles}
 \subsection{Per-pass updates in the early-training ablations}
+\label{app:early_passes}
 \begin{table}[!ht]
 \centering
 \caption{Sampled layer updates by pass \(j\) in the 15 early ablations, before exit weighting. Each arrow connects raw RMS to applied RMS. Bold marks updates with learned gates. \(R\) is applied RMS relative to input RMS and \(\theta\) is the pooled input--output angle. We take medians across shared layers, then across the 43 reporting intervals in Figure~\ref{fig:early}.}
