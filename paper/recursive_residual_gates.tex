@@ -50,9 +50,11 @@ A token may reach the third pass even when its representation needs little refin
 
 To limit excessive representation shift and ease this potential conflict between prediction and load balancing, we \emph{decouple update magnitude from recursion depth}. The router chooses how many passes a token takes. A learned gate controls how much of each repeated layer's proposed update to apply.
 
-Inspired by ReZero \citep{rezero}, we gate the residual of each complete layer after its first execution. \emph{Layer-and-recursion-specific ReZero} learns an independent scalar for each layer and additional pass. \emph{Recursion-specific ReZero} learns one scalar per additional pass, shared across all layers. Both start at zero and can learn signed updates.
+Inspired by ReZero \citep{rezero}, we leave the first pass unchanged and initialize all gates at zero. \emph{Layer-and-recursion-specific ReZero} learns a signed scalar per layer and extra pass. \emph{Recursion-specific ReZero} shares one signed scalar across layers on each extra pass.
 
-After 1.07 billion training tokens, both variants lower held-out NLL relative to Token-choice MoR, uniform scaling and normalized power-law scaling at \(K=3,4,6\). At \(K=3\) and 29.70 billion tokens, the two variants exceed the published Token-choice MoR mean zero-shot accuracy by 1.0 and 1.2 percentage points, respectively. The training records also reveal selective refinement. At \(K=6\), the shared gate nearly suppresses the fourth update but allows larger changes on the last two passes.
+We define two fixed baselines (Appendix~\ref{app:fixed_recursive_scaling}). Uniform scaling parallels the inverse loop-count factor in Loop-\(\mu\)P \citep{loopmup}. Normalized power-law scaling reduces the coefficient with each extra pass, much as LayerNorm Scaling \citep{lnscaling} does with layer depth.
+
+After 1.07 billion tokens, both ReZero variants achieve lower held-out NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). At \(K=3\) after 29.70 billion tokens, their mean zero-shot accuracies exceed the published Token-choice MoR result by 1.0 and 1.2 percentage points, respectively.
 
 \clearpage
 \section{Related work}
@@ -863,6 +865,10 @@ L.~Wang, H.~Gao, C.~Zhao, X.~Sun and D.~Dai.
 T.~Bachlechner, B.~P.~Majumder, H.~Mao, G.~Cottrell and J.~McAuley.
 \href{https://proceedings.mlr.press/v161/bachlechner21a.html}{ReZero is all you need: Fast convergence at large depth}. UAI, PMLR 161, pp.~1352--1361, 2021.
 
+\bibitem[Sun et~al.(2025)]{lnscaling}
+W.~Sun, X.~Song, P.~Li, L.~Yin, Y.~Zheng and S.~Liu.
+\href{https://proceedings.neurips.cc/paper_files/paper/2025/hash/eeb57fdf745eb31a3c7ef22c59a4661d-Abstract-Conference.html}{The Curse of Depth in Large Language Models}. NeurIPS, 2025.
+
 \bibitem[Dehghani et~al.(2019)]{universal}
 M.~Dehghani, S.~Gouws, O.~Vinyals, J.~Uszkoreit and {\L}.~Kaiser.
 \href{https://arxiv.org/abs/1807.03819}{Universal Transformers}. ICLR, 2019.
@@ -923,10 +929,6 @@ Hugging Face. \href{https://huggingface.co/HuggingFaceTB/SmolLM-360M/blob/1182e7
 
 \bibitem[Kim(n.d.)]{finewebtest}
 \texttt{kimyuji}. \href{https://huggingface.co/datasets/kimyuji/fineweb-test}{FineWeb test corpus used by the MoR evaluation pipeline}. Dataset release.
-
-\bibitem[Sun et~al.(2025)]{lnscaling}
-W.~Sun, X.~Song, P.~Li, L.~Yin, Y.~Zheng and S.~Liu.
-\href{https://proceedings.neurips.cc/paper_files/paper/2025/hash/eeb57fdf745eb31a3c7ef22c59a4661d-Abstract-Conference.html}{The Curse of Depth in Large Language Models}. NeurIPS, 2025.
 
 \bibitem[Paperno et~al.(2016)]{lambada}
 D.~Paperno et~al. \href{https://aclanthology.org/P16-1144/}{The LAMBADA dataset: Word prediction requiring a broad discourse context}. ACL, 2016.
