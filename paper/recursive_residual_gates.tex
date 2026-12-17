@@ -90,9 +90,9 @@ MoR's \emph{Middle-Cycle} layout \citep{bae2025mor} applies the outer decoder la
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/evaluator.py\#L274-L279}{shot-count handling}, and
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/api/task.py\#L1414}{choice normalization}.} Between them, each \emph{recursion step} applies \(F_1,\ldots,F_B\) in order. Each layer reuses its own attention, feed-forward and normalization weights across passes.
 
-A linear router maps the output \(h_t\) of \(F_{\rm in}\) at position \(t\) to \(K\) logits \(z_t\). The exit depth \(d_t\) counts passes including the first, up to \(K\). The set \(A_j\) contains the positions active on pass \(j\).
+A linear router maps the output \(\mathbf{h}_t\) of \(F_{\rm in}\) at position \(t\) to \(K\) logits \(\mathbf{z}_t\). The exit depth \(d_t\) counts passes including the first, up to \(K\). The set \(A_j\) contains the positions active on pass \(j\).
 \begin{equation}
-  p_t=\operatorname{softmax}(z_t),\qquad
+  \mathbf{p}_t=\operatorname{softmax}(\mathbf{z}_t),\qquad
   d_t=\operatorname*{arg\,max}_{1\le r\le K}p_{t,r},\qquad
   A_j=\{t:d_t\ge j\}.
   \label{eq:routing}
@@ -117,12 +117,14 @@ All three paths use the same 12 physical layers. Our gates act only on passes tw
 Token-choice MoR applies the full transformation \(F_\ell\) on each visit. The shared weights can learn to produce smaller changes on later inputs, but the router specifies only a depth. This raises two concerns.
 
 \subsubsection{Accumulation of representation shift}
-For each active position \(t\in A_j\), let \(u_{t,j}\in\mathbb{R}^{d_{\rm model}}\) be the token's hidden vector after the last shared layer \(F_B\) on pass \(j\), including any residual scaling. Here \(d_{\rm model}\) is the hidden dimension. If \(j<d_t\), this vector enters \(F_1\) on the next pass. At \(j=d_t\), the exit rule uses it to form the input to \(F_{\rm out}\) (Eq.~\eqref{eq:exit} in Appendix~\ref{app:routing}). For \(2\le j\le d_t\),
+For \(t\in A_j\), let \(\mathbf{u}_{t,j}\in\mathbb{R}^{d_{\rm model}}\) be the hidden vector at position \(t\) after the last shared layer \(F_B\) on pass \(j\), including any residual scaling. Here \(d_{\rm model}\) is the hidden dimension. If \(j<d_t\), this vector enters \(F_1\) on the next pass. At \(j=d_t\), the exit rule uses it to form the input to \(F_{\rm out}\) (Eq.~\eqref{eq:exit} in Appendix~\ref{app:routing}). For \(2\le j\le d_t\), the sum telescopes in each coordinate, giving the vector identity
 \begin{equation}
- u_{t,j}-u_{t,1}=\sum_{r=2}^{j} (u_{t,r}-u_{t,r-1}).
+ \mathbf{u}_{t,j}-\mathbf{u}_{t,1}
+ =\sum_{r=2}^{j}\bigl(\mathbf{u}_{t,r}-\mathbf{u}_{t,r-1}\bigr)
+ \in\mathbb{R}^{d_{\rm model}}.
  \label{eq:pass_shift}
 \end{equation}
-We call this displacement from pass one \emph{representation drift}. Aligned changes add, while opposing changes can cancel. The logs capture local shifts but cannot recover each token's drift (Appendix~\ref{app:measurement}).
+This displacement vector describes \emph{representation drift}. Its magnitude is the scalar \(\|\mathbf{u}_{t,j}-\mathbf{u}_{t,1}\|_2\). Updates can cancel, so local magnitudes alone cannot determine the net displacement (Appendix~\ref{app:measurement}).
 
 \subsubsection{Potential competition between training objectives}
 The training loss combines next-token cross-entropy, a load-balancing penalty and a penalty on router logits (Appendix~\ref{app:routing}).
@@ -552,27 +554,27 @@ For diagnostics we pool the hard counts across workers and microbatches within e
 These statistics describe aggregate use of the exits. Equal shares can arise from many different assignments of tokens, regardless of whether the chosen depths benefit prediction.
 
 \subsection{Exit rules}
-Let \(u_{t,d_t}\) denote the state of token \(t\) after its chosen pass, before applying the exit rule. The state \(s_t\) supplied to \(F_{\rm out}\) is
+Let \(\mathbf{u}_{t,d_t}\) denote the state of token \(t\) after its chosen pass, before applying the exit rule. The state \(\mathbf{s}_t\) supplied to \(F_{\rm out}\) is
 \begin{equation}
- s_t =
+ \mathbf{s}_t =
  \begin{cases}
- h_t+p_{t,d_t}u_{t,d_t} & \text{for Token-choice MoR \citep{bae2025mor}},\\
- u_{t,d_t} & \text{for both fixed rules and both ReZero variants}.
+ \mathbf{h}_t+p_{t,d_t}\mathbf{u}_{t,d_t} & \text{for Token-choice MoR \citep{bae2025mor}},\\
+ \mathbf{u}_{t,d_t} & \text{for both fixed rules and both ReZero variants}.
  \end{cases}
  \label{eq:exit}
 \end{equation}
-Token-choice MoR scales the chosen state and adds it to \(h_t\). Both fixed rules and both learned variants pass the chosen state to the last layer. All measurements of internal updates precede this step.
+Token-choice MoR scales the chosen state and adds it to \(\mathbf{h}_t\). Both fixed rules and both learned variants pass the chosen state to the last layer. All measurements of internal updates precede this step.
 
 \subsection{Gradient paths and remaining coupling}
-Let \(g_t=\nabla_{s_t}\mathcal L_{\rm LM}\) and let \(e_d\) denote the \(d\)-th basis vector. With the hard choices fixed, Token-choice MoR's probability-weighted exit in Eq.~\eqref{eq:exit} gives
+Let \(\mathbf{g}_t=\nabla_{\mathbf{s}_t}\mathcal L_{\rm LM}\) and let \(\mathbf{e}_d\) denote the \(d\)-th basis vector. With the hard choices fixed, Token-choice MoR's probability-weighted exit in Eq.~\eqref{eq:exit} gives
 \begin{equation}
- \nabla_{z_t}\mathcal L_{\rm LM}
-   = \langle g_t,u_{t,d_t}\rangle\,p_{t,d_t}(e_{d_t}-p_t).
+ \nabla_{\mathbf{z}_t}\mathcal L_{\rm LM}
+   = \langle \mathbf{g}_t,\mathbf{u}_{t,d_t}\rangle\,p_{t,d_t}(\mathbf{e}_{d_t}-\mathbf{p}_t).
  \label{eq:router_gradient}
 \end{equation}
 This gradient measures sensitivity to the weight on the chosen state. It gives no direct comparison with the loss at another depth.
 
-Under direct replacement, \(\nabla_{z_t}\mathcal L_{\rm LM}=0\) through the hard choice. The balancing and router \(z\)-losses still train the router. Coupling persists through \(h_t\). Language modeling changes the input features used for future routing decisions, and routing selects the tokens that contribute to each repeated layer and gate gradient in Eq.~\eqref{eq:gate_grad}.
+Under direct replacement, \(\nabla_{\mathbf{z}_t}\mathcal L_{\rm LM}=\mathbf{0}\) through the hard choice. The balancing and router \(z\)-losses still train the router. Coupling persists through \(\mathbf{h}_t\). Language modeling changes the input features used for future routing decisions, and routing selects the tokens that contribute to each repeated layer and gate gradient in Eq.~\eqref{eq:gate_grad}.
 
 \subsection{Controls for separating effects}
 A control that stops the gradient through \(p_{t,d_t}\) in the first rule would retain the same forward computation for fixed parameters. A second control could hold the second exit rule fixed and compare unit coefficients with learned coefficients initialized at zero or one. Comparing gradients from the separate objectives on shared parameters would distinguish cancellation from reinforcement. The current global norms do not support those comparisons.
@@ -606,10 +608,10 @@ A layer with output \(Y=2X\) doubles the input norm, giving \(R=100\%\) and \(\t
 The first term captures a change in scale and the second a change in direction. This identity applies before taking medians. For a fixed input, the gate multiplies the perpendicular component of the proposal by \(\epsilon_{\ell,j}\). A small nonzero gate suppresses this source of directional drift while retaining a correction.
 
 \subsection{Cumulative displacement across recursions}
-Consider a token that reaches pass \(j\) with nonzero states throughout. The angle between \(u_{t,1}\) and \(u_{t,j}\) is bounded by the sum of its intervening layer angles. Successive rotations can accumulate or cancel. Let \(v_1,\ldots,v_m\) be the \(m=B(j-1)\) applied layer updates after pass one. Before exit weighting, the squared displacement is
+Consider a token that reaches pass \(j\) with nonzero states throughout. The angle between \(\mathbf{u}_{t,1}\) and \(\mathbf{u}_{t,j}\) is bounded by the sum of its intervening layer angles. Successive rotations can accumulate or cancel. Let \(\mathbf{v}_1,\ldots,\mathbf{v}_m\) be the \(m=B(j-1)\) applied layer updates after pass one. Before exit weighting, the squared displacement is
 \begin{equation}
- \|u_{t,j}-u_{t,1}\|^2 =
- \sum_{a=1}^{m}\|v_a\|^2 + 2\sum_{a<b}\langle v_a,v_b\rangle .
+ \|\mathbf{u}_{t,j}-\mathbf{u}_{t,1}\|_2^2 =
+ \sum_{a=1}^{m}\|\mathbf{v}_a\|_2^2 + 2\sum_{a<b}\langle \mathbf{v}_a,\mathbf{v}_b\rangle .
  \label{eq:drift}
 \end{equation}
 The angles in Table~\ref{tab:passes} describe pooled samples whose tokens can change across passes. Summing these medians would give no bound for an individual token. To test whether gating reduces cumulative drift, we would track each token from its first pass to its chosen exit and measure both displacement and angular change. The logs lack these paired states and the cross terms in Eq.~\eqref{eq:drift}.
