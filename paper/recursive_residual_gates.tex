@@ -37,18 +37,18 @@
 \endgroup
 \vspace{3pt}
 \begin{abstract}
-Token-choice Mixture-of-Recursions (MoR) selects a recursion depth for each token and applies every repeated Transformer layer at full strength. Extra passes can disrupt features that already support accurate next-token predictions. Load balancing can then compete with next-token prediction by favoring deeper routes for these tokens. To mitigate representation shift and ease this potential conflict, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. After 1.07 billion tokens, both achieve lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both yield smaller median relative updates on every extra pass and smaller pooled input--output angles in nine of ten comparisons. At depth six, these smaller changes occur even as all four scaling methods average about 3.5 passes per token. After 29.70 billion tokens at depth three, the two variants achieve NLLs of 2.8679 and 2.8615 and mean zero-shot accuracies of 41.0\% and 41.2\%, respectively, compared with the published Token-choice MoR results of 2.9163 and 40.0\%.
+Token-choice Mixture-of-Recursions (MoR) selects a recursion depth for each token and applies every repeated Transformer layer at full strength. Extra passes can disrupt features that already support accurate next-token predictions. Load balancing can then compete with next-token prediction by favoring deeper routes for these tokens. To mitigate representation shift and ease this potential conflict, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. After 1.07 billion tokens, both achieve lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both yield smaller median relative updates on every extra pass and smaller pooled input--output angles in nine of ten comparisons. After 29.70 billion tokens at depth three, the two variants achieve NLLs of 2.8679 and 2.8615 and mean zero-shot accuracies of 41.0\% and 41.2\%, respectively, compared with the published Token-choice MoR results of 2.9163 and 40.0\%.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
-In Token-choice Mixture-of-Recursions (MoR), a router decides how often each token traverses a shared sequence of Transformer layers \citep{bae2025mor}. A token might need substantial refinement on its second pass and a small correction on its third. Each layer applies its full proposed update on both passes.
+In Token-choice Mixture-of-Recursions (MoR), a router decides how often each token traverses a shared sequence of Transformer layers \citep{bae2025mor}. A token might need substantial refinement on its second pass and a small correction on its third. Yet each layer applies its full proposed update on both passes.
 
-Our first motivation is to \emph{mitigate excessive representation shift}. Repeated updates can reinforce one another \citep{loopmup} or rotate a hidden state while barely changing its norm. A layer that constructs a useful feature on the first pass may disrupt it on a later pass. We therefore examine both the magnitude and direction of local changes.
+Once the second pass has formed a useful feature, the third can refine or disrupt it. Even at initialization, successive updates from a shared layer can reinforce one another \citep{loopmup}. When looped Transformers run beyond their training depth, later passes can turn correct predictions into errors \citep{zhouretention,rld}. To study representation shift within MoR's trained depth range, we measure local update magnitudes and the angle between pooled input and output states.
 
-Our second motivation is to \emph{avoid conflicts between next-token prediction and load balancing}. If the model predicts accurately at shallow depths for many tokens, balancing exits may send some of them through extra passes that worsen those predictions. This tension can evolve during training. Routing determines which tokens contribute to a repeated layer's gradient, and learning changes the features that guide future routing.
+A token may reach the third pass even when its representation needs little refinement. The balancing loss in Token-choice MoR encourages an even distribution of tokens across exits \citep[Sec.~4.2]{bae2025mor}. In mixture-of-experts language models, a strong balancing penalty can interfere with the language modeling objective \citep{wangbalance}. In MoR, a similar tension could arise if moving tokens to a deeper exit improves balance but disrupts features useful for prediction. Routing shapes which tokens contribute to each layer's gradient, and learning in turn changes the features that guide future routing.
 
-These two concerns motivate us to \emph{decouple update magnitude from recursion depth}. The router chooses how many passes a token takes. Learning how much of each proposed update to apply lets the model preserve useful features even on deeper routes.
+To limit excessive representation shift and ease this potential conflict between prediction and load balancing, we \emph{decouple update magnitude from recursion depth}. The router chooses how many passes a token takes. A learned gate controls how much of each repeated layer's proposed update to apply.
 
 Inspired by ReZero \citep{rezero}, we gate the residual of each complete layer after its first execution. \emph{Layer-and-recursion-specific ReZero} learns an independent scalar for each layer and additional pass. \emph{Recursion-specific ReZero} learns one scalar per additional pass, shared across all layers. Both start at zero and can learn signed updates.
 
@@ -837,7 +837,7 @@ Steps & \(K\) & Method & LM & Exit & Work\\
 
 \clearpage
 \setlength{\bibsep}{0pt}
-\begin{thebibliography}{99}\small
+\begin{thebibliography}{99}\small\setlength{\baselineskip}{11pt}
 \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
 \bibitem[Bae et~al.(2025a)]{bae2025mor}
 S.~Bae, Y.~Kim, R.~Bayat, S.~Kim, J.~Ha, T.~Schuster, A.~Fisch, H.~Harutyunyan, Z.~Ji, A.~C.~Courville and S.-Y.~Yun.
@@ -846,6 +846,18 @@ S.~Bae, Y.~Kim, R.~Bayat, S.~Kim, J.~Ha, T.~Schuster, A.~Fisch, H.~Harutyunyan, 
 \bibitem[Wang et~al.(2026)]{loopmup}
 S.~Wang, B.~Li, T.~Zhu, G.~Zhang, W.~Huang, S.~Yan and J.~Li.
 \href{https://arxiv.org/abs/2606.18524v3}{Loop-\(\mu\)P: Residual Scaling and Hyperparameter Transfer in Looped Transformers}. arXiv:2606.18524, 2026.
+
+\bibitem[Zhou et~al.(2026)]{zhouretention}
+P.~Zhou, H.~Zhang, Y.~Huang, C.~Li, M.~Chen and Y.~Wang.
+\href{https://arxiv.org/abs/2610.19768}{Learning to Compute Is Not Learning to Retain or Reuse in Looped Transformers}. arXiv:2610.19768, 2026.
+
+\bibitem[Liu et~al.(2026)]{rld}
+J.~Liu, M.~Guo, J.~Wang, L.~Wang and Y.~Wang.
+\href{https://arxiv.org/abs/2611.37814}{Rectifying Latent Dynamics inside Looped Transformers}. arXiv:2611.37814, 2026.
+
+\bibitem[Wang et~al.(2024)]{wangbalance}
+L.~Wang, H.~Gao, C.~Zhao, X.~Sun and D.~Dai.
+\href{https://arxiv.org/abs/2408.15664}{Auxiliary-Loss-Free Load Balancing Strategy for Mixture-of-Experts}. arXiv:2408.15664, 2024.
 
 \bibitem[Bachlechner et~al.(2021)]{rezero}
 T.~Bachlechner, B.~P.~Majumder, H.~Mao, G.~Cottrell and J.~McAuley.
@@ -882,10 +894,6 @@ R.~Fu, Z.~Yang, J.~Zhang, J.~Ma, H.~Chen, Y.~Li and Y.~Chang.
 \bibitem[Yang et~al.(2026)]{stars}
 X.-W.~Yang, Z.~Han, X.-H.~Zhang, W.-D.~Wei, J.-J.~Shao, L.-Z.~Guo and Y.-F.~Li.
 \href{https://proceedings.mlr.press/v306/yang26t.html}{Stabilizing Recurrent Dynamics for Test-Time Scalable Latent Reasoning in Looped Language Models}. ICML, PMLR 306, pp.~144670--144682, 2026.
-
-\bibitem[Liu et~al.(2026)]{rld}
-J.~Liu, M.~Guo, J.~Wang, L.~Wang and Y.~Wang.
-\href{https://arxiv.org/abs/2611.37814}{Rectifying Latent Dynamics inside Looped Transformers}. arXiv:2611.37814, 2026.
 
 \bibitem[Touvron et~al.(2021)]{layerscale}
 H.~Touvron, M.~Cord, A.~Sablayrolles, G.~Synnaeve and H.~J\'egou.
