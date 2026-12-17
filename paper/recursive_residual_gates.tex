@@ -124,7 +124,7 @@ For \(t\in A_j\), let \(\mathbf{u}_{t,j}\in\mathbb{R}^{d_{\rm model}}\) be the h
  \in\mathbb{R}^{d_{\rm model}}.
  \label{eq:pass_shift}
 \end{equation}
-This displacement vector describes \emph{representation drift}. Its magnitude is the scalar \(\|\mathbf{u}_{t,j}-\mathbf{u}_{t,1}\|_2\). Updates can cancel, so local magnitudes alone cannot determine the net displacement (Appendix~\ref{app:measurement}).
+This displacement vector describes \emph{representation drift}. Its magnitude is the scalar \(\|\mathbf{u}_{t,j}-\mathbf{u}_{t,1}\|_2\). Aligned changes add, while opposing changes can cancel. Local magnitudes alone cannot determine the net displacement (Appendix~\ref{app:measurement}).
 
 \subsubsection{Potential competition between training objectives}
 The training loss combines next-token cross-entropy, a load-balancing penalty and a penalty on router logits (Appendix~\ref{app:routing}).
