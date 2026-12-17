@@ -212,13 +212,10 @@ Maximum \(K\) & Virtual depth & Body layers \(B\) & Gates \( \alpha_{\ell,j} \) 
 Token-choice MoR applies each layer at full strength. Uniform scaling divides a unit coefficient mass equally among the \(K-1\) extra passes. Normalized power-law scaling assigns weights proportional to \(1/j\) over those passes (Appendix~\ref{app:fixed_recursive_scaling}). Both fixed methods and both learned methods use the same exit rule. Token-choice MoR also weights the chosen state by the routing probability and adds it to the router input (Appendix~\ref{app:routing}). Comparing learned and fixed scaling therefore holds the exit rule constant. Comparing either with Token-choice MoR measures the combined change.
 
 \paragraph{Training budgets.}
-Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at step 512 (1,073,741,824 tokens) and both main runs again at step 14,161 (29,697,769,472 tokens). Short runs retain the original learning-rate schedule. We report paired differences for one seed (Appendix~\ref{app:evaluation}).
+Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at step 512 (1,073,741,824 tokens) and both main runs again at step 14,161 (29,697,769,472 tokens). We account for differences in executed work separately (Appendix~\ref{app:work}). Short runs retain the original learning-rate schedule. We report paired differences for one seed (Appendix~\ref{app:evaluation}).
 
 \paragraph{Evaluation protocol.}
 The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We evaluate both full-budget checkpoints without in-context demonstrations, matching the zero-shot setting of the published MoR results \citep{bae2025mor}. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. Appendix~\ref{app:evaluation} describes the zero-shot protocol, scoring rules and sample counts.
-
-\paragraph{Interpreting the comparisons.}
-At a fixed \(K\) we match the data, router configuration, learning-rate schedule and input-token budget. The two learned variants differ in how they share the gates. Their comparison with the fixed rules tests learned scaling, including its zero initialization. Comparisons with the published model use its reported scores. We account for differences in executed work separately (Appendix~\ref{app:work}).
 
 \clearpage
 \subsection{Language modeling and downstream performance}
