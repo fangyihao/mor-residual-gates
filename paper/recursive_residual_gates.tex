@@ -117,7 +117,8 @@ All three paths use the same 12 physical layers. Our gates act only on passes tw
 Token-choice MoR applies the full transformation \(F_\ell\) on each visit. The shared weights can learn to produce smaller changes on later inputs, but the router specifies only a depth. This raises two concerns.
 
 \subsubsection{Accumulation of representation shift}
-For \(t\in A_j\), let \(\mathbf{u}_{t,j}\in\mathbb{R}^{d_{\rm model}}\) be the hidden vector at position \(t\) after the last shared layer \(F_B\) on pass \(j\), including any residual scaling. Here \(d_{\rm model}\) is the hidden dimension. If \(j<d_t\), this vector enters \(F_1\) on the next pass. At \(j=d_t\), the exit rule uses it to form the input to \(F_{\rm out}\) (Eq.~\eqref{eq:exit} in Appendix~\ref{app:routing}). For \(2\le j\le d_t\), the sum telescopes in each coordinate, giving the vector identity
+\label{sec:pass_state}
+For \(t\in A_j\), let \(\mathbf{u}_{t,j}\in\mathbb{R}^{d_{\rm model}}\) be the hidden-state vector at position \(t\) after the last shared layer \(F_B\) on pass \(j\), including any residual scaling. Here \(d_{\rm model}\) is the hidden dimension. If \(j<d_t\), this vector enters \(F_1\) on the next pass. At \(j=d_t\), the exit rule uses it to form the input to \(F_{\rm out}\) (Eq.~\eqref{eq:exit} in Appendix~\ref{app:routing}). For \(2\le j\le d_t\), the sum telescopes in each coordinate, giving the vector identity
 \begin{equation}
  \mathbf{u}_{t,j}-\mathbf{u}_{t,1}
  =\sum_{r=2}^{j}\bigl(\mathbf{u}_{t,r}-\mathbf{u}_{t,r-1}\bigr)
@@ -138,7 +139,7 @@ Suppose most tokens exit after one pass. Moving some to a later exit can reduce 
 \label{sec:stabilization}
 To limit representation shift and ease the potential conflict between the two objectives, we let a layer attenuate its update without changing which tokens reach it.
 
-Let \(X_{\ell,j}\) contain the active states entering \(F_\ell\) on pass \(j\), in token order for causal attention. The first pass gives \(Y_{\ell,1}=F_\ell(X_{\ell,1})\). For \(j\ge2\), define
+Each row of \(X_{\ell,j}\in\mathbb{R}^{|A_j|\times d_{\rm model}}\) holds the hidden-state vector of one active token entering \(F_\ell\) on pass \(j\). The rows follow token order for causal attention. The first pass gives \(Y_{\ell,1}=F_\ell(X_{\ell,1})\). For \(j\ge2\), define
 \begin{align}
   \widetilde Y_{\ell,j}&=F_\ell(X_{\ell,j}),&
   \Delta_{\ell,j}&=\widetilde Y_{\ell,j}-X_{\ell,j}. \label{eq:recursive_delta}
@@ -149,7 +150,7 @@ Every residual-scaling variant uses the update
        \qquad j=2,\ldots,K.}
   \label{eq:general_recursive_scaling}
 \end{equation}
-Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). The positions that continue carry their last layer's output into the next pass. For fixed inputs and routes,
+Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). The row of \(Y_{B,j}\) corresponding to position \(t\) is the hidden-state vector \(\mathbf{u}_{t,j}\) defined in Section~\ref{sec:pass_state}. If the token continues, this vector becomes its input to \(F_1\) on the next pass. For fixed inputs and routes,
 \begin{equation}
  \|Y_{\ell,j}-X_{\ell,j}\|_F=|\epsilon_{\ell,j}|\,\|\Delta_{\ell,j}\|_F .
  \label{eq:scale}
