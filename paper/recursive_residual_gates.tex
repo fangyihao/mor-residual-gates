@@ -177,9 +177,11 @@ For the gate shared across layers, the learning signal on pass \(j\) is
  \frac{\partial\mathcal L}{\partial\beta_j}
  = \sum_{\ell=1}^{B}
  \left\langle \frac{\partial\mathcal L}{\partial Y_{\ell,j}},
-                   \Delta_{\ell,j}\right\rangle_F .
+                   \Delta_{\ell,j}\right\rangle_F,
  \label{eq:shared_gate}
 \end{equation}
+where \(\langle\cdot,\cdot\rangle_F\) denotes the Frobenius inner product, the sum of products of corresponding entries.
+
 Layers whose proposals favor the same change in the multiplier reinforce one another. Contributions with opposite signs can cancel. Layer-specific gates allow each layer to respond separately.
 
 \clearpage
