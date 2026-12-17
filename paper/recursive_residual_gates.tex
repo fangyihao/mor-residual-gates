@@ -269,7 +269,7 @@ At \(K=3\), Layer-and-recursion-specific ReZero leads by 0.0216 nats after 1.07 
 
 \subsection{Early-training ablation studies}
 \label{sec:short}
-Both learned variants achieve lower held-out NLL than all three baselines at every \(K\) (Table~\ref{tab:short}). Layer-and-recursion-specific ReZero leads at \(K=3,6\) and Recursion-specific ReZero at \(K=4\). For both ReZero variants, the NLL advantage over Token-choice MoR widens as the maximum recursion depth \(K\) increases from 3 to 4 to 6.
+Both learned variants achieve lower held-out NLL than all three baselines at every \(K\) (Table~\ref{tab:short}). Layer-and-recursion-specific ReZero leads at \(K=3,6\) and Recursion-specific ReZero at \(K=4\).
 
 \begin{table}[!t]
 \centering
@@ -302,7 +302,9 @@ Figure~\ref{fig:early} shows that at \(K=3\), both fixed scaling methods general
 \end{figure}
 
 \subsection{Sensitivity to maximum recursion depth}
-Relative to Token-choice MoR, NLL reductions grow from 0.0689 to 0.8261 for Layer-and-recursion-specific ReZero and from 0.0473 to 0.8247 for Recursion-specific ReZero as \(K\) increases from three to six. Each comparison holds \(K\) fixed. Across depths, the shared body also changes from ten to eight to five layers (Table~\ref{tab:geometry}).
+For both ReZero variants, the NLL advantage over Token-choice MoR widens as the maximum recursion depth \(K\) increases (Table~\ref{tab:short}). At \(K=3,4,6\), Layer-and-recursion-specific ReZero reduces held-out NLL by 0.0689, 0.2503 and 0.8261 nats, respectively. The corresponding reductions for Recursion-specific ReZero are 0.0473, 0.2564 and 0.8247 nats.
+
+The gap widens most between \(K=4\) and \(K=6\). Token-choice MoR's NLL rises from 4.2643 to 4.8375, while both ReZero variants stay near 4.01. We measure each gain against Token-choice MoR at the same \(K\) because the number of shared layers also changes with depth, from ten to eight to five (Table~\ref{tab:geometry}).
 
 \subsection{Computational workload}
 At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, compared with 20.65 and 20.70 for the learned variants. Power-law scaling uses 20.61 with the same exit rule as both variants. It achieves 4.0864 NLL, compared with 4.0113 and 4.0127 for the learned gates. Appendix~\ref{app:work} details the accounting.
