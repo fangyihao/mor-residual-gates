@@ -76,8 +76,7 @@ ReZero initializes a residual multiplier to zero \citep{rezero}. LayerScale lear
 
 Two closely related approaches also preserve the first pass. \citet{loopcount} initializes separate sigmoid gates for attention and feed-forward updates at 0.5 and studies the effect of training with different loop counts. UpLoop learns channel-wise gates for those branches when adapting pretrained models \citep{uploop}. Our gates scale the net change of a complete Transformer layer. They start at zero, can become negative and vary by recursion. We test how much is gained by letting them vary across layers as well.
 
-\paragraph{Scope of this study.}
-To assess representation shift, we distinguish how many tokens continue, how large a residual each layer proposes and how much of that residual the model applies. To investigate the potential tension between prediction and load balancing, we examine whether balanced exits coexist with small updates and whether exit imbalance coincides with gradient fluctuations.
+\emph{This study focuses on} how token routing and learned residual gates jointly shape representations across recursive passes. To assess representation shift, we distinguish how many tokens continue, how large a residual each layer proposes and how much of that residual the model applies. To investigate the potential tension between prediction and load balancing, we examine whether balanced exits coexist with small updates and whether exit imbalance coincides with gradient fluctuations.
 
 \clearpage
 \section{Methodology}
