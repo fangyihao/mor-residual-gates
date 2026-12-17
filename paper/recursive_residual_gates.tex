@@ -117,12 +117,12 @@ All three paths use the same 12 physical layers. Our gates act only on passes tw
 Token-choice MoR applies the full transformation \(F_\ell\) on each visit. The shared weights can learn to produce smaller changes on later inputs, but the router specifies only a depth. This raises two concerns.
 
 \subsubsection{Accumulation of representation shift}
-Let \(u_{t,j}\) be the state of token \(t\) at the end of pass \(j\), before the exit rule. For a token that reaches pass \(j\),
+For each active position \(t\in A_j\), let \(u_{t,j}\in\mathbb{R}^{d_{\rm model}}\) be the token's hidden vector after the last shared layer \(F_B\) on pass \(j\), including any residual scaling. Here \(d_{\rm model}\) is the hidden dimension. If \(j<d_t\), this vector enters \(F_1\) on the next pass. At \(j=d_t\), the exit rule uses it to form the input to \(F_{\rm out}\) (Eq.~\eqref{eq:exit} in Appendix~\ref{app:routing}). For \(2\le j\le d_t\),
 \begin{equation}
  u_{t,j}-u_{t,1}=\sum_{r=2}^{j} (u_{t,r}-u_{t,r-1}).
  \label{eq:pass_shift}
 \end{equation}
-We call this cumulative displacement from the first pass \emph{representation drift}. Even modest changes can accumulate when aligned. Opposing changes can cancel. We measure local shifts within a layer and distinguish them from this token-level quantity (Appendix~\ref{app:measurement}).
+We call this displacement from pass one \emph{representation drift}. Aligned changes add, while opposing changes can cancel. The logs capture local shifts but cannot recover each token's drift (Appendix~\ref{app:measurement}).
 
 \subsubsection{Potential competition between training objectives}
 The training loss combines next-token cross-entropy, a load-balancing penalty and a penalty on router logits (Appendix~\ref{app:routing}).
