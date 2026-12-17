@@ -36,6 +36,8 @@
 \affiliation\par
 \endgroup
 \vspace{3pt}
+\begingroup
+\linespread{0.95}\selectfont
 \begin{abstract}
 Token-choice Mixture-of-Recursions (MoR) selects a recursion depth for each token and applies every repeated Transformer layer at full strength. Extra passes can disrupt features that already support accurate next-token predictions. Load balancing can then compete with next-token prediction by favoring deeper routes for these tokens. To mitigate representation shift and ease this potential conflict, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. After 1.07 billion tokens, both achieve lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both yield smaller median relative updates on every extra pass and smaller pooled input--output angles in nine of ten comparisons. After 29.70 billion tokens at depth three, the two variants achieve NLLs of 2.8679 and 2.8615 and mean zero-shot accuracies of 41.0\% and 41.2\%, respectively, compared with the published Token-choice MoR results of 2.9163 and 40.0\%.
 \end{abstract}
@@ -54,8 +56,9 @@ Inspired by ReZero \citep{rezero}, we leave the first pass unchanged and initial
 
 We define two fixed baselines (Appendix~\ref{app:fixed_recursive_scaling}). Uniform scaling parallels the inverse loop-count factor in Loop-\(\mu\)P \citep{loopmup}. Normalized power-law scaling reduces the coefficient with each extra pass, much as LayerNorm Scaling \citep{lnscaling} does with layer depth.
 
-After 1.07 billion tokens, both ReZero variants achieve lower held-out NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). At \(K=3\) after 29.70 billion tokens, their mean zero-shot accuracies exceed the published Token-choice MoR result by 1.0 and 1.2 percentage points, respectively.
+After 1.07 billion tokens, both ReZero variants achieve lower held-out NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). By attenuating residual updates on extra passes, both variants limit local representation shift, reducing median relative update magnitudes in all ten comparisons and pooled input--output angles in nine. At \(K=3\) after 29.70 billion tokens, their mean zero-shot accuracies exceed the published Token-choice MoR result by 1.0 and 1.2 percentage points, respectively.
 
+\par\endgroup
 \clearpage
 \section{Related work}
 \label{sec:related}
