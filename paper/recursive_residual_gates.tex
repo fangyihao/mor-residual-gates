@@ -56,7 +56,7 @@ Inspired by ReZero \citep{rezero}, we leave the first pass unchanged and initial
 
 We define two fixed baselines (Appendix~\ref{app:fixed_recursive_scaling}). Uniform scaling parallels the inverse loop-count factor in Loop-\(\mu\)P \citep{loopmup}. Normalized power-law scaling reduces the coefficient with each extra pass, much as LayerNorm Scaling \citep{lnscaling} does with layer depth.
 
-After 1.07 billion tokens, both ReZero variants achieve lower held-out NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). By attenuating residual updates on extra passes, both variants limit local representation shift, reducing median relative update magnitudes in all ten comparisons and pooled input--output angles in nine. At \(K=3\) after 29.70 billion tokens, their mean zero-shot accuracies exceed the published Token-choice MoR result by 1.0 and 1.2 percentage points, respectively.
+After 1.07 billion tokens, both gates yield lower NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). On pass three at \(K=3\), the median update relative to the layer input is 3.17\% for Token-choice MoR, 0.40\% for Layer-and-recursion-specific ReZero and 0.08\% for Recursion-specific ReZero. Smaller pooled input--output angles also indicate less local representation shift (Table~\ref{tab:passes}). After 29.70 billion tokens at \(K=3\), the two variants exceed the published Token-choice MoR mean zero-shot accuracy by 1.0 and 1.2 percentage points, respectively.
 
 \par\endgroup
 \clearpage
