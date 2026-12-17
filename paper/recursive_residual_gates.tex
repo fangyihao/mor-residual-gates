@@ -197,6 +197,7 @@ The main experiments compare \emph{Layer-and-recursion-specific ReZero} and \emp
 \caption{Model geometry. Virtual depth counts the two layers outside the shared body and assumes every token executes all \(K\) recursion steps. The last two columns count gates for Layer-and-recursion-specific ReZero and Recursion-specific ReZero, respectively. Both gated \(K=3\) models continue to step 14,161.}
 \label{tab:geometry}
 \small
+\renewcommand{\arraystretch}{1.25}
 \begin{tabular}{@{}rrrrr@{}}
 \toprule
 Maximum \(K\) & Virtual depth & Body layers \(B\) & Gates \( \alpha_{\ell,j} \) & Gates \( \beta_j \)\\
@@ -217,7 +218,6 @@ Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at ste
 \paragraph{Evaluation protocol.}
 The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We evaluate both full-budget checkpoints without in-context demonstrations, matching the zero-shot setting of the published MoR results \citep{bae2025mor}. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. Appendix~\ref{app:evaluation} describes the zero-shot protocol, scoring rules and sample counts.
 
-\clearpage
 \subsection{Language modeling and downstream performance}
 \label{sec:full}
 Sharing gates across layers reduces FineWeb NLL from 2.8679 to 2.8615 and raises mean accuracy from 40.96\% to 41.22\% (Table~\ref{tab:main}). It also reduces the number of trainable scalars added to Token-choice MoR from 20 to 2.
@@ -226,7 +226,7 @@ Sharing gates across layers reduces FineWeb NLL from 2.8679 to 2.8615 and raises
 \centering
 \caption{Published results from \citet[Table~3]{bae2025mor} and our two \(K=3\) runs. The upper panel reports non-embedding parameters (millions), training tokens (billions), work (\(10^{18}\) FLOPs) and FineWeb NLL. Published work follows the authors' convention. Local estimates count forward operations. The lower panel reports zero-shot accuracy (\%) for all models (Appendix~\ref{app:evaluation}). We compute local means from unrounded scores.}
 \label{tab:main}
-\small
+\renewcommand{\arraystretch}{1.3}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
 \toprule
 Model & Parameters & Tokens & Work & FineWeb \(\downarrow\)\\
@@ -253,25 +253,25 @@ Layer-and-recursion-specific ReZero & \textbf{28.0} & \textbf{35.3} & \textbf{65
 Recursion-specific ReZero & 27.8 & 35.2 & 65.3 & \textbf{52.2} & \textbf{39.6} & \textbf{27.2} & \textbf{41.2}\\
 \bottomrule
 \end{tabular*}
-\par\smallskip
-\begin{minipage}{\linewidth}\footnotesize
+\par\medskip
+\begin{minipage}{\linewidth}\small
 \emph{Note.} Bold marks the lowest NLL and highest accuracies among the three token-choice models with 118M non-embedding parameters, including ties after rounding. We exclude Vanilla from this ranking because it uses no recursion and has 315M non-embedding parameters. We include it as a larger reference model.
 \end{minipage}
 \end{table}
 
 Layer-and-recursion-specific ReZero leads on four families, including MMLU (27.21\% versus 27.16\%). Recursion-specific ReZero gains 1.74 points on WinoGrande and 0.79 on ARC, giving it the higher mean. Both models assign about one third of tokens to each exit in the last interval.
 
+\newpage
 Compared with the published Token-choice MoR result, the two variants lower NLL by 0.0484 and 0.0548 nats and raise mean zero-shot accuracy by about 1.0 and 1.2 percentage points. Both NLLs remain above the published Vanilla result. The studies use different compute accounting and may have used different FineWeb test sequences.
 
 \paragraph{Gate sharing across training budgets.}
 In the same two training trajectories, Layer-and-recursion-specific ReZero leads by 0.0216 nats at 1.07 billion tokens. By 29.70 billion tokens, Recursion-specific ReZero leads by 0.0064 nats. This reversal matters for interpreting the short ablations. They measure early progress, and the relative ordering of the gate parameterizations can change with training.
 
-\clearpage
 \subsection{Early-training ablation studies}
 \label{sec:short}
 Both learned variants achieve lower held-out NLL than all three baselines at every \(K\) (Table~\ref{tab:short}). Layer-and-recursion-specific ReZero leads at \(K=3,6\) and Recursion-specific ReZero at \(K=4\).
 
-\begin{table}[!ht]
+\begin{table}[!t]
 \centering
 \caption{Held-out FineWeb NLL at step 512 (1.074B input tokens). \(D\) is the method's NLL minus the local Token-choice MoR NLL at the same depth. Negative values favor the method. Differences use unrounded losses. Bold marks the lowest NLL at each depth.}
 \label{tab:short}
@@ -291,6 +291,7 @@ Recursion-specific ReZero & 4.0741 & \(-0.0473\) & \textbf{4.0079} & \(-0.2564\)
 \end{tabular*}
 \end{table}
 
+\newpage
 Figure~\ref{fig:early} shows that at \(K=3\), both fixed scaling methods generally trail Token-choice MoR after warmup. At \(K=6\), all four scaling methods achieve lower training loss than Token-choice MoR early in training, and the two learned variants track each other closely.
 
 \begin{figure}[!ht]
