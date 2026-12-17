@@ -18,10 +18,10 @@
 \newcommand{\paperauthors}{Yihao Fang and Boxing Chen}
 \newcommand{\rms}{\operatorname{RMS}}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
-\hypersetup{pdfauthor={\paperauthors},pdftitle={Decoupling Update Magnitude from Recursion Depth in Token-Choice Mixture-of-Recursions},bookmarksnumbered=true}
+\hypersetup{pdfauthor={\paperauthors},pdftitle={Learning the Strength of Recursive Updates in Token-Choice Mixture-of-Recursions},bookmarksnumbered=true}
 \setlength{\emergencystretch}{1.4em}
 \raggedbottom
-\newcommand{\papertitle}{Decoupling Update Magnitude from Recursion Depth\\[3pt]in Token-Choice Mixture-of-Recursions}
+\newcommand{\papertitle}{Learning the Strength of Recursive Updates\\[3pt]in Token-Choice Mixture-of-Recursions}
 \title{\papertitle}
 \newcommand{\affiliation}{Huawei Technologies Canada Co., Ltd.}
 \author{\paperauthors\\[2pt]\normalsize\affiliation}
@@ -37,18 +37,18 @@
 \endgroup
 \vspace{3pt}
 \begin{abstract}
-Token-choice Mixture-of-Recursions (MoR) assigns each token a recursion depth but applies every repeated Transformer layer at full strength. If later passes disrupt useful representations, prediction may favor early exits while load balancing encourages deeper routes. We propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar for each layer and additional pass. Recursion-specific ReZero shares one scalar across layers within each additional pass. After 1.07 billion training tokens, both yield lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. After 29.70 billion tokens at depth three, they achieve 2.8679 and 2.8615 NLL and 41.0\% and 41.2\% mean zero-shot accuracy, respectively. Published Token-choice MoR results are 2.9163 and 40.0\%. In the early ablations, both variants yield smaller median relative updates than all three baselines on every extra pass and smaller pooled input--output angles in nine of ten comparisons. At depth six, the four scaling methods average about 3.5 passes per token, yet the learned gates permit substantially smaller changes per visit.
+Token-choice Mixture-of-Recursions (MoR) selects a recursion depth for each token and applies every repeated Transformer layer at full strength. Extra passes can disrupt features that already support accurate next-token predictions. Load balancing can then compete with next-token prediction by favoring deeper routes for these tokens. To mitigate representation shift and ease this potential conflict, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. After 1.07 billion tokens, both achieve lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both yield smaller median relative updates on every extra pass and smaller pooled input--output angles in nine of ten comparisons. At depth six, these smaller changes occur even as all four scaling methods average about 3.5 passes per token. After 29.70 billion tokens at depth three, the two variants achieve NLLs of 2.8679 and 2.8615 and mean zero-shot accuracies of 41.0\% and 41.2\%, respectively, compared with the published Token-choice MoR results of 2.9163 and 40.0\%.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
-Token-choice Mixture-of-Recursions (MoR) allocates computation by selecting how often each token traverses a shared sequence of layers \citep{bae2025mor}. Once the router has chosen that depth, how strongly should each layer change the representation it receives?
+In Token-choice Mixture-of-Recursions (MoR), a router decides how often each token traverses a shared sequence of Transformer layers \citep{bae2025mor}. A token might need substantial refinement on its second pass and a small correction on its third. Each layer applies its full proposed update on both passes.
 
-A token assigned three passes might need a substantial refinement on the second and a small correction on the third. In Token-choice MoR each layer applies its entire proposed update on both passes. Our central goal is to \emph{decouple update magnitude from recursion depth}.
+Our first motivation is to \emph{mitigate excessive representation shift}. Repeated updates can reinforce one another \citep{loopmup} or rotate a hidden state while barely changing its norm. A layer that constructs a useful feature on the first pass may disrupt it on a later pass. We therefore examine both the magnitude and direction of local changes.
 
-One motivation is to \emph{mitigate excessive representation shift}. Repeated updates can reinforce one another \citep{loopmup}. They can also rotate a hidden state while barely changing its norm. An update that helps construct a feature on the first pass may disrupt that feature on a later pass. We therefore examine both the magnitude and direction of local changes.
+Our second motivation is to \emph{avoid conflicts between next-token prediction and load balancing}. If the model predicts accurately at shallow depths for many tokens, balancing exits may send some of them through extra passes that worsen those predictions. This tension can evolve during training. Routing determines which tokens contribute to a repeated layer's gradient, and learning changes the features that guide future routing.
 
-A second motivation is to \emph{reduce potential interference between next-token prediction and load balancing}. If many tokens already predict well at shallow depths, balancing exits can send some of them through further transformations. Routing determines which tokens contribute to each repeated layer's gradient. Learning changes the representations that guide future routing decisions. Scaling a later update could ease this tension by preserving useful features on a deeper route.
+These two concerns motivate us to \emph{decouple update magnitude from recursion depth}. The router chooses how many passes a token takes. Learning how much of each proposed update to apply lets the model preserve useful features even on deeper routes.
 
 Inspired by ReZero \citep{rezero}, we gate the residual of each complete layer after its first execution. \emph{Layer-and-recursion-specific ReZero} learns an independent scalar for each layer and additional pass. \emph{Recursion-specific ReZero} learns one scalar per additional pass, shared across all layers. Both start at zero and can learn signed updates.
 
@@ -72,7 +72,7 @@ ReZero initializes a residual multiplier to zero \citep{rezero}. LayerScale lear
 Two closely related approaches also preserve the first pass. \citet{loopcount} initializes separate sigmoid gates for attention and feed-forward updates at 0.5 and studies the effect of training with different loop counts. UpLoop learns channel-wise gates for those branches when adapting pretrained models \citep{uploop}. Our gates scale the net change of a complete Transformer layer. They start at zero, can become negative and vary by recursion. We test how much is gained by letting them vary across layers as well.
 
 \paragraph{Scope of this study.}
-We study the strength of repeated updates when each token can exit at a different depth. The distinction matters for both evaluation and interpretation. A smaller aggregate change might arise because fewer tokens continue, because the shared layer proposes smaller residuals, or because the model applies a smaller fraction of each proposal. We measure these quantities separately, then examine whether exit imbalance and gradient fluctuations coincide during training.
+To assess representation shift, we distinguish how many tokens continue, how large a residual each layer proposes and how much of that residual the model applies. To investigate the potential tension between prediction and load balancing, we examine whether balanced exits coexist with small updates and whether exit imbalance coincides with gradient fluctuations.
 
 \clearpage
 \section{Methodology}
@@ -110,8 +110,7 @@ d_t=3 & F_{\rm in}\to \middlepass\nextpass \middlepass\nextpass \middlepass\to F
 All three paths use the same 12 physical layers. Our gates act only on passes two and three. In general, a token executes \(2+B d_t\) layers, with \(A_1=\{1,\ldots,T\}\) and \(A_{j+1}\subseteq A_j\).
 
 \subsection{Challenges of recursive representation learning}
-\subsubsection{Recursion depth and update magnitude}
-On each visit, Token-choice MoR applies the entire transformation \(F_\ell\) to every active token. The shared weights can learn to produce smaller changes on later inputs, but the router specifies only a depth. We seek an explicit way to adjust the strength of a repeated layer while keeping the chosen path intact.
+Token-choice MoR applies the full transformation \(F_\ell\) on each visit. The shared weights can learn to produce smaller changes on later inputs, but the router specifies only a depth. This raises two concerns.
 
 \subsubsection{Accumulation of representation shift}
 Let \(u_{t,j}\) be the state of token \(t\) at the end of pass \(j\), before the exit rule. For a token that reaches pass \(j\),
@@ -127,10 +126,12 @@ The training loss combines next-token cross-entropy, a load-balancing penalty an
  \mathcal L=\mathcal L_{\rm LM}+0.1\,\mathcal L_{\rm bal}+10^{-5}\mathcal L_z .
  \label{eq:training}
 \end{equation}
-A balanced allocation can require additional passes for tokens whose predictions would benefit little from further changes. If a layer can attenuate its update on such a pass, reaching a deeper exit need not entail a large change. A gate shared by all active tokens controls the typical scale on that pass. It cannot decide which individual tokens need corrections.
+Suppose most tokens exit after one pass. Moving some to a later exit can reduce \(\mathcal L_{\rm bal}\). If the extra transformations disrupt features useful for prediction, the same reassignment can increase \(\mathcal L_{\rm LM}\). The objectives can then favor different exit distributions.
 
 \subsection{Decoupling update magnitude from recursion depth}
 \label{sec:stabilization}
+To limit representation shift and ease the potential conflict between the two objectives, we let a layer attenuate its update without changing which tokens reach it.
+
 Let \(X_{\ell,j}\) contain the active states entering \(F_\ell\) on pass \(j\), in token order for causal attention. The first pass gives \(Y_{\ell,1}=F_\ell(X_{\ell,1})\). For \(j\ge2\), define
 \begin{align}
   \widetilde Y_{\ell,j}&=F_\ell(X_{\ell,j}),&
@@ -147,7 +148,7 @@ Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). The positions that co
  \|Y_{\ell,j}-X_{\ell,j}\|_F=|\epsilon_{\ell,j}|\,\|\Delta_{\ell,j}\|_F .
  \label{eq:scale}
 \end{equation}
-Thus the router selects the active set \(A_j\), the shared layer proposes a change \(\Delta_{\ell,j}\), and the coefficient determines how much of that proposal to apply. The input and attention context can still vary with the route. Decoupling here means separate control of the multiplier and the execution count.
+The router selects \(A_j\), the layer proposes \(\Delta_{\ell,j}\), and the coefficient scales that proposal for all active tokens. The model can adjust the multiplier without changing the chosen depth. The actual change can still vary with the route through the inputs and attention context.
 
 \subsection{Learnable ReZero-style recursive residual gates}
 \label{sec:rezero_recursion}
@@ -303,7 +304,7 @@ At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, compar
 \subsection{Interaction between routing and representation learning}
 A decision to continue has two consequences during training. The token receives another sequence of transformations, and its loss contributes to the gradients of the layers it visits. In turn, training the layers upstream of the router changes the features on which later routing decisions depend. Within a forward pass the route is already set. Across optimizer updates the routing distribution can change along with the representations.
 
-We examine this interaction at two time scales. The 43 early intervals in Figure~\ref{fig:early} allow comparisons across methods at a common token budget. The two longer runs show whether the learned patterns persist. We distinguish the \emph{reach} of a pass, the fraction of tokens that execute it, from the \emph{strength} of the changes it makes.
+We first ask whether the gates limit local representation shift when similar fractions of tokens reach each pass. We then examine whether balanced exits can coexist with small updates and how imbalance relates to gradient fluctuations. The 43 early intervals in Figure~\ref{fig:early} allow comparisons at a common token budget. The two longer runs show how these patterns evolve.
 
 \subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
@@ -384,7 +385,7 @@ At \(K=3\), the second and third shared gates reach 0.543 and 0.187 after 29.70 
 The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers gives up. The layer-specific model assigns negative gates to the first two layers on both extra passes, whereas the shared model uses a positive coefficient throughout each pass. The shared model can still vary the direction and magnitude of its applied updates through the layer proposals (Figure~\ref{fig:profiles}).
 
 \clearpage
-\subsection{Routing balance and competing optimization objectives}
+\subsection{Routing balance and potential competition between objectives}
 \label{sec:balance}
 All five methods use the same load-balancing coefficient of \(0.1\). The penalty encourages equal exit shares without enforcing quotas. At \(K=6\), exit one attracts the most tokens in 45 of the 52 early reports for Token-choice MoR. In the last interval, 38.3\% exit on pass one and 4.4\% on pass six (Figure~\ref{fig:exits}). \citet[Sec.~4.2 and Appendix~I.3]{bae2025mor} also report prolonged imbalance during training.
 
@@ -397,7 +398,7 @@ All five methods use the same load-balancing coefficient of \(0.1\). The penalty
 
 The same difference appears across the 43 intervals after warmup. Median normalized exit entropy is 0.930, 0.846 and 0.887 for Token-choice MoR at \(K=3,4,6\), respectively. It exceeds 0.9999 for all twelve runs with fixed or learned scaling (Appendix~\ref{app:routing}). This balance is common to all four methods that share the modified exit rule. Learning the gate is therefore unnecessary for the near-uniform exit frequencies observed here.
 
-The strength of the final update distinguishes these methods. On pass six the scaled models process about one token in six, but the two learned variants apply smaller relative updates than either fixed rule (Figure~\ref{fig:coupling}). A model can thus allocate tokens evenly across exits while limiting changes on deeper routes. This is one way that refined control of update strength could ease the tension between prediction and load balancing. An exit histogram cannot establish which tokens benefit from continuing or whether the two objectives induce opposing gradients.
+The strength of the final update distinguishes these methods. On pass six the scaled models process about one token in six, but the two learned variants apply smaller relative updates than either fixed rule (Figure~\ref{fig:coupling}). A model can thus allocate tokens evenly across exits while limiting changes on deeper routes. Preserving useful features on these routes could ease the tension between prediction and load balancing. An exit histogram cannot establish which tokens benefit from continuing or whether the two objectives induce opposing gradients.
 
 \subsection{Gradient fluctuations and optimization dynamics}
 \label{sec:grad}
@@ -463,7 +464,7 @@ The reported angles describe local changes in pooled samples. A token can experi
 Our local comparisons use one seed per configuration and one model family. Only the two \(K=3\) gated runs continue to the full budget and receive downstream evaluation. The full-budget Token-choice MoR reference comes from a separate study. Larger models and repeated runs would test whether the observed ordering persists. Expert-choice routing raises a further question because a change to one pass can affect which tokens the next pass selects.
 
 \section{Conclusion}
-We decouple update magnitude from recursion depth by learning how much of each repeated layer's residual to apply. Both ReZero variants lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. At similar depth utilization, the learned gates permit smaller local shifts and can increase update strength again on later passes. A next step is to test whether tokens that share an exit depth benefit from different refinements and whether these changes reduce interference between prediction and load balancing.
+To mitigate representation shift and reduce potential conflict between next-token prediction and load balancing, we decouple update magnitude from recursion depth. Our two ReZero-style gates learn how much of each repeated layer's proposed update to apply. Both lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. At similar depths, the learned gates yield smaller local shifts while allowing stronger updates to resume on later passes. Testing whether they also reduce interference between the objectives requires measuring each objective's gradient separately.
 
 \clearpage
 \appendix

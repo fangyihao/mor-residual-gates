@@ -1,4 +1,4 @@
-# Decoupling Update Magnitude from Recursion Depth in Token-Choice Mixture-of-Recursions
+# Learning the Strength of Recursive Updates in Token-Choice Mixture-of-Recursions
 
 ## Build the manuscript
 
