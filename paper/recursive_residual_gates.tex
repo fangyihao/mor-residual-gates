@@ -630,12 +630,11 @@ The relative update (Section~\ref{sec:utilization}) requires a nonzero input. Th
  \end{aligned}
  \label{eq:local_geometry}
 \end{equation}
-We compute both measures before taking medians. The pooled angle can differ from individual token angles. With \(R_{\ell,j}\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
+We compute both measures before taking medians. The pooled angle can differ from individual token angles.
+
+Let \(s_{\ell,j}=\rms(\widehat Y_{\ell,j})/\rms(\widehat X_{\ell,j})\) denote the output-to-input RMS ratio. With \(R_{\ell,j}\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
 \begin{equation}
- R_{\ell,j}^2 =
- \left(\frac{\rms(\widehat Y_{\ell,j})}{\rms(\widehat X_{\ell,j})}-1\right)^2
- + 2\,\frac{\rms(\widehat Y_{\ell,j})}{\rms(\widehat X_{\ell,j})}
- \bigl(1-\cos\theta_{\ell,j}\bigr).
+ R_{\ell,j}^2=(s_{\ell,j}-1)^2+2s_{\ell,j}\bigl(1-\cos\theta_{\ell,j}\bigr).
  \label{eq:angular_change}
 \end{equation}
 The terms measure changes in scale and direction, respectively. For example, \(\widehat Y_{\ell,j}=2\widehat X_{\ell,j}\) gives \(R_{\ell,j}=1\) (100\%) and \(\theta_{\ell,j}=0^\circ\). At fixed input, \(\epsilon_{\ell,j}\) scales the component of \(\widehat\Delta_{\ell,j}\) perpendicular to \(\widehat X_{\ell,j}\).
