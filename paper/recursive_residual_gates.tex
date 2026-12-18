@@ -406,7 +406,7 @@ All five methods use the same load-balancing coefficient of \(0.1\). The penalty
 
 The same difference appears across the 43 intervals after warmup. Median normalized exit entropy is 0.930, 0.846 and 0.887 for Token-choice MoR at \(K=3,4,6\), respectively. It exceeds 0.9999 for all twelve runs with fixed or learned scaling (Appendix~\ref{app:routing}). This balance is common to all four methods that share the modified exit rule. Learning the gate is therefore unnecessary for the near-uniform exit frequencies observed here.
 
-The strength of the final update distinguishes these methods. On pass six the scaled models process about one token in six, but the two learned variants apply smaller relative updates than either fixed rule (Figure~\ref{fig:coupling}). A model can thus allocate tokens evenly across exits while limiting changes on deeper routes. Preserving useful features on these routes could ease the tension between prediction and load balancing. An exit histogram cannot establish which tokens benefit from continuing or whether the two objectives induce opposing gradients.
+The strength of the final update distinguishes these methods. On pass six the scaled models process about one token in six, but the two learned variants apply smaller relative updates than either fixed rule (Figure~\ref{fig:coupling}). A model can thus allocate tokens evenly across exits while limiting changes on deeper routes. Preserving useful features on these routes could ease the tension between prediction and load balancing.
 
 \subsection{Gradient fluctuations and optimization dynamics}
 \label{sec:grad}
