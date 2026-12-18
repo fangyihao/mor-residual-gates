@@ -456,7 +456,7 @@ Uniform and power-law scaling offer a second check. Uniform scaling gives a smal
 \section{Limitations}
 \label{sec:limitations}
 \subsection{Limits of the measurements}
-The reported angles describe local changes in pooled samples. A token can experience several small rotations in the same direction or opposing rotations that cancel. Estimating its cumulative shift and the change in its prediction would require paired states and intermediate predictions. Similarly, a global gradient norm contains no information about the angle between the language-model and load-balancing gradients. The available logs cannot establish that the gates prevent harmful drift, eliminate gradient conflict or improve training stability.
+The reported angles describe local changes in pooled samples. A token can experience several small rotations in the same direction or opposing rotations that cancel. Estimating its cumulative shift and the change in its prediction would require paired states and intermediate predictions. Similarly, a global gradient norm contains no information about the angle between the language-model and load-balancing gradients.
 
 \subsection{Generalization across models and routing strategies}
 Our local comparisons use one seed per configuration and one model family. Only the two \(K=3\) gated runs continue to the full budget and receive downstream evaluation. The full-budget Token-choice MoR reference comes from a separate study. Larger models and repeated runs would test whether the observed ordering persists. Expert-choice routing raises a further question because a change to one pass can affect which tokens the next pass selects.
