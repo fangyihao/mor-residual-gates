@@ -381,7 +381,7 @@ For nonzero \(\widehat X_{\ell,j}\) and \(\widehat Y_{\ell,j}\), the pooled inpu
 Here \(\langle\cdot,\cdot\rangle_F\) is the Frobenius inner product. Smaller angles indicate closer directional alignment. We compute the angle from the logged RMS values of the input, output and applied update (Appendix~\ref{app:angles}, Eq.~\eqref{eq:local_geometry}) and report it in degrees.
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=.78\linewidth]{figures/routing_updates.pdf}
+\includegraphics[width=.73\linewidth]{figures/routing_updates.pdf}
 \caption{Routing and updates at \(K=6\). A shows median reach over 43 intervals. The four scaling curves overlap. B--D take medians over five layers, then over intervals. C and D use logarithmic vertical axes.}
 \label{fig:coupling}
 \end{figure}
@@ -389,7 +389,7 @@ Here \(\langle\cdot,\cdot\rangle_F\) is the Frobenius inner product. Smaller ang
 \subsubsection{Raw and applied update magnitudes}
 At \(K=4\), about 25\% of tokens reach pass four under power-law scaling, Layer-and-recursion-specific ReZero and Recursion-specific ReZero. Their median raw RMS values are similar (5.60, 5.38 and 5.43). The corresponding median applied RMS values are 1.30, 0.22 and 0.08.
 \subsubsection{Relative update magnitude}
-At maximum depths \(K=3,4,6\), the extra passes \(j=2,\ldots,K\) give \(2+3+5=10\) pairs \((K,j)\). For each pair, both ReZero variants have lower median applied RMS and relative update magnitude than all three baselines (Table~\ref{tab:passes}). At \(K=6\), reach is nearly identical across the four scaling methods (Figure~\ref{fig:coupling}).
+At maximum depths \(K=3,4,6\), the extra passes \(j=2,\ldots,K\) give 10 pairs \((K,j)\). For each pair, both ReZero variants have lower median applied RMS and relative update magnitude than all three baselines (Table~\ref{tab:passes}). At \(K=6\), this holds even when nearly identical fractions of tokens reach each pass under all four scaling methods (Figure~\ref{fig:coupling}).
 \subsubsection{Directional changes}
 On pass four at \(K=4\), median angles follow the same ordering as applied RMS (\(0.72^\circ\), \(0.22^\circ\), \(0.08^\circ\)). Both variants have smaller median angles than all three baselines for nine of ten \((K,j)\) pairs. On pass two at \(K=6\), Layer-and-recursion-specific ReZero makes a smaller relative update than uniform scaling (2.21\% versus 2.33\%) but yields a larger angle (\(1.03^\circ\) versus \(0.93^\circ\)).
 \clearpage
