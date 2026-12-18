@@ -577,9 +577,6 @@ This gradient measures sensitivity to the weight on the chosen state. It gives n
 
 Under direct replacement, \(\nabla_{\mathbf{z}_t}\mathcal L_{\rm LM}=\mathbf{0}\) through the hard choice. The balancing and router \(z\)-losses still train the router. Coupling persists through \(\mathbf{h}_t\). Language modeling changes the input features used for future routing decisions, and routing selects the tokens that contribute to each repeated layer and gate gradient in Eq.~\eqref{eq:gate_grad}.
 
-\subsection{Controls for separating effects}
-A control that stops the gradient through \(p_{t,d_t}\) in the first rule would retain the same forward computation for fixed parameters. A second control could hold the second exit rule fixed and compare unit coefficients with learned coefficients initialized at zero or one. Comparing gradients from the separate objectives on shared parameters would distinguish cancellation from reinforcement. The current global norms do not support those comparisons.
-
 \clearpage
 \section{Measuring representation shift}
 \label{app:measurement}
