@@ -434,7 +434,7 @@ At \(K=6\), the four scaling methods have similar average depth and executed wor
 
 \begin{table}[!ht]
 \centering
-\caption{Early ablations at \(K=6\). Depth and \(S\) are medians over 43 intervals. Work counts executed token-layers per input token through step 512. NLL is measured at that checkpoint.}
+\caption{Early ablations at \(K=6\). We report medians over 43 intervals for \(\bar d\) and \(S\) (Section~\ref{sec:utilization}). Work counts executed token-layers per input token through step 512. NLL is measured at that checkpoint.}
 \label{tab:synthesis}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
@@ -450,7 +450,7 @@ Recursion-specific ReZero & 3.500 & 0.71 & 20.70 & 4.0127\\
 \end{tabular*}
 \end{table}
 
-Uniform and power-law scaling offer a second check. Uniform scaling gives a smaller \(S\) than power-law scaling but higher NLL. Thus neither balanced exits nor smaller updates alone account for the observed ranking. Learning how much to change the representation on each pass gives a model more flexibility than either fixed rule.
+Uniform and power-law scaling offer a second check. Uniform scaling gives a smaller \(S\) than power-law scaling but higher NLL. Thus neither balanced exits nor smaller updates alone account for the observed ranking. Unlike uniform and power-law scaling, the learned gates allow update coefficients to vary nonmonotonically across recursive passes and even reverse the direction of a proposed update (Appendix~\ref{sec:learned_gates}). This flexibility may help the model preserve useful representations while selectively refining them on subsequent passes.
 
 \clearpage
 \section{Discussion and limitations}
