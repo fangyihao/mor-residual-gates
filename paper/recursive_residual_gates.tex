@@ -318,7 +318,7 @@ We first ask whether the gates limit local representation shift when similar fra
 
 \subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
-For a matrix \(V\in\mathbb{R}^{n\times d_{\rm model}}\) of \(n\) sampled hidden states or updates, we measure magnitude by
+For layer \(\ell\) on pass \(j\), let \(n\) be the number of positions sampled across all workers in one reporting interval. We stack their hidden states or updates as rows of \(V\in\mathbb{R}^{n\times d_{\rm model}}\) and compute
 \[
  \rms(V)=
  \sqrt{\frac{1}{n\,d_{\rm model}}\sum_{i=1}^{n}\sum_{k=1}^{d_{\rm model}} V_{ik}^{2}}
