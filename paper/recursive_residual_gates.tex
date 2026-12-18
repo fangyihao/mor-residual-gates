@@ -369,7 +369,7 @@ At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token
 \clearpage
 \subsection{Mitigating local representation shift}
 \label{sec:local}
-We compare the raw proposal \(F_\ell(X)-X\) with the applied update \(Y-X\) before exit weighting. Each worker samples up to 16 positions on the first microbatch of an interval. The input--output angle measures rotation of the pooled sample. The sampled positions can change across passes (Appendix~\ref{app:measurement}).
+Section~\ref{sec:stabilization} defines the raw update \(\Delta_{\ell,j}=F_\ell(X_{\ell,j})-X_{\ell,j}\) and the applied update \(Y_{\ell,j}-X_{\ell,j}\). They coincide on the first pass for all methods and on every pass for Token-choice MoR. On later passes, the four scaling methods apply \(\epsilon_{\ell,j}\Delta_{\ell,j}\) (Eq.~\eqref{eq:general_recursive_scaling}). Before exit weighting, we compare \(\rms(\widehat\Delta_{\ell,j})\) and \(\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\) at the same sampled positions (Section~\ref{sec:utilization}). The input--output angle measures rotation of the pooled sample. Positions can vary across passes (Appendix~\ref{app:measurement}).
 
 \begin{figure}[!ht]
 \centering
@@ -378,7 +378,7 @@ We compare the raw proposal \(F_\ell(X)-X\) with the applied update \(Y-X\) befo
 \label{fig:coupling}
 \end{figure}
 
-\subsubsection{Raw and applied residual magnitudes}
+\subsubsection{Raw and applied update magnitudes}
 At \(K=4\), about 25\% of tokens reach pass four under power-law scaling and both ReZero variants. Their raw RMS values are similar (5.60, 5.38 and 5.43), but their applied RMS values are 1.30, 0.22 and 0.08, respectively. On the ungated first pass, raw and applied RMS agree within each run. The models train separately, so first-pass magnitudes can differ across runs.
 
 \subsubsection{Relative update magnitude}
