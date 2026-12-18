@@ -32,14 +32,18 @@
 \begingroup
 \centering
 {\LARGE\bfseries \papertitle\par}
-\vspace{9pt}
+\vspace{7pt}
 {\large\paperauthors\par}
-\vspace{3pt}
+\vspace{2pt}
 \affiliation\par
 \endgroup
-\vspace{3pt}
 \begingroup
-\linespread{0.95}\selectfont
+\renewcommand{\thefootnote}{}
+\footnotetext[0]{Yihao Fang (\href{mailto:yihao.fang@gmail.com}{\nolinkurl{yihao.fang@gmail.com}})\qquad
+  Boxing Chen (\href{mailto:boxing.chen@huawei.com}{\nolinkurl{boxing.chen@huawei.com}})}
+\endgroup
+\begingroup
+\linespread{0.92}\selectfont
 \begin{abstract}
 Token-choice Mixture-of-Recursions (MoR) selects a recursion depth for each token and applies every repeated Transformer layer at full strength. Extra passes can disrupt features that already support accurate next-token predictions. Load balancing can then compete with next-token prediction by favoring deeper routes for these tokens. To mitigate representation shift and ease this potential conflict, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. After 1.07 billion tokens, both achieve lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both yield smaller median relative updates on every extra pass and smaller pooled input--output angles in nine of ten comparisons. After 29.70 billion tokens at depth three, the two variants achieve NLLs of 2.8679 and 2.8615 and mean zero-shot accuracies of 41.0\% and 41.2\%, respectively, compared with the published Token-choice MoR results of 2.9163 and 40.0\%.
 \end{abstract}
