@@ -432,7 +432,7 @@ In the 1,374 reports per run after step 512, the rank correlations between \(I\)
 \label{fig:gradient_tail}
 \end{figure}
 
-The 5\% most imbalanced intervals contain three of four reported norms above the clipping threshold of 1 for Layer-and-recursion-specific ReZero and all fourteen for Recursion-specific ReZero. Most norms in this group of 69 intervals per run still lie below the threshold. During the largest recorded loss increase for the layer-specific gates, the gradient norm rose from 0.21 to 3.59 while the third-exit share changed by 0.79 percentage points (Figure~\ref{fig:spike}). These observations suggest an association between routing imbalance and gradient spikes (Appendix~\ref{app:dynamics}).
+The 5\% most imbalanced intervals contain three of four reported norms above the clipping threshold of 1 for Layer-and-recursion-specific ReZero and all fourteen for Recursion-specific ReZero. Most norms in this group of 69 intervals per run still lie below the threshold. During the largest recorded loss increase for the layer-specific gates, the gradient norm rose from 0.21 to 3.59 while the third-exit share changed by 0.80 percentage points (Figure~\ref{fig:spike}). These observations suggest an association between routing imbalance and gradient spikes (Appendix~\ref{app:dynamics}).
 
 \subsection{Connecting training dynamics to predictive performance}
 \label{sec:synthesis}
@@ -820,7 +820,7 @@ For Layer-and-recursion-specific ReZero, norms above 1 occur in 3 of the 69 most
 \label{fig:spike}
 \end{figure}
 
-Between steps 9,650 and 9,660, Layer-and-recursion-specific ReZero's training loss rises from 2.956 to 4.544 and its logged gradient norm from 0.21 to 3.59. The third-exit share falls by 0.79 percentage points (33.27\% to 32.48\%). The router \(z\)-loss rises from 1.72 to 11.25 and reaches 49.50 at step 9,670, when the language-model loss has already fallen to 3.100. By step 9,690 the latter returns to 2.956. The timing alone cannot identify the cause of the spike or establish whether silent data corruption \citep{ma2025sdc} occurred.
+Between steps 9,650 and 9,660, Layer-and-recursion-specific ReZero's training loss rises from 2.956 to 4.544 and its logged gradient norm from 0.21 to 3.59. The third-exit share falls by 0.80 percentage points (from 33.274\% to 32.477\%), and mean depth decreases from 1.999 to 1.988 passes per token. The router \(z\)-loss rises from 1.72 to 11.25 and reaches 49.50 at step 9,670, when the language-model loss has already fallen to 3.100. By step 9,690 the latter returns to 2.956. The transient loss increase coincides with a sharp rise in the global gradient norm despite a relatively small change in routing proportions, suggesting that substantial gradient fluctuations can occur even when aggregate depth utilization remains nearly unchanged.
 
 \clearpage
 \section{Computational workload and additional results}
