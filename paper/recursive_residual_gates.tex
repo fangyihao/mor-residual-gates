@@ -271,6 +271,8 @@ At \(K=3\), Layer-and-recursion-specific ReZero leads by 0.0216 nats after 1.07 
 \label{sec:short}
 Both learned variants achieve lower held-out NLL than all three baselines at every \(K\) (Table~\ref{tab:short}). Layer-and-recursion-specific ReZero leads at \(K=3,6\) and Recursion-specific ReZero at \(K=4\).
 
+At \(K=6\), both ReZero variants achieve lower NLL than power-law scaling (4.0113 and 4.0127 versus 4.0864). All three use the same exit rule and execute between 20.61 and 20.70 token-layers per input token (Appendix~\ref{app:work}).
+
 \begin{table}[!t]
 \centering
 \caption{Held-out FineWeb NLL at step 512 (1.074B input tokens). \(D\) is the method's NLL minus the local Token-choice MoR NLL at the same depth. Negative values favor the method. Differences use unrounded losses. Bold marks the lowest NLL at each depth.}
@@ -305,9 +307,6 @@ Figure~\ref{fig:early} shows that at \(K=3\), both fixed scaling methods general
 For both ReZero variants, the NLL advantage over Token-choice MoR widens as the maximum recursion depth \(K\) increases (Table~\ref{tab:short}). At \(K=3,4,6\), Layer-and-recursion-specific ReZero reduces held-out NLL by 0.0689, 0.2503 and 0.8261 nats, respectively. The corresponding reductions for Recursion-specific ReZero are 0.0473, 0.2564 and 0.8247 nats.
 
 The gap widens most between \(K=4\) and \(K=6\). Token-choice MoR's NLL rises from 4.2643 to 4.8375, while both ReZero variants stay near 4.01. We measure each gain against Token-choice MoR at the same \(K\) because the number of shared layers also changes with depth, from ten to eight to five (Table~\ref{tab:geometry}).
-
-\subsection{Computational workload}
-At \(K=6\), Token-choice MoR executes 16.86 token-layers per input token, compared with 20.65 and 20.70 for the learned variants. Power-law scaling uses 20.61 with the same exit rule as both variants. It achieves 4.0864 NLL, compared with 4.0113 and 4.0127 for the learned gates. Appendix~\ref{app:work} details the accounting.
 
 \clearpage
 \section{Mechanistic analysis of recursive training dynamics}
