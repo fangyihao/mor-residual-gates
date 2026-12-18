@@ -318,13 +318,13 @@ We first ask whether the gates limit local representation shift when similar fra
 
 \subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
-For layer \(\ell\) on pass \(j\), let \(n\) be the number of positions sampled across all workers in one reporting interval. We stack their hidden states or updates as rows of \(V\in\mathbb{R}^{n\times d_{\rm model}}\) and compute
+For layer \(\ell\) on pass \(j\), let \(n\) denote the total number of sampled token positions in a reporting interval (Appendix~\ref{app:measurement}). We stack their hidden states or updates as rows of \(V\in\mathbb{R}^{n\times d_{\rm model}}\) and compute
 \[
  \rms(V)=
  \sqrt{\frac{1}{n\,d_{\rm model}}\sum_{i=1}^{n}\sum_{k=1}^{d_{\rm model}} V_{ik}^{2}}
  =\frac{\|V\|_F}{\sqrt{n\,d_{\rm model}}}.
 \]
-Let \(\widehat X_{\ell,j}\) and \(\widehat Y_{\ell,j}\) contain the same sampled positions from the layer input and output (Appendix~\ref{app:measurement}). For nonzero input RMS, the relative update magnitude and its median across \(B\) shared layers are
+Let \(\widehat X_{\ell,j}\) and \(\widehat Y_{\ell,j}\) contain the same sampled positions from the layer input and output. For nonzero input RMS, the relative update magnitude and its median across \(B\) shared layers are
 \[
  R_{\ell,j}=\frac{\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})}{\rms(\widehat X_{\ell,j})}
  =\frac{\|\widehat Y_{\ell,j}-\widehat X_{\ell,j}\|_F}{\|\widehat X_{\ell,j}\|_F},
@@ -602,7 +602,7 @@ Let \(\widehat\Delta_{\ell,j}\) denote the raw update at the positions sampled i
 \[
  \rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})=|\epsilon_{\ell,j}|\,\rms(\widehat\Delta_{\ell,j}).
 \]
-Each worker samples up to 16 evenly spaced positions per layer on the first microbatch of each interval. With 16 sequences this selects each sequence's first position. Compaction can change the sampled tokens and introduce padding. We pool second moments across workers. Gate values are recorded at interval end, so we use measured displacements.
+Each parallel training process (worker) samples up to 16 evenly spaced positions per layer and pass from the first microbatch of each interval. With 16 sequences this selects each sequence's first position. Compaction can change the sampled tokens and introduce padding. We pool second moments over all \(n\) positions sampled across workers. Gate values are recorded at interval end, so we use measured displacements.
 
 The interval ending at step 6,380 for Recursion-specific ReZero lacks third-pass samples. We exclude it from paired update comparisons. Exit fractions use every microbatch and remain available.
 
