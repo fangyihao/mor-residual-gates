@@ -301,7 +301,7 @@ Figure~\ref{fig:early} shows that at \(K=3\), both fixed scaling methods general
 \label{fig:early}
 \end{figure}
 
-\subsection{Sensitivity to maximum recursion depth}
+\subsection{Increasing NLL Gains with Recursion Depth}
 For both ReZero variants, the NLL advantage over Token-choice MoR widens as the maximum recursion depth \(K\) increases (Table~\ref{tab:short}). At \(K=3,4,6\), Layer-and-recursion-specific ReZero reduces held-out NLL by 0.0689, 0.2503 and 0.8261 nats, respectively. The corresponding reductions for Recursion-specific ReZero are 0.0473, 0.2564 and 0.8247 nats.
 
 The gap widens most between \(K=4\) and \(K=6\). Token-choice MoR's NLL rises from 4.2643 to 4.8375, while both ReZero variants stay near 4.01. We measure each gain against Token-choice MoR at the same \(K\) because the number of shared layers also changes with depth, from ten to eight to five (Table~\ref{tab:geometry}).
