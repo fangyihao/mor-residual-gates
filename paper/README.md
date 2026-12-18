@@ -8,7 +8,7 @@ From the directory containing this file, run
 latexmk -pdf -interaction=nonstopmode -halt-on-error recursive_residual_gates.tex
 ```
 
-Keep `references.bib` beside `recursive_residual_gates.tex`. The command above runs BibTeX automatically using the `unsrtnat` style supplied by `natbib`. All eight vector figures are included. The manuscript builds without the original logs.
+Keep `references.bib` and `mor-unsrtnat.bst` beside `recursive_residual_gates.tex`. The command above runs BibTeX automatically. The bundled style adapts `natbib`’s `unsrtnat` to make reference titles clickable without printing the URLs. All eight vector figures are included. The manuscript builds without the original logs.
 
 The manuscript uses `\nocite{*}` to preserve the original citation numbers in database order. Append new references to the end of `references.bib` and include only works cited in the manuscript.
 
