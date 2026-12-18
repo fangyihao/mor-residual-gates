@@ -318,8 +318,18 @@ We first ask whether the gates limit local representation shift when similar fra
 
 \subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
-Let \(q_j\) be the fraction of tokens reaching pass \(j\) in an interval. For each layer we divide the root mean square (RMS) of its applied update by its input RMS. Let \(r_j\) be the median of these ratios across the shared layers on that pass. Define the mean depth \(\bar d\), total reach-weighted relative update \(U\) and strength per extra visit \(S\) by
-
+For \(n\) sampled positions, the root mean square (RMS) of a hidden-state matrix \(V\in\mathbb{R}^{n\times d_{\rm model}}\) is
+\[
+ \rms(V)=
+ \sqrt{\frac{1}{n\,d_{\rm model}}\sum_{i=1}^{n}\sum_{k=1}^{d_{\rm model}} V_{ik}^{2}}
+ =\frac{\|V\|_F}{\sqrt{n\,d_{\rm model}}}.
+\]
+We sample the same positions in the input \(X_{\ell,j}\) and output \(Y_{\ell,j}\) of each layer (Appendix~\ref{app:measurement}). The relative update magnitude for layer \(\ell\) on pass \(j\) and its median across the \(B\) shared layers are
+\[
+ R_{\ell,j}=\frac{\rms(Y_{\ell,j}-X_{\ell,j})}{\rms(X_{\ell,j})},
+ \qquad r_j=\operatorname*{median}_{1\leq\ell\leq B} R_{\ell,j}.
+\]
+Let \(q_j\) be the fraction of tokens reaching pass \(j\) in a reporting interval. The mean depth \(\bar d\), total reach-weighted relative update \(U\) and strength per extra visit \(S\) are
 \begin{equation}
  \bar d=\sum_{j=1}^K q_j,\qquad
  U=\sum_{j=2}^K q_j r_j,\qquad
@@ -327,14 +337,14 @@ Let \(q_j\) be the fraction of tokens reaching pass \(j\) in an interval. For ea
  \label{eq:strength}
 \end{equation}
 
-The first pass contributes to \(\bar d\) alone. Both \(U\) and \(S\) combine interval-wide reach with sampled layer magnitudes. Updates in opposite directions both contribute, so neither measure captures net displacement.
+Only \(\bar d\) includes the first pass. \(U\) and \(S\) weight sampled magnitudes by interval-wide reach and count opposing updates even when their net displacement is zero.
 
 \begin{table}[!ht]
 \centering
 \caption{Medians over 43 intervals. We compute \(S\) and \(U\) as percentages of local input RMS before taking medians, so the median of \(U\) can differ from the product of the medians of \(S\) and \(\bar d-1\).}
 \label{tab:strength}
 \small
-\renewcommand{\arraystretch}{1.16}
+\renewcommand{\arraystretch}{1.10}
 \setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
 \toprule
@@ -351,9 +361,9 @@ Recursion-specific ReZero & 2.000 & 0.51 & 0.51 & 2.502 & 0.53 & 0.80 & 3.500 & 
 \end{tabular*}
 \end{table}
 
-At \(K=6\), the four scaling methods average about 3.50 passes per token, yet the learned variants apply much smaller changes per visit (Table~\ref{tab:strength}). The median \(S\) falls from 2.27\% under power-law scaling to 1.31\% and 0.71\% under the two learned variants. Both learned variants have lower \(S\) and \(U\) than all three baselines at each \(K\).
+Both ReZero variants have lower \(S\) and \(U\) than all three baselines at each \(K\) (Table~\ref{tab:strength}). At \(K=6\), the four scaling methods average about 3.50 passes per token, yet median \(S\) falls from 2.27\% for power-law scaling to 1.31\% and 0.71\% for the two ReZero variants.
 
-Reach matters when interpreting these differences. At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token-choice MoR. More tokens continue, raising \(U\) from 2.62\% to 3.05\%. A smaller update on each visit can therefore coexist with a larger total over the route.
+At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token-choice MoR. More tokens continue, so \(U\) rises from 2.62\% to 3.05\% despite the smaller updates per visit.
 
 \clearpage
 \subsection{Mitigating local representation shift}
@@ -587,8 +597,10 @@ A control that stops the gradient through \(p_{t,d_t}\) in the first rule would 
 \section{Measuring representation shift}
 \label{app:measurement}
 \subsection{Sampling and aggregation}
-For a tensor \(V\), define \(\rms(V)=\sqrt{\operatorname{mean}(V^2)}\). At a single forward observation in exact arithmetic,
-\(\rms(Y_{\ell,j}-X_{\ell,j})=|\epsilon_{\ell,j}|\,\rms(\Delta_{\ell,j})\).
+For a single layer call, Eq.~\eqref{eq:scale} and the RMS definition in Section~\ref{sec:utilization} give the exact relation
+\[
+ \rms(Y_{\ell,j}-X_{\ell,j})=|\epsilon_{\ell,j}|\,\rms(\Delta_{\ell,j}).
+\]
 Each worker samples up to 16 evenly spaced positions per layer on the first microbatch of each interval. With 16 sequences this selects each sequence's first position. Compaction can change the sampled tokens and introduce padding. We pool second moments across workers. Gate values are recorded at interval end, so we use measured displacements.
 
 The interval ending at step 6,380 for Recursion-specific ReZero lacks third-pass samples. We exclude it from paired update comparisons. Exit fractions use every microbatch and remain available.
@@ -596,7 +608,7 @@ The interval ending at step 6,380 for Recursion-specific ReZero lacks third-pass
 We take the median across physical layers for each pass and report, then the median over reports for the early ablations. The local measurements weight sampled positions differently from the reach fractions, which cover all microbatches. The summaries in Eq.~\eqref{eq:strength} describe the scale of updates at each pass without reconstructing individual token trajectories.
 
 \subsection{Relative updates and pooled angles}
-For each layer and pass, define \(x=\rms(X_{\ell,j})\), \(y=\rms(Y_{\ell,j})\) and \(a=\rms(Y_{\ell,j}-X_{\ell,j})\) on the same sample. The relative update \(R\) and angle \(\theta\) between input and output satisfy
+For each layer and pass, define \(x=\rms(X_{\ell,j})\), \(y=\rms(Y_{\ell,j})\) and \(a=\rms(Y_{\ell,j}-X_{\ell,j})\) on the same sample. The relative update \(R=R_{\ell,j}\) from Section~\ref{sec:utilization} and the input--output angle \(\theta\) satisfy
 \begin{equation}
  R=\frac{a}{x},\qquad
  \theta=\arccos\!\left(\frac{x^2+y^2-a^2}{2xy}\right),\qquad x,y>0 .
