@@ -464,7 +464,7 @@ Our local comparisons use one seed per configuration and one model family. Only 
 \section{Conclusion}
 To mitigate representation shift and reduce potential conflict between next-token prediction and load balancing, we decouple update magnitude from recursion depth. Our two ReZero-style gates learn how much of each repeated layer's proposed update to apply. Both lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. At similar depths, the learned gates yield smaller local shifts while allowing stronger updates to resume on later passes.
 
-Future work could explore how adaptive routing and recursive updates to token representations influence one another across passes~\citep{adaponderlm}. A second question is whether transferring gate values from smaller models can help larger models achieve comparable performance with fewer training tokens.
+Future work could explore how adaptive routing and recursive updates to token representations influence one another across passes~\citep{adaponderlm}. Studying this interaction across model sizes could reveal whether transferring gate values from smaller models helps larger models achieve comparable performance with fewer training tokens.
 
 \clearpage
 \appendix
