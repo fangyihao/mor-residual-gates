@@ -271,7 +271,7 @@ At \(K=3\), Layer-and-recursion-specific ReZero leads by 0.0216 nats after 1.07 
 \label{sec:short}
 Both learned variants achieve lower held-out NLL than all three baselines at every \(K\) (Table~\ref{tab:short}). Layer-and-recursion-specific ReZero leads at \(K=3,6\) and Recursion-specific ReZero at \(K=4\).
 
-At \(K=6\), Layer-and-recursion-specific ReZero and Recursion-specific ReZero achieve held-out NLLs of 4.0113 and 4.0127, respectively, compared with 4.0864 for power-law scaling. These three methods share the same exit rule and execute 20.61--20.70 token-layers per input token. Token-choice MoR uses a different exit rule and records a higher NLL of 4.8375 while executing fewer token-layers per input token (16.86, Appendix~\ref{app:work}).
+At \(K=6\), Layer-and-recursion-specific ReZero and Recursion-specific ReZero achieve held-out NLLs of 4.0113 and 4.0127, respectively, compared with 4.0864 for power-law scaling and 4.8375 for Token-choice MoR. The two ReZero variants and power-law scaling execute 20.61--20.70 token-layers per input token, versus 16.86 for Token-choice MoR (Appendix~\ref{app:work}).
 
 \begin{table}[!t]
 \centering
