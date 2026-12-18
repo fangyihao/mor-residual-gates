@@ -318,7 +318,6 @@ The gap widens most between \(K=4\) and \(K=6\). Token-choice MoR's NLL rises fr
 \clearpage
 \section{Mechanistic analysis of recursive training dynamics}
 \label{sec:analysis}
-\subsection{Interaction between routing and representation learning}
 A decision to continue has two consequences during training. The token receives another sequence of transformations, and its loss contributes to the gradients of the layers it visits. In turn, training the layers upstream of the router changes the features on which later routing decisions depend. Within a forward pass the route is already set. Across optimizer updates the routing distribution can change along with the representations.
 
 We first ask whether the gates limit local representation shift when similar fractions of tokens reach each pass. We then examine whether balanced exits can coexist with small updates and how imbalance relates to gradient fluctuations. The 43 early intervals in Figure~\ref{fig:early} allow comparisons at a common token budget. The two longer runs show how these patterns evolve.
