@@ -393,24 +393,6 @@ At maximum depths \(K=3,4,6\), the extra passes \(j=2,\ldots,K\) give 10 pairs \
 \subsubsection{Directional changes}
 On pass four at \(K=4\), median angles follow the same ordering as applied RMS (\(0.72^\circ\), \(0.22^\circ\), \(0.08^\circ\)). Both variants have smaller median angles than all three baselines for nine of ten \((K,j)\) pairs. On pass two at \(K=6\), Layer-and-recursion-specific ReZero makes a smaller relative update than uniform scaling (2.21\% versus 2.33\%) but yields a larger angle (\(1.03^\circ\) versus \(0.93^\circ\)).
 \clearpage
-\subsection{Emergence of learned recursive refinement}
-\label{sec:learned_gates}
-At \(K=6\), the fraction of tokens reaching a pass can only decrease or stay constant. The strength of an update need not follow that pattern. Recursion-specific ReZero applies a median RMS of 0.59 on pass two, 0.33 on pass three and 0.02 on pass four. It then increases to 0.05 and 0.32 on passes five and six, even though raw RMS remains between 4.84 and 5.15 throughout (Table~\ref{tab:passes}).
-
-The last increase appears in all 43 reports for Recursion-specific ReZero, in 21 for Layer-and-recursion-specific ReZero and in none for power-law scaling. The shared sixth-pass gate is negative at all 43 report ends, reaching \(-0.038\) at step 512 (Figure~\ref{fig:deep}). A negative coefficient reverses the current proposal. Whether this corrects an earlier prediction depends on the direction of earlier updates and the final readout.
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=.98\linewidth]{figures/gate_dynamics.pdf}
-\caption{Full \(K=3\) runs. A and B show training loss and shared gates on a logarithmic token axis. C compares final layer-specific gates with shared gates. Orange indicates negative values.}
-\label{fig:diagnostics}
-\end{figure}
-
-At \(K=3\), the second and third shared gates reach 0.543 and 0.187 after 29.70 billion tokens (Figure~\ref{fig:diagnostics}). The median raw proposal grows by 56\% from pass two to pass three, while the median applied update shrinks by 47\%. For both gate parameterizations, the third pass applies a smaller median update than the second in every complete report after step 512 (Appendix~\ref{app:profiles}). The distinction persists even when the shared layers propose a larger change on the third pass.
-
-The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers gives up. The layer-specific model assigns negative gates to the first two layers on both extra passes, whereas the shared model uses a positive coefficient throughout each pass. The shared model can still vary the direction and magnitude of its applied updates through the layer proposals (Figure~\ref{fig:profiles}).
-
-\clearpage
 \subsection{Routing balance and potential competition between objectives}
 \label{sec:balance}
 All five methods use the same load-balancing coefficient of \(0.1\). The penalty encourages equal exit shares without enforcing quotas. At \(K=6\), exit one attracts the most tokens in 45 of the 52 early reports for Token-choice MoR. In the last interval, 38.3\% exit on pass one and 4.4\% on pass six (Figure~\ref{fig:exits}). \citet[Sec.~4.2 and Appendix~I.3]{bae2025mor} also report prolonged imbalance during training.
@@ -478,7 +460,7 @@ The router and the gate answer different questions. The router decides whether a
 
 \subsection{Representation preservation and useful refinement}
 The smallest angle need not give the lowest NLL. At \(K=3\), Recursion-specific ReZero has a smaller final-pass angle than Layer-and-recursion-specific ReZero (\(0.05^\circ\) versus \(0.19^\circ\)) but a higher early NLL (4.0741 versus 4.0526, Table~\ref{tab:short}). Useful refinement may require a change in direction.
-The gate can preserve a useful feature by suppressing an update, but it can also reverse a proposal. In particular, the last two passes at \(K=6\) show why a monotonic decay rule can miss a learned pattern of refinement.
+The gate can preserve a useful feature by suppressing an update, but it can also reverse a proposal. At \(K=6\), a monotonic decay rule can miss the increase in update magnitude on the last two passes (Appendix~\ref{sec:learned_gates}).
 
 \subsection{Coupling between routing and optimization objectives}
 A layer can learn small updates on frequently used routes. This offers a possible way to accommodate the load-balancing objective while retaining features useful for prediction. Fixed scaling also produces balanced exits, and all four scaling methods share an exit rule that differs from Token-choice MoR. Their comparison with the original model cannot attribute changes in routing solely to learned gates. A matched comparison with the original exit rule and separate gradient measurements for each objective could test this interpretation (Appendix~\ref{app:routing}).
@@ -721,7 +703,26 @@ The angles in Table~\ref{tab:passes} describe pooled samples whose tokens can ch
 \end{table}
 
 \clearpage
+\subsection{Emergence of learned recursive refinement}
+\label{sec:learned_gates}
+At \(K=6\), the fraction of tokens reaching a pass can only decrease or stay constant. The strength of an update need not follow that pattern. Recursion-specific ReZero applies a median RMS of 0.59 on pass two, 0.33 on pass three and 0.02 on pass four. It then increases to 0.05 and 0.32 on passes five and six, even though raw RMS remains between 4.84 and 5.15 throughout (Table~\ref{tab:passes}).
+
+The last increase appears in all 43 reports for Recursion-specific ReZero, in 21 for Layer-and-recursion-specific ReZero and in none for power-law scaling. The shared sixth-pass gate is negative at all 43 report ends, reaching \(-0.038\) at step 512 (Figure~\ref{fig:deep}). A negative coefficient reverses the current proposal. Whether this corrects an earlier prediction depends on the direction of earlier updates and the final readout.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.98\linewidth]{figures/gate_dynamics.pdf}
+\caption{Full \(K=3\) runs. A and B show training loss and shared gates on a logarithmic token axis. C compares final layer-specific gates with shared gates. Orange indicates negative values.}
+\label{fig:diagnostics}
+\end{figure}
+
+At \(K=3\), the second and third shared gates reach 0.543 and 0.187 after 29.70 billion tokens (Figure~\ref{fig:diagnostics}). The median raw proposal grows by 56\% from pass two to pass three, while the median applied update shrinks by 47\%. For both gate parameterizations, the third pass applies a smaller median update than the second in every complete report after step 512 (Appendix~\ref{app:full_profiles}). The distinction persists even when the shared layers propose a larger change on the third pass.
+
+The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers gives up. The layer-specific model assigns negative gates to the first two layers on both extra passes, whereas the shared model uses a positive coefficient throughout each pass. The shared model can still vary the direction and magnitude of its applied updates through the layer proposals (Figure~\ref{fig:profiles}).
+
+\clearpage
 \subsection{Full-budget updates and layer profiles}
+\label{app:full_profiles}
 Table~\ref{tab:passes} compares methods at the same early training budget. To examine how the gates behave later in training, we follow the two \(K=3\) ReZero runs through step 14,161. Table~\ref{tab:updates} shows the final measurements for every pass, including the ungated first pass.
 
 \begin{table}[!ht]
