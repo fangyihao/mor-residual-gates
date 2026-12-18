@@ -453,18 +453,8 @@ Recursion-specific ReZero & 3.500 & 0.71 & 20.70 & 4.0127\\
 Uniform and power-law scaling offer a second check. Uniform scaling gives a smaller \(S\) than power-law scaling but higher NLL. Thus neither balanced exits nor smaller updates alone account for the observed ranking. Unlike uniform and power-law scaling, the learned gates allow update coefficients to vary nonmonotonically across recursive passes and even reverse the direction of a proposed update (Appendix~\ref{sec:learned_gates}). This flexibility may help the model preserve useful representations while selectively refining them on subsequent passes.
 
 \clearpage
-\section{Discussion and limitations}
-\label{sec:discussion}
-\subsection{Implications for recursive Transformer design}
-The router and the gate answer different questions. The router decides whether a token reaches another pass. The gate scales what a layer proposes once that token arrives. Sharing a coefficient across layers still permits different changes because each layer produces its own proposal. At \(K=3\), two such coefficients give the best full-budget NLL and mean accuracy among the token-choice models in Table~\ref{tab:main}.
-
-\subsection{Representation preservation and useful refinement}
-The smallest angle need not give the lowest NLL. At \(K=3\), Recursion-specific ReZero has a smaller final-pass angle than Layer-and-recursion-specific ReZero (\(0.05^\circ\) versus \(0.19^\circ\)) but a higher early NLL (4.0741 versus 4.0526, Table~\ref{tab:short}). Useful refinement may require a change in direction.
-The gate can preserve a useful feature by suppressing an update, but it can also reverse a proposal. At \(K=6\), a monotonic decay rule can miss the increase in update magnitude on the last two passes (Appendix~\ref{sec:learned_gates}).
-
-\subsection{Coupling between routing and optimization objectives}
-A layer can learn small updates on frequently used routes. This offers a possible way to accommodate the load-balancing objective while retaining features useful for prediction. Fixed scaling also produces balanced exits, and all four scaling methods share an exit rule that differs from Token-choice MoR. Their comparison with the original model cannot attribute changes in routing solely to learned gates. A matched comparison with the original exit rule and separate gradient measurements for each objective could test this interpretation (Appendix~\ref{app:routing}).
-
+\section{Limitations}
+\label{sec:limitations}
 \subsection{Limits of the measurements}
 The reported angles describe local changes in pooled samples. A token can experience several small rotations in the same direction or opposing rotations that cancel. Estimating its cumulative shift and the change in its prediction would require paired states and intermediate predictions. Similarly, a global gradient norm contains no information about the angle between the language-model and load-balancing gradients. The available logs cannot establish that the gates prevent harmful drift, eliminate gradient conflict or improve training stability.
 
