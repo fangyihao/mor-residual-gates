@@ -464,7 +464,9 @@ Our local comparisons use one seed per configuration and one model family. Only 
 \section{Conclusion}
 To mitigate representation shift and reduce potential conflict between next-token prediction and load balancing, we decouple update magnitude from recursion depth. Our two ReZero-style gates learn how much of each repeated layer's proposed update to apply. Both lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. At similar depths, the learned gates yield smaller local shifts while allowing stronger updates to resume on later passes.
 
-Future work could test whether the negative sixth-pass gate learned by Recursion-specific ReZero at \(K=6\) (Appendix~\ref{sec:learned_gates}) improves next-token prediction. With routes held fixed, we could measure how each token's NLL changes when we set this gate to zero or reverse its sign. We could also test whether tokens routed to the same depth benefit from different update strengths by conditioning the gate on each token's hidden state.
+Future work could pair our residual gates with expert-choice routing in MoR~\citep{bae2025mor} or the token-wise halting policy of AdaPonderLM~\citep{adaponderlm}. In both settings, a recursive update can change which tokens reach the next pass. To measure how rerouting affects prediction, we could vary the update strength on one pass and compare NLL when subsequent routing decisions are held fixed and when they are recomputed from the updated hidden states.
+
+At fixed \(K\), Recursion-specific ReZero uses \(K-1\) gates regardless of model width or layer count. We could initialize a larger model's gates with values learned by a smaller model and test whether the larger model reaches a target validation NLL in fewer training tokens than an otherwise identical model with zero-initialized gates.
 
 \clearpage
 \appendix
@@ -868,7 +870,7 @@ Steps & \(K\) & Method & LM & Exit & Work\\
 
 \clearpage
 \setlength{\bibsep}{0pt}
-\begin{thebibliography}{99}\small\setlength{\baselineskip}{11pt}
+\begin{thebibliography}{99}\small\setlength{\baselineskip}{10.85pt}
 \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
 \bibitem[Bae et~al.(2025a)]{bae2025mor}
 S.~Bae, Y.~Kim, R.~Bayat, S.~Kim, J.~Ha, T.~Schuster, A.~Fisch, H.~Harutyunyan, Z.~Ji, A.~C.~Courville and S.-Y.~Yun.
@@ -980,6 +982,10 @@ D.~Hendrycks, C.~Burns, S.~Basart, A.~Zou, M.~Mazeika, D.~Song and J.~Steinhardt
 \bibitem[Ma et~al.(2025)]{ma2025sdc}
 J.~J.~Ma, H.~Pei, L.~Lausen and G.~Karypis.
 \href{https://aclanthology.org/2025.acl-long.996/}{Understanding Silent Data Corruption in LLM Training}. ACL, pp.~20372--20394, 2025.
+
+\bibitem[Song et~al.(2026)]{adaponderlm}
+S.~Song, H.~Li, Z.~Wang, B.~Zeng, F.~Song, Y.~Wang, Z.~J.~Xu, Z.~He and Z.~Lin.
+\href{https://arxiv.org/abs/2603.01914}{AdaPonderLM: Gated Pondering Language Models with Token-Wise Adaptive Depth}. arXiv:2603.01914, 2026.
 \end{thebibliography}
 \end{document}
 
