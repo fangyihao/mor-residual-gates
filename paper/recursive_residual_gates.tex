@@ -573,7 +573,7 @@ Let \(\mathbf{g}_t=\nabla_{\mathbf{s}_t}\mathcal L_{\rm LM}\) and let \(\mathbf{
    = \langle \mathbf{g}_t,\mathbf{u}_{t,d_t}\rangle\,p_{t,d_t}(\mathbf{e}_{d_t}-\mathbf{p}_t).
  \label{eq:router_gradient}
 \end{equation}
-This gradient measures sensitivity to the weight on the chosen state. It gives no direct comparison with the loss at another depth.
+This gradient measures sensitivity to the weight on the chosen state.
 
 Under direct replacement, \(\nabla_{\mathbf{z}_t}\mathcal L_{\rm LM}=\mathbf{0}\) through the hard choice. The balancing and router \(z\)-losses still train the router. Coupling persists through \(\mathbf{h}_t\). Language modeling changes the input features used for future routing decisions, and routing selects the tokens that contribute to each repeated layer and gate gradient in Eq.~\eqref{eq:gate_grad}.
 
