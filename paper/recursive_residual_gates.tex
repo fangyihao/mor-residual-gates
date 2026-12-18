@@ -808,11 +808,9 @@ At every depth Token-choice MoR shows a negative association between \(I\) and \
 
 \clearpage
 \subsection{Large gradients in the full runs}
-Among 1,374 reports per run after step 512, we compare norms above the clipping threshold of 1 with the 69 most imbalanced intervals. This comparison is exploratory. Consecutive reports can belong to one episode.
+Among 1,374 reports per run after step 512, we compare norms above the clipping threshold of 1 with the 69 most imbalanced intervals.
 
-For Layer-and-recursion-specific ReZero, norms above 1 occur in 3 of the 69 most imbalanced intervals and 1 of the remaining 1,305. For Recursion-specific ReZero the counts are 14 of 69 and 0 of 1,305. The top 1\% of intervals by imbalance capture 2 of 4 and 10 of 14 exceedances, respectively. Using only the 1,356 ten-step intervals per run leaves the top-5\% counts unchanged. The logs cannot resolve which change occurred first.
-
-These counts concern the gradient norm at each reporting step. We cannot count threshold crossings between reports or determine how much of any recorded norm comes from the router. A direct test of competition would measure the two loss gradients on the same parameters and minibatch and compare their inner product with their norms.
+For Layer-and-recursion-specific ReZero, norms above 1 occur in 3 of the 69 most imbalanced intervals and 1 of the remaining 1,305. For Recursion-specific ReZero the counts are 14 of 69 and 0 of 1,305. The top 1\% of intervals by imbalance capture 2 of 4 and 10 of 14 exceedances, respectively. Using only the 1,356 ten-step intervals per run leaves the top-5\% counts unchanged.
 
 \subsection{The transient loss increase}
 \begin{figure}[!ht]
