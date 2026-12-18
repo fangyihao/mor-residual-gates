@@ -410,10 +410,10 @@ The strength of the final update distinguishes these methods. On pass six the sc
 
 \subsection{Gradient fluctuations and optimization dynamics}
 \label{sec:grad}
-We next ask whether intervals with uneven exit fractions also show larger or more variable gradients. We measure imbalance by \(I=1-H_{\rm exit}\), where \(H_{\rm exit}\) is the normalized entropy of the hard exit fractions (Appendix~\ref{app:routing}, Eq.~\eqref{eq:reach}). Uniform exits give \(I=0\), and a single occupied exit gives \(I=1\). Let \(t\) index successive training reports. We pair each interval's imbalance \(I_t\) with the global gradient norm \(G_t\) at its final step. We measure fluctuations by the absolute change in log gradient norm, \(\delta_t=|\log G_t-\log G_{t-1}|\).
+We next ask whether intervals with uneven exit fractions also show larger or more variable gradients. We measure imbalance by \(I=1-H_{\rm exit}\), where \(H_{\rm exit}\) is the normalized entropy of the hard exit fractions (Appendix~\ref{app:routing}, Eq.~\eqref{eq:reach}). Uniform exits give \(I=0\), and a single occupied exit gives \(I=1\). Let \(\tau\) index successive training reports. We pair each interval's imbalance \(I_\tau\) with the global gradient norm \(G_\tau\) at its final step. We measure fluctuations by the absolute change in log gradient norm, \(\delta_\tau=|\log G_\tau-\log G_{\tau-1}|\).
 
 \paragraph{Early training.}
-Token-choice MoR has the most imbalanced exits at each \(K\). Yet at every depth at least one scaling method has a higher 95th percentile of \(G\). Across the 15 runs, the within-run Spearman correlation \(\rho_\delta\) between \(I_t\) and \(\delta_t\) ranges from \(-0.219\) to \(+0.355\) (Table~\ref{tab:gradients}). We find no consistent association between imbalance and the magnitude of successive fluctuations.
+Token-choice MoR has the most imbalanced exits at each \(K\). Yet at every depth at least one scaling method has a higher 95th percentile of \(G\). Across the 15 runs, the within-run Spearman correlation \(\rho_\delta\) between \(I_\tau\) and \(\delta_\tau\) ranges from \(-0.219\) to \(+0.355\) (Table~\ref{tab:gradients}). We find no consistent association between imbalance and the magnitude of successive fluctuations.
 
 \clearpage
 \paragraph{Full-budget runs.}
@@ -772,11 +772,11 @@ The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers g
 \label{app:dynamics}
 \label{app:gradients}
 \subsection{Early gradient fluctuations}
-Within each run we average tied ranks. For \(\rho_\delta\), we rank \(\exp(\delta_t)=\max(G_t,G_{t-1})/\min(G_t,G_{t-1})\) to preserve ties. The 43 reports give 43 pairs \((I_t,G_t)\) and 42 pairs \((I_t,\delta_t)\). The first 42 intervals each cover ten steps and the last covers two.
+Within each run we average tied ranks. For \(\rho_\delta\), we rank \(\exp(\delta_\tau)=\max(G_\tau,G_{\tau-1})/\min(G_\tau,G_{\tau-1})\) to preserve ties. The 43 reports give 43 pairs \((I_\tau,G_\tau)\) and 42 pairs \((I_\tau,\delta_\tau)\). The first 42 intervals each cover ten steps and the last covers two.
 
 \begin{table}[!ht]
 \centering
-\caption{Exit imbalance and gradients over the early intervals in Section~\ref{sec:grad}. \(I\) and \(G\) are medians and \(G_{95}\) is the empirical 95th percentile of the global gradient norm. The within-run Spearman correlations \(\rho_G\) and \(\rho_\delta\) relate exit imbalance \(I_t\) to the gradient norm \(G_t\) and its absolute log change \(\delta_t\), respectively.}
+\caption{Exit imbalance and gradients over the early intervals in Section~\ref{sec:grad}. \(I\) and \(G\) are medians and \(G_{95}\) is the empirical 95th percentile of the global gradient norm. The within-run Spearman correlations \(\rho_G\) and \(\rho_\delta\) relate exit imbalance \(I_\tau\) to the gradient norm \(G_\tau\) and its absolute log change \(\delta_\tau\), respectively.}
 \label{tab:gradients}
 \small
 \setlength{\tabcolsep}{3pt}
