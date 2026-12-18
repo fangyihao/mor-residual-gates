@@ -410,10 +410,10 @@ The strength of the final update distinguishes these methods. On pass six the sc
 
 \subsection{Gradient fluctuations and optimization dynamics}
 \label{sec:grad}
-We next ask whether intervals with uneven exit fractions also show larger or more variable gradients. We measure imbalance by \(I=1-H_{\rm exit}\), where \(H_{\rm exit}\) is the normalized entropy of the hard exit fractions (Appendix~\ref{app:routing}, Eq.~\eqref{eq:reach}). Uniform exits give \(I=0\), and a single occupied exit gives \(I=1\). We pair each interval with the global gradient norm \(G_t\) at its final step and measure fluctuations by \(V_t=|\log G_t-\log G_{t-1}|\) between successive reports.
+We next ask whether intervals with uneven exit fractions also show larger or more variable gradients. We measure imbalance by \(I=1-H_{\rm exit}\), where \(H_{\rm exit}\) is the normalized entropy of the hard exit fractions (Appendix~\ref{app:routing}, Eq.~\eqref{eq:reach}). Uniform exits give \(I=0\), and a single occupied exit gives \(I=1\). Let \(t\) index successive training reports. We pair each interval's imbalance \(I_t\) with the global gradient norm \(G_t\) at its final step. We measure fluctuations by the absolute change in log gradient norm, \(\delta_t=|\log G_t-\log G_{t-1}|\).
 
 \paragraph{Early training.}
-Token-choice MoR has the most imbalanced exits at each \(K\). Yet at every depth at least one scaling method has a higher 95th percentile of \(G\). Across the 15 runs, the within-run Spearman correlation between \(I_t\) and \(V_t\) ranges from \(-0.219\) to \(+0.355\) (Table~\ref{tab:gradients}). We find no consistent association between imbalance and the magnitude of successive fluctuations.
+Token-choice MoR has the most imbalanced exits at each \(K\). Yet at every depth at least one scaling method has a higher 95th percentile of \(G\). Across the 15 runs, the within-run Spearman correlation \(\rho_\delta\) between \(I_t\) and \(\delta_t\) ranges from \(-0.219\) to \(+0.355\) (Table~\ref{tab:gradients}). We find no consistent association between imbalance and the magnitude of successive fluctuations.
 
 \clearpage
 \paragraph{Full-budget runs.}
@@ -772,18 +772,18 @@ The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers g
 \label{app:dynamics}
 \label{app:gradients}
 \subsection{Early gradient fluctuations}
-Within each run we average tied ranks. For \(\rho_V\) we rank \(\exp(V_t)=\max(G_t,G_{t-1})/\min(G_t,G_{t-1})\) to preserve ties. The 43 reports give 43 pairs \((I_t,G_t)\) and 42 pairs \((I_t,V_t)\). The first 42 intervals each cover ten steps and the last covers two.
+Within each run we average tied ranks. For \(\rho_\delta\), we rank \(\exp(\delta_t)=\max(G_t,G_{t-1})/\min(G_t,G_{t-1})\) to preserve ties. The 43 reports give 43 pairs \((I_t,G_t)\) and 42 pairs \((I_t,\delta_t)\). The first 42 intervals each cover ten steps and the last covers two.
 
 \begin{table}[!ht]
 \centering
-\caption{Exit imbalance and gradients over the early intervals in Section~\ref{sec:grad}. \(I\) and \(G\) are medians and \(G_{95}\) is the empirical 95th percentile of the global gradient norm. \(\rho_G\) and \(\rho_V\) are within-run Spearman correlations of imbalance with gradient norm and with its absolute log change, respectively.}
+\caption{Exit imbalance and gradients over the early intervals in Section~\ref{sec:grad}. \(I\) and \(G\) are medians and \(G_{95}\) is the empirical 95th percentile of the global gradient norm. The within-run Spearman correlations \(\rho_G\) and \(\rho_\delta\) relate exit imbalance \(I_t\) to the gradient norm \(G_t\) and its absolute log change \(\delta_t\), respectively.}
 \label{tab:gradients}
 \small
 \setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.10}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrrrr@{}}
 \toprule
-\(K\) & Method & \(I\) & \(G\) & \(G_{95}\) & \(\rho_G\) & \(\rho_V\)\\
+\(K\) & Method & \(I\) & \(G\) & \(G_{95}\) & \(\rho_G\) & \(\rho_\delta\)\\
 \midrule
 3 & Token-choice MoR & \(6.98{\times}10^{-2}\) & 0.303 & 0.500 & \(-0.589\) & \(-0.005\)\\
  & Uniform & \(6.85{\times}10^{-6}\) & 0.320 & 0.473 & \(+0.448\) & \(+0.026\)\\
