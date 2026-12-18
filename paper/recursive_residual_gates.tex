@@ -118,14 +118,14 @@ Token-choice MoR applies the full transformation \(F_\ell\) on each visit. The s
 
 \subsubsection{Accumulation of representation shift}
 \label{sec:pass_state}
-For \(t\in A_j\), let \(\mathbf{u}_{t,j}\in\mathbb{R}^{d_{\rm model}}\) be the hidden-state vector at position \(t\) after the last shared layer \(F_B\) on pass \(j\), including any residual scaling. Here \(d_{\rm model}\) is the hidden dimension. If \(j<d_t\), this vector enters \(F_1\) on the next pass. At \(j=d_t\), the exit rule uses it to form the input to \(F_{\rm out}\) (Eq.~\eqref{eq:exit} in Appendix~\ref{app:routing}). For \(2\le j\le d_t\), the sum telescopes in each coordinate, giving the vector identity
+For \(t\in A_j\), let \(\mathbf{u}_{t,j}\in\mathbb{R}^{d_{\rm model}}\) be the hidden-state vector of token \(t\) after the last shared layer \(F_B\) on pass \(j\), including any residual scaling. It enters \(F_1\) on the next pass if \(j<d_t\). At \(j=d_t\), the exit rule uses it to form the input to \(F_{\rm out}\) (Appendix~\ref{app:routing}, Eq.~\eqref{eq:exit}). For \(2\le j\le d_t\), summing the changes across passes gives the vector identity
 \begin{equation}
  \mathbf{u}_{t,j}-\mathbf{u}_{t,1}
  =\sum_{r=2}^{j}\bigl(\mathbf{u}_{t,r}-\mathbf{u}_{t,r-1}\bigr)
  \in\mathbb{R}^{d_{\rm model}}.
  \label{eq:pass_shift}
 \end{equation}
-This displacement vector describes \emph{representation drift}. Its magnitude is the scalar \(\|\mathbf{u}_{t,j}-\mathbf{u}_{t,1}\|_2\). Aligned changes add, while opposing changes can cancel. Local magnitudes alone cannot determine the net displacement (Appendix~\ref{app:measurement}).
+The left-hand side is the token's net \emph{representation drift}. For a hidden state or displacement \(\mathbf{v}\), the root mean square \(\rms(\mathbf{v})=\|\mathbf{v}\|_2/\sqrt{d_{\rm model}}\) measures magnitude per component. Here \(\|\cdot\|_2\) is the Euclidean norm and \(d_{\rm model}\) is the hidden dimension. Aligned changes add, while opposing changes can cancel. Local magnitudes alone cannot determine the net displacement (Appendix~\ref{app:measurement}).
 
 \subsubsection{Potential competition between training objectives}
 The training loss combines next-token cross-entropy, a load-balancing penalty and a penalty on router logits (Appendix~\ref{app:routing}).
@@ -139,25 +139,25 @@ Suppose most tokens exit after one pass. Moving some to a later exit can reduce 
 \label{sec:stabilization}
 To limit representation shift and ease the potential conflict between the two objectives, we let a layer attenuate its update without changing which tokens reach it.
 
-Each row of \(X_{\ell,j}\in\mathbb{R}^{|A_j|\times d_{\rm model}}\) holds the hidden-state vector of one active token entering \(F_\ell\) on pass \(j\). The rows follow token order for causal attention. The first pass gives \(Y_{\ell,1}=F_\ell(X_{\ell,1})\). For \(j\ge2\), define
+Each row of \(X_{\ell,j}\in\mathbb{R}^{|A_j|\times d_{\rm model}}\) is the hidden-state vector of one active token entering \(F_\ell\) on pass \(j\). Rows follow token order for causal attention. On every pass, the unscaled output and raw update are
 \begin{align}
   \widetilde Y_{\ell,j}&=F_\ell(X_{\ell,j}),&
   \Delta_{\ell,j}&=\widetilde Y_{\ell,j}-X_{\ell,j}. \label{eq:recursive_delta}
 \end{align}
-Every residual-scaling variant uses the update
+The first pass is ungated, \(Y_{\ell,1}=\widetilde Y_{\ell,1}\). On each extra pass, the scaled output is
 \begin{equation}
   \boxed{Y_{\ell,j}=X_{\ell,j}+\epsilon_{\ell,j}\Delta_{\ell,j},
        \qquad j=2,\ldots,K.}
   \label{eq:general_recursive_scaling}
 \end{equation}
-Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). The row of \(Y_{B,j}\) corresponding to position \(t\) is the hidden-state vector \(\mathbf{u}_{t,j}\) defined in Section~\ref{sec:pass_state}. If the token continues, this vector becomes its input to \(F_1\) on the next pass. For fixed inputs and routes,
+Within a pass, \(X_{\ell+1,j}=Y_{\ell,j}\) for \(\ell<B\). For \(t\in A_j\) and \(j\ge2\), the rows of \(X_{1,j}\) and \(Y_{B,j}\) for token \(t\) are \(\mathbf{u}_{t,j-1}\) and \(\mathbf{u}_{t,j}\), respectively (Section~\ref{sec:pass_state}). On these extra passes, the applied update satisfies
 \begin{equation}
  \|Y_{\ell,j}-X_{\ell,j}\|_F=|\epsilon_{\ell,j}|\,\|\Delta_{\ell,j}\|_F,
  \label{eq:scale}
 \end{equation}
-where \(\|\cdot\|_F\) denotes the Frobenius norm.
+where \(\|\cdot\|_F\) denotes the Frobenius norm. The same scaling holds for RMS (Section~\ref{sec:utilization}).
 
-The router selects \(A_j\), the layer proposes \(\Delta_{\ell,j}\), and the coefficient scales that proposal for all active tokens. The model can adjust the multiplier without changing the chosen depth. The actual change can still vary with the route through the inputs and attention context.
+The router selects \(A_j\), and \(\epsilon_{\ell,j}\) scales the raw update for all active tokens. The model can adjust this coefficient without changing the chosen depth. The update still depends on the layer input and attention context.
 
 \subsection{Learnable ReZero-style recursive residual gates}
 \label{sec:rezero_recursion}
@@ -318,15 +318,16 @@ We first ask whether the gates limit local representation shift when similar fra
 
 \subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
-For \(n\) sampled positions, the root mean square (RMS) of a hidden-state matrix \(V\in\mathbb{R}^{n\times d_{\rm model}}\) is
+For a matrix \(V\in\mathbb{R}^{n\times d_{\rm model}}\) of \(n\) sampled hidden states or updates, we measure magnitude by
 \[
  \rms(V)=
  \sqrt{\frac{1}{n\,d_{\rm model}}\sum_{i=1}^{n}\sum_{k=1}^{d_{\rm model}} V_{ik}^{2}}
  =\frac{\|V\|_F}{\sqrt{n\,d_{\rm model}}}.
 \]
-We sample the same positions in the input \(X_{\ell,j}\) and output \(Y_{\ell,j}\) of each layer (Appendix~\ref{app:measurement}). The relative update magnitude for layer \(\ell\) on pass \(j\) and its median across the \(B\) shared layers are
+Let \(\widehat X_{\ell,j}\) and \(\widehat Y_{\ell,j}\) contain the same sampled positions from the layer input and output (Appendix~\ref{app:measurement}). For nonzero input RMS, the relative update magnitude and its median across \(B\) shared layers are
 \[
- R_{\ell,j}=\frac{\rms(Y_{\ell,j}-X_{\ell,j})}{\rms(X_{\ell,j})},
+ R_{\ell,j}=\frac{\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})}{\rms(\widehat X_{\ell,j})}
+ =\frac{\|\widehat Y_{\ell,j}-\widehat X_{\ell,j}\|_F}{\|\widehat X_{\ell,j}\|_F},
  \qquad r_j=\operatorname*{median}_{1\leq\ell\leq B} R_{\ell,j}.
 \]
 Let \(q_j\) be the fraction of tokens reaching pass \(j\) in a reporting interval. The mean depth \(\bar d\), total reach-weighted relative update \(U\) and strength per extra visit \(S\) are
@@ -337,7 +338,7 @@ Let \(q_j\) be the fraction of tokens reaching pass \(j\) in a reporting interva
  \label{eq:strength}
 \end{equation}
 
-Only \(\bar d\) includes the first pass. \(U\) and \(S\) weight sampled magnitudes by interval-wide reach and count opposing updates even when their net displacement is zero.
+Only \(\bar d\) includes the first pass. \(U\) and \(S\) weight local magnitudes by reach. Neither measures net displacement (Eq.~\eqref{eq:pass_shift}), since opposing updates contribute even when they cancel.
 
 \begin{table}[!ht]
 \centering
@@ -597,9 +598,9 @@ A control that stops the gradient through \(p_{t,d_t}\) in the first rule would 
 \section{Measuring representation shift}
 \label{app:measurement}
 \subsection{Sampling and aggregation}
-For a single layer call, Eq.~\eqref{eq:scale} and the RMS definition in Section~\ref{sec:utilization} give the exact relation
+Let \(\widehat\Delta_{\ell,j}\) denote the raw update at the positions sampled in \(\widehat X_{\ell,j}\) and \(\widehat Y_{\ell,j}\). For \(j\ge2\), Eq.~\eqref{eq:general_recursive_scaling} implies the following identity in exact arithmetic
 \[
- \rms(Y_{\ell,j}-X_{\ell,j})=|\epsilon_{\ell,j}|\,\rms(\Delta_{\ell,j}).
+ \rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})=|\epsilon_{\ell,j}|\,\rms(\widehat\Delta_{\ell,j}).
 \]
 Each worker samples up to 16 evenly spaced positions per layer on the first microbatch of each interval. With 16 sequences this selects each sequence's first position. Compaction can change the sampled tokens and introduce padding. We pool second moments across workers. Gate values are recorded at interval end, so we use measured displacements.
 
@@ -608,7 +609,7 @@ The interval ending at step 6,380 for Recursion-specific ReZero lacks third-pass
 We take the median across physical layers for each pass and report, then the median over reports for the early ablations. The local measurements weight sampled positions differently from the reach fractions, which cover all microbatches. The summaries in Eq.~\eqref{eq:strength} describe the scale of updates at each pass without reconstructing individual token trajectories.
 
 \subsection{Relative updates and pooled angles}
-For each layer and pass, define \(x=\rms(X_{\ell,j})\), \(y=\rms(Y_{\ell,j})\) and \(a=\rms(Y_{\ell,j}-X_{\ell,j})\) on the same sample. The relative update \(R=R_{\ell,j}\) from Section~\ref{sec:utilization} and the input--output angle \(\theta\) satisfy
+Let \(x=\rms(\widehat X_{\ell,j})\), \(y=\rms(\widehat Y_{\ell,j})\) and \(a=\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\). The relative update \(R=R_{\ell,j}\) from Section~\ref{sec:utilization} and the input--output angle \(\theta\) satisfy
 \begin{equation}
  R=\frac{a}{x},\qquad
  \theta=\arccos\!\left(\frac{x^2+y^2-a^2}{2xy}\right),\qquad x,y>0 .
@@ -616,7 +617,7 @@ For each layer and pass, define \(x=\rms(X_{\ell,j})\), \(y=\rms(Y_{\ell,j})\) a
 \end{equation}
 We pool second moments across workers to recover the angle in degrees between the flattened input and output samples. Individual tokens can rotate by different amounts. Both measures precede exit weighting. The median \(R\) across layers gives \(r_j\) in Eq.~\eqref{eq:strength}.
 
-A layer with output \(Y=2X\) doubles the input norm, giving \(R=100\%\) and \(\theta=0^\circ\). An update can also rotate a state while preserving its norm. For a single sampled layer call, let \(s=\rms(Y_{\ell,j})/\rms(X_{\ell,j})\). With \(R\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
+A layer with output \(Y=2X\) doubles the input norm, giving \(R=100\%\) and \(\theta=0^\circ\). An update can also rotate a state while preserving its norm. For a single sampled layer call, let \(s=y/x\). With \(R\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
 \begin{equation}
  R^2=(s-1)^2+2s(1-\cos\theta).
  \label{eq:angular_change}
