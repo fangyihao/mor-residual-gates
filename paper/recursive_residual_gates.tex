@@ -426,7 +426,7 @@ In the 1,374 reports per run after step 512, the rank correlations between \(I\)
 \label{fig:gradient_tail}
 \end{figure}
 
-The 5\% most imbalanced intervals contain three of four reported norms above the clipping threshold of 1 for Layer-and-recursion-specific ReZero and all fourteen for Recursion-specific ReZero. Most norms in this group of 69 intervals per run still lie below the threshold. During the largest recorded loss increase for the layer-specific gates, the gradient norm rose from 0.21 to 3.59 while the third-exit share changed by 0.79 percentage points (Figure~\ref{fig:spike}). These observations describe co-occurrence. The reports cannot resolve which change came first (Appendix~\ref{app:dynamics}).
+The 5\% most imbalanced intervals contain three of four reported norms above the clipping threshold of 1 for Layer-and-recursion-specific ReZero and all fourteen for Recursion-specific ReZero. Most norms in this group of 69 intervals per run still lie below the threshold. During the largest recorded loss increase for the layer-specific gates, the gradient norm rose from 0.21 to 3.59 while the third-exit share changed by 0.79 percentage points (Figure~\ref{fig:spike}). These observations suggest an association between routing imbalance and gradient spikes. However, the temporal resolution of the training reports prevents us from determining which occurs first or establishing a causal relationship (Appendix~\ref{app:dynamics}).
 
 \subsection{Connecting training dynamics to predictive performance}
 \label{sec:synthesis}
