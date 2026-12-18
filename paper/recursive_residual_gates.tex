@@ -369,7 +369,7 @@ At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token
 \clearpage
 \subsection{Mitigating local representation shift}
 \label{sec:local}
-The raw update \(\Delta_{\ell,j}=F_\ell(X_{\ell,j})-X_{\ell,j}\) and the applied update \(Y_{\ell,j}-X_{\ell,j}\) coincide on the first pass and on all passes of Token-choice MoR (Section~\ref{sec:stabilization}). On later passes, the four scaling methods apply \(\epsilon_{\ell,j}\Delta_{\ell,j}\). We compare \(\rms(\widehat\Delta_{\ell,j})\) and \(\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\) on the same rows before exit weighting (Section~\ref{sec:utilization}).
+The applied update \(Y_{\ell,j}-X_{\ell,j}\) equals the raw update \(\Delta_{\ell,j}=F_\ell(X_{\ell,j})-X_{\ell,j}\) on the first pass and on every pass of Token-choice MoR. The four scaling methods apply \(\epsilon_{\ell,j}\Delta_{\ell,j}\) on later passes (Section~\ref{sec:stabilization}). Hats mark the same \(n\) sampled rows (Section~\ref{sec:utilization}). We compare \(\rms(\widehat\Delta_{\ell,j})\) and \(\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\) before exit weighting.
 
 For nonzero \(\widehat X_{\ell,j}\) and \(\widehat Y_{\ell,j}\), the pooled input--output angle is
 \[
@@ -378,7 +378,7 @@ For nonzero \(\widehat X_{\ell,j}\) and \(\widehat Y_{\ell,j}\), the pooled inpu
  {\|\widehat X_{\ell,j}\|_F\,\|\widehat Y_{\ell,j}\|_F}
  \right).
 \]
-Here \(\langle\cdot,\cdot\rangle_F\) is the Frobenius inner product. Smaller angles indicate closer directional alignment. We compute \(\theta_{\ell,j}\) from logged RMS values (Appendix~\ref{app:angles}) and report it in degrees.
+Here \(\langle\cdot,\cdot\rangle_F\) is the Frobenius inner product. Smaller angles indicate closer directional alignment. We use Eq.~\eqref{eq:local_geometry} in Appendix~\ref{app:angles} to compute \(\theta_{\ell,j}\) from the logged RMS values \(x_{\ell,j}\) (input), \(y_{\ell,j}\) (output) and \(a_{\ell,j}\) (applied update). We report \(\theta_{\ell,j}\) in degrees.
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=.78\linewidth]{figures/routing_updates.pdf}
@@ -616,25 +616,31 @@ We take the median across physical layers for each pass and report, then the med
 
 \subsection{Relative updates and pooled angles}
 \label{app:angles}
-For layer \(\ell\) on pass \(j\), write \(R=R_{\ell,j}\) and \(\theta=\theta_{\ell,j}\) (Sections~\ref{sec:utilization} and~\ref{sec:local}). Let \(x=\rms(\widehat X_{\ell,j})\), \(y=\rms(\widehat Y_{\ell,j})\) and \(a=\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\). Expanding the squared norm of the applied update gives
+For layer \(\ell\) on pass \(j\), the input, output and applied update RMS values on the same \(n\) sampled rows are
+\[
+ x_{\ell,j}=\rms(\widehat X_{\ell,j}),\qquad
+ y_{\ell,j}=\rms(\widehat Y_{\ell,j}),\qquad
+ a_{\ell,j}=\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j}).
+\]
+Expanding the squared Frobenius norm of the applied update gives
 \[
  2\langle\widehat X_{\ell,j},\widehat Y_{\ell,j}\rangle_F
- =n\,d_{\rm model}(x^2+y^2-a^2).
+ =n\,d_{\rm model}\bigl(x_{\ell,j}^2+y_{\ell,j}^2-a_{\ell,j}^2\bigr).
 \]
-The factor \(n\,d_{\rm model}\) cancels in the normalized inner product. For \(x,y>0\), the logged values give
+The factor \(n\,d_{\rm model}\) cancels in the cosine. The measures in Sections~\ref{sec:utilization} and~\ref{sec:local} can thus be computed as
 \begin{equation}
- R=\frac{a}{x},\qquad
- \theta=\arccos\!\left(\frac{x^2+y^2-a^2}{2xy}\right).
+ R_{\ell,j}=\frac{a_{\ell,j}}{x_{\ell,j}}\quad(x_{\ell,j}>0),\qquad
+ \theta_{\ell,j}=\arccos\!\left(\frac{x_{\ell,j}^2+y_{\ell,j}^2-a_{\ell,j}^2}{2x_{\ell,j}y_{\ell,j}}\right)\quad(x_{\ell,j},y_{\ell,j}>0).
  \label{eq:local_geometry}
 \end{equation}
-This is a single angle between the flattened input and output samples. Individual tokens can rotate by different amounts. We compute both measures before taking medians.
+The angle between the flattened samples can differ from individual token angles. We compute both measures before taking medians.
 
-For example, \(\widehat Y_{\ell,j}=2\widehat X_{\ell,j}\) gives \(R=100\%\) and \(\theta=0^\circ\). Conversely, a rotation can preserve the norm. With \(s=y/x\) and \(R\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
+With \(s_{\ell,j}=y_{\ell,j}/x_{\ell,j}\) and \(R_{\ell,j}\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
 \begin{equation}
- R^2=(s-1)^2+2s(1-\cos\theta).
+ R_{\ell,j}^2=(s_{\ell,j}-1)^2+2s_{\ell,j}(1-\cos\theta_{\ell,j}).
  \label{eq:angular_change}
 \end{equation}
-The first term measures a change in scale and the second a change in direction. For a fixed input, the gate scales the component of the raw update perpendicular to the input by \(\epsilon_{\ell,j}\). A small gate attenuates this component.
+The first term measures a change in scale and the second a change in direction. For example, \(\widehat Y_{\ell,j}=2\widehat X_{\ell,j}\) gives \(R_{\ell,j}=1\) (100\%) and \(\theta_{\ell,j}=0^\circ\). A rotation can preserve the norm. For a fixed input, \(\epsilon_{\ell,j}\) scales the component of \(\widehat\Delta_{\ell,j}\) perpendicular to \(\widehat X_{\ell,j}\).
 \subsection{Cumulative displacement across recursions}
 Consider a token that reaches pass \(j\) with nonzero states throughout. The angle between \(\mathbf{u}_{t,1}\) and \(\mathbf{u}_{t,j}\) is bounded by the sum of its intervening layer angles. Successive rotations can accumulate or cancel. Let \(\mathbf{v}_1,\ldots,\mathbf{v}_m\) be the \(m=B(j-1)\) applied layer updates after pass one. Before exit weighting, the squared displacement is
 \begin{equation}
