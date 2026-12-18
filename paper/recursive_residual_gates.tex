@@ -369,24 +369,29 @@ At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token
 \clearpage
 \subsection{Mitigating local representation shift}
 \label{sec:local}
-Section~\ref{sec:stabilization} defines the raw update \(\Delta_{\ell,j}=F_\ell(X_{\ell,j})-X_{\ell,j}\) and the applied update \(Y_{\ell,j}-X_{\ell,j}\). They coincide on the first pass for all methods and on every pass for Token-choice MoR. On later passes, the four scaling methods apply \(\epsilon_{\ell,j}\Delta_{\ell,j}\) (Eq.~\eqref{eq:general_recursive_scaling}). Before exit weighting, we compare \(\rms(\widehat\Delta_{\ell,j})\) and \(\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\) at the same sampled positions (Section~\ref{sec:utilization}). The input--output angle measures rotation of the pooled sample. Positions can vary across passes (Appendix~\ref{app:measurement}).
+The raw update \(\Delta_{\ell,j}=F_\ell(X_{\ell,j})-X_{\ell,j}\) and the applied update \(Y_{\ell,j}-X_{\ell,j}\) coincide on the first pass and on all passes of Token-choice MoR (Section~\ref{sec:stabilization}). On later passes, the four scaling methods apply \(\epsilon_{\ell,j}\Delta_{\ell,j}\). We compare \(\rms(\widehat\Delta_{\ell,j})\) and \(\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\) on the same rows before exit weighting (Section~\ref{sec:utilization}).
 
+For nonzero \(\widehat X_{\ell,j}\) and \(\widehat Y_{\ell,j}\), the pooled input--output angle is
+\[
+ \theta_{\ell,j}=\arccos\!\left(
+ \frac{\langle\widehat X_{\ell,j},\widehat Y_{\ell,j}\rangle_F}
+ {\|\widehat X_{\ell,j}\|_F\,\|\widehat Y_{\ell,j}\|_F}
+ \right).
+\]
+Here \(\langle\cdot,\cdot\rangle_F\) is the Frobenius inner product. Smaller angles indicate closer directional alignment. We compute \(\theta_{\ell,j}\) from logged RMS values (Appendix~\ref{app:angles}) and report it in degrees.
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=.84\linewidth]{figures/routing_updates.pdf}
+\includegraphics[width=.78\linewidth]{figures/routing_updates.pdf}
 \caption{Routing and updates at \(K=6\). A shows median reach over 43 intervals. The four scaling curves overlap. B--D take medians over five layers, then over intervals. C and D use logarithmic vertical axes.}
 \label{fig:coupling}
 \end{figure}
 
 \subsubsection{Raw and applied update magnitudes}
-At \(K=4\), about 25\% of tokens reach pass four under power-law scaling and both ReZero variants. Their raw RMS values are similar (5.60, 5.38 and 5.43), but their applied RMS values are 1.30, 0.22 and 0.08, respectively. On the ungated first pass, raw and applied RMS agree within each run. The models train separately, so first-pass magnitudes can differ across runs.
-
+At \(K=4\), about 25\% of tokens reach pass four under power-law scaling, Layer-and-recursion-specific ReZero and Recursion-specific ReZero. Their median raw RMS values are similar (5.60, 5.38 and 5.43). The corresponding median applied RMS values are 1.30, 0.22 and 0.08.
 \subsubsection{Relative update magnitude}
-Across all ten combinations of maximum depth \(K\) and additional pass \(j\), both learned variants have smaller median applied RMS and smaller median updates relative to input RMS than all three baselines (Table~\ref{tab:passes}). Figure~\ref{fig:coupling} shows how this separation emerges at \(K=6\) even as the four scaling methods send almost identical fractions of tokens to each pass.
-
+For all ten \((K,j)\) pairs with \(j\ge2\), both ReZero variants have lower median applied RMS and relative update magnitude than all three baselines (Table~\ref{tab:passes}). At \(K=6\), this holds even when nearly identical fractions of tokens reach each pass under all four scaling methods (Figure~\ref{fig:coupling}).
 \subsubsection{Directional changes}
-On pass four at \(K=4\), the median angle is \(0.72^\circ\) for power-law scaling, \(0.22^\circ\) for Layer-and-recursion-specific ReZero and \(0.08^\circ\) for Recursion-specific ReZero. Both learned variants have smaller median angles than all three baselines in nine of ten comparisons. The exception is pass two at \(K=6\). Layer-and-recursion-specific ReZero makes a smaller relative update than uniform scaling (2.21\% versus 2.33\%) but rotates the sample more (\(1.03^\circ\) versus \(0.93^\circ\)). Update magnitude and rotation capture different aspects of local change.
-
+On pass four at \(K=4\), median angles follow the same ordering as applied RMS (\(0.72^\circ\), \(0.22^\circ\), \(0.08^\circ\)). Both variants have smaller median angles than all three baselines for nine of ten \((K,j)\) pairs. On pass two at \(K=6\), Layer-and-recursion-specific ReZero makes a smaller relative update than uniform scaling (2.21\% versus 2.33\%) but yields a larger angle (\(1.03^\circ\) versus \(0.93^\circ\)).
 \clearpage
 \subsection{Emergence of learned recursive refinement}
 \label{sec:learned_gates}
@@ -505,12 +510,13 @@ Holding the hard route fixed in a backward pass and denoting the incoming adjoin
 \end{equation}
 The inner product sums over selected tokens and hidden coordinates. A shared \(\beta_j\) sums these contributions over layers. Even at zero gate, the inner product can be nonzero, so training still requires evaluation of the proposal.
 
-Let \(J_F\) and \(J_\theta F\) be the Jacobians of this layer with respect to its active input and weights. The gated layer has derivatives
+For one layer on pass \(j\ge2\), write \(X=X_{\ell,j}\), \(Y=Y_{\ell,j}\) and \(F=F_\ell\). Let \(\phi_\ell\) denote the shared weights of \(F_\ell\) and \(J_v\) the Jacobian with respect to \(v\). Holding the gate fixed gives
 \begin{equation}
- J_XY=I+\epsilon_{\ell,j}(J_F-I),\qquad
- J_\theta Y=\epsilon_{\ell,j}J_\theta F .
+ J_X Y=I+\epsilon_{\ell,j}(J_X F-I),\qquad
+ J_{\phi_\ell}Y=\epsilon_{\ell,j}J_{\phi_\ell}F ,
  \label{eq:jacobian}
 \end{equation}
+where \(I\) is the identity on the input coordinates.
 At initialization, each extra visit passes gradients through unchanged and contributes zero directly to the shared weights. Thereafter, Jacobians multiply along the route and contributions to shared weights add across visits \citep{deeploop}. Initial identity does not guarantee later contraction.
 
 \section{Fixed recursive residual scaling}
@@ -602,28 +608,33 @@ Let \(\widehat\Delta_{\ell,j}\) denote the raw update at the positions sampled i
 \[
  \rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})=|\epsilon_{\ell,j}|\,\rms(\widehat\Delta_{\ell,j}).
 \]
-Each parallel training process (worker) samples up to 16 evenly spaced positions per layer and pass from the first microbatch of each interval. With 16 sequences this selects each sequence's first position. Compaction can change the sampled tokens and introduce padding. We pool second moments over all \(n\) positions sampled across workers. Gate values are recorded at interval end, so we use measured displacements.
+Each parallel training process (worker) samples up to 16 evenly spaced positions per layer and pass on the first microbatch of each interval. With 16 sequences this selects the first position of each. Compaction can change sampled tokens across passes and introduce padding. We pool second moments over all \(n\) positions. We measure updates directly because gates are logged at interval end.
 
 The interval ending at step 6,380 for Recursion-specific ReZero lacks third-pass samples. We exclude it from paired update comparisons. Exit fractions use every microbatch and remain available.
 
 We take the median across physical layers for each pass and report, then the median over reports for the early ablations. The local measurements weight sampled positions differently from the reach fractions, which cover all microbatches. The summaries in Eq.~\eqref{eq:strength} describe the scale of updates at each pass without reconstructing individual token trajectories.
 
 \subsection{Relative updates and pooled angles}
-Let \(x=\rms(\widehat X_{\ell,j})\), \(y=\rms(\widehat Y_{\ell,j})\) and \(a=\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\). The relative update \(R=R_{\ell,j}\) from Section~\ref{sec:utilization} and the input--output angle \(\theta\) satisfy
+\label{app:angles}
+For layer \(\ell\) on pass \(j\), write \(R=R_{\ell,j}\) and \(\theta=\theta_{\ell,j}\) (Sections~\ref{sec:utilization} and~\ref{sec:local}). Let \(x=\rms(\widehat X_{\ell,j})\), \(y=\rms(\widehat Y_{\ell,j})\) and \(a=\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\). Expanding the squared norm of the applied update gives
+\[
+ 2\langle\widehat X_{\ell,j},\widehat Y_{\ell,j}\rangle_F
+ =n\,d_{\rm model}(x^2+y^2-a^2).
+\]
+The factor \(n\,d_{\rm model}\) cancels in the normalized inner product. For \(x,y>0\), the logged values give
 \begin{equation}
  R=\frac{a}{x},\qquad
- \theta=\arccos\!\left(\frac{x^2+y^2-a^2}{2xy}\right),\qquad x,y>0 .
+ \theta=\arccos\!\left(\frac{x^2+y^2-a^2}{2xy}\right).
  \label{eq:local_geometry}
 \end{equation}
-We pool second moments across workers to recover the angle in degrees between the flattened input and output samples. Individual tokens can rotate by different amounts. Both measures precede exit weighting. The median \(R\) across layers gives \(r_j\) in Eq.~\eqref{eq:strength}.
+This is a single angle between the flattened input and output samples. Individual tokens can rotate by different amounts. We compute both measures before taking medians.
 
-A layer with output \(Y=2X\) doubles the input norm, giving \(R=100\%\) and \(\theta=0^\circ\). An update can also rotate a state while preserving its norm. For a single sampled layer call, let \(s=y/x\). With \(R\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
+For example, \(\widehat Y_{\ell,j}=2\widehat X_{\ell,j}\) gives \(R=100\%\) and \(\theta=0^\circ\). Conversely, a rotation can preserve the norm. With \(s=y/x\) and \(R\) expressed as a fraction, Eq.~\eqref{eq:local_geometry} gives
 \begin{equation}
  R^2=(s-1)^2+2s(1-\cos\theta).
  \label{eq:angular_change}
 \end{equation}
-The first term captures a change in scale and the second a change in direction. This identity applies before taking medians. For a fixed input, the gate multiplies the perpendicular component of the proposal by \(\epsilon_{\ell,j}\). A small nonzero gate suppresses this source of directional drift while retaining a correction.
-
+The first term measures a change in scale and the second a change in direction. For a fixed input, the gate scales the component of the raw update perpendicular to the input by \(\epsilon_{\ell,j}\). A small gate attenuates this component.
 \subsection{Cumulative displacement across recursions}
 Consider a token that reaches pass \(j\) with nonzero states throughout. The angle between \(\mathbf{u}_{t,1}\) and \(\mathbf{u}_{t,j}\) is bounded by the sum of its intervening layer angles. Successive rotations can accumulate or cancel. Let \(\mathbf{v}_1,\ldots,\mathbf{v}_m\) be the \(m=B(j-1)\) applied layer updates after pass one. Before exit weighting, the squared displacement is
 \begin{equation}
