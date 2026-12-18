@@ -703,24 +703,6 @@ The angles in Table~\ref{tab:passes} describe pooled samples whose tokens can ch
 \end{table}
 
 \clearpage
-\subsection{Emergence of learned recursive refinement}
-\label{sec:learned_gates}
-At \(K=6\), the fraction of tokens reaching a pass can only decrease or stay constant. The strength of an update need not follow that pattern. Recursion-specific ReZero applies a median RMS of 0.59 on pass two, 0.33 on pass three and 0.02 on pass four. It then increases to 0.05 and 0.32 on passes five and six, even though raw RMS remains between 4.84 and 5.15 throughout (Table~\ref{tab:passes}).
-
-The last increase appears in all 43 reports for Recursion-specific ReZero, in 21 for Layer-and-recursion-specific ReZero and in none for power-law scaling. The shared sixth-pass gate is negative at all 43 report ends, reaching \(-0.038\) at step 512 (Figure~\ref{fig:deep}). A negative coefficient reverses the current proposal. Whether this corrects an earlier prediction depends on the direction of earlier updates and the final readout.
-
-\begin{figure}[!ht]
-\centering
-\includegraphics[width=.98\linewidth]{figures/gate_dynamics.pdf}
-\caption{Full \(K=3\) runs. A and B show training loss and shared gates on a logarithmic token axis. C compares final layer-specific gates with shared gates. Orange indicates negative values.}
-\label{fig:diagnostics}
-\end{figure}
-
-At \(K=3\), the second and third shared gates reach 0.543 and 0.187 after 29.70 billion tokens (Figure~\ref{fig:diagnostics}). The median raw proposal grows by 56\% from pass two to pass three, while the median applied update shrinks by 47\%. For both gate parameterizations, the third pass applies a smaller median update than the second in every complete report after step 512 (Appendix~\ref{app:full_profiles}). The distinction persists even when the shared layers propose a larger change on the third pass.
-
-The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers gives up. The layer-specific model assigns negative gates to the first two layers on both extra passes, whereas the shared model uses a positive coefficient throughout each pass. The shared model can still vary the direction and magnitude of its applied updates through the layer proposals (Figure~\ref{fig:profiles}).
-
-\clearpage
 \subsection{Full-budget updates and layer profiles}
 \label{app:full_profiles}
 Table~\ref{tab:passes} compares methods at the same early training budget. To examine how the gates behave later in training, we follow the two \(K=3\) ReZero runs through step 14,161. Table~\ref{tab:updates} shows the final measurements for every pass, including the ungated first pass.
@@ -767,6 +749,24 @@ At \(K=6\), all five physical layers learn negative coefficients on the last pas
 \caption{Coefficients at \(K=6\), step 512. The first five rows show Layer-and-recursion-specific ReZero. The shared coefficients on passes two through six are \(0.373,\ 0.094,\ 0.010,\ 0.007,\ -0.038\). All learned sixth-pass gates are negative. This reverses the local proposal, which need not undo a previous update.}
 \label{fig:deep}
 \end{figure}
+
+\subsection{Emergence of learned recursive refinement}
+\label{sec:learned_gates}
+At \(K=6\), the fraction of tokens reaching a pass can only decrease or stay constant. The strength of an update need not follow that pattern. Recursion-specific ReZero applies a median RMS of 0.59 on pass two, 0.33 on pass three and 0.02 on pass four. It then increases to 0.05 and 0.32 on passes five and six, even though raw RMS remains between 4.84 and 5.15 throughout (Table~\ref{tab:passes}).
+
+The last increase appears in all 43 reports for Recursion-specific ReZero, in 21 for Layer-and-recursion-specific ReZero and in none for power-law scaling. The shared sixth-pass gate is negative at all 43 report ends, reaching \(-0.038\) at step 512 (Figure~\ref{fig:deep}). A negative coefficient reverses the current proposal. Whether this corrects an earlier prediction depends on the direction of earlier updates and the final readout.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.92\linewidth]{figures/gate_dynamics.pdf}
+\caption{Full \(K=3\) runs. A and B show training loss and shared gates on a logarithmic token axis. C compares final layer-specific gates with shared gates. Orange indicates negative values.}
+\label{fig:diagnostics}
+\end{figure}
+\clearpage
+
+At \(K=3\), the second and third shared gates reach 0.543 and 0.187 after 29.70 billion tokens (Figure~\ref{fig:diagnostics}). The median raw proposal grows by 56\% from pass two to pass three, while the median applied update shrinks by 47\%. For both gate parameterizations, the third pass applies a smaller median update than the second in every complete report after step 512 (Appendix~\ref{app:full_profiles}). The distinction persists even when the shared layers propose a larger change on the third pass.
+
+The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers gives up. The layer-specific model assigns negative gates to the first two layers on both extra passes, whereas the shared model uses a positive coefficient throughout each pass. The shared model can still vary the direction and magnitude of its applied updates through the layer proposals (Figure~\ref{fig:profiles}).
 
 \section{Supplementary optimization diagnostics}
 \label{app:dynamics}
