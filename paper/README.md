@@ -1,4 +1,4 @@
-# Learning the Strength of Recursive Updates in Token-Choice Mixture-of-Recursions
+# Beyond Recursion Depth: Understanding and Learning Update Strength in Token-Routed Recursive Transformers
 
 ## Build the manuscript
 

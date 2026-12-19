@@ -18,10 +18,10 @@
 \newcommand{\paperauthors}{Yihao Fang and Boxing Chen}
 \newcommand{\rms}{\operatorname{RMS}}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
-\hypersetup{pdfauthor={\paperauthors},pdftitle={Learning the Strength of Recursive Updates in Token-Choice Mixture-of-Recursions},bookmarksnumbered=true}
+\hypersetup{pdfauthor={\paperauthors},pdftitle={Beyond Recursion Depth: Understanding and Learning Update Strength in Token-Routed Recursive Transformers},bookmarksnumbered=true}
 \setlength{\emergencystretch}{1.4em}
 \raggedbottom
-\newcommand{\papertitle}{Learning the Strength of Recursive Updates\\[3pt]in Token-Choice Mixture-of-Recursions}
+\newcommand{\papertitle}{Beyond Recursion Depth: Understanding and Learning\\[3pt]Update Strength in Token-Routed Recursive Transformers}
 \title{\papertitle}
 \newcommand{\affiliation}{Huawei Technologies Canada Co., Ltd.}
 \author{\paperauthors\\[2pt]\normalsize\affiliation}
@@ -46,12 +46,12 @@
 \begingroup
 \linespread{0.92}\selectfont
 \begin{abstract}
-Token-choice Mixture-of-Recursions (MoR) selects a recursion depth for each token and applies every repeated Transformer layer at full strength. Extra passes can disrupt features that already support accurate next-token predictions. Load balancing can then compete with next-token prediction by favoring deeper routes for these tokens. To mitigate representation shift and ease this potential conflict, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. After 1.07 billion tokens, both achieve lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both yield smaller median relative updates on every extra pass and smaller pooled input--output angles in nine of ten comparisons. After 29.70 billion tokens at depth three, the two variants achieve NLLs of 2.8679 and 2.8615 and mean zero-shot accuracies of 41.0\% and 41.2\%, respectively, compared with the published Token-choice MoR results of 2.9163 and 40.0\%.
+Token-routed recursive Transformers vary how often each token traverses shared layers. How much should each additional pass change the token's representation? We study this question in token-choice Mixture-of-Recursions (MoR), where repeated layers apply their full updates. Load balancing can favor deeper routes even when extra passes disrupt features that support accurate next-token predictions. We analyze hidden-state changes, routing behavior and optimization dynamics to understand this interaction. To mitigate representation shift and ease potential competition between the two objectives, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. After 1.07 billion tokens, both achieve lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both yield smaller median relative updates on every extra pass and smaller pooled input--output angles in nine of ten comparisons. After 29.70 billion tokens at depth three, the two variants achieve NLLs of 2.8679 and 2.8615 and mean zero-shot accuracies of 41.0\% and 41.2\%, respectively, compared with the published Token-choice MoR results of 2.9163 and 40.0\%.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
-In Token-choice Mixture-of-Recursions (MoR), a router decides how often each token traverses a shared sequence of Transformer layers \citep{bae2025mor}. A token might need substantial refinement on its second pass and a small correction on its third. Yet each layer applies its full proposed update on both passes.
+Token-routed recursive Transformers dynamically allocate computation by varying the number of times each token traverses a shared sequence of Transformer layers. While routing determines how many recursive passes a token receives, how strongly each additional pass should update its representation remains an open question. We investigate this question in the token-choice variant of Mixture-of-Recursions (MoR) \citep{bae2025mor}, where a router selects each token's recursion depth in advance. The original formulation applies each layer's full proposed update on every pass. Yet a token might need substantial refinement on its second pass and only a small correction on its third.
 
 Once the second pass has formed a useful feature, the third can refine or disrupt it. Even at initialization, successive updates from a shared layer can reinforce one another \citep{loopmup}. When looped Transformers run beyond their training depth, later passes can turn correct predictions into errors \citep{zhouretention,rld}. To study representation shift within MoR's trained depth range, we measure local update magnitudes and the angle between pooled input and output states.
 
@@ -66,7 +66,6 @@ We define two fixed baselines (Appendix~\ref{app:fixed_recursive_scaling}). Unif
 After 1.07 billion tokens, both gates yield lower NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). On pass three at \(K=3\), the median update relative to the layer input is 3.17\% for Token-choice MoR, 0.40\% for Layer-and-recursion-specific ReZero and 0.08\% for Recursion-specific ReZero. Smaller pooled input--output angles also indicate less local representation shift (Table~\ref{tab:passes} in Appendix~\ref{app:early_passes}). After 29.70 billion tokens at \(K=3\), the two variants exceed the published Token-choice MoR mean zero-shot accuracy by 1.0 and 1.2 percentage points, respectively.
 
 \par\endgroup
-\clearpage
 \section{Related work}
 \label{sec:related}
 \subsection{Recursive Transformers and parameter sharing}
