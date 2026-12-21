@@ -28,7 +28,13 @@ class MoRLlamaDecoderLayer(nn.Module):
         self.config = config
         self.block_list = block_list
         self.cfg = cfg
-        self.residual_recursion = cfg.recursive.get("residual") is not None
+        # Older checkpoints infer the exit rule from the presence of residual scaling.
+        self.exit_rule = cfg.mor.token.get("exit_rule")
+        if self.exit_rule is None:
+            self.exit_rule = ("direct" if cfg.recursive.get("residual") is not None
+                              else cfg.mor.token.get("gating", "weighted"))
+        elif self.exit_rule not in ("direct", "weighted"):
+            raise ValueError("mor.token.exit_rule must be 'direct' or 'weighted'")
         self.bal_warmup_step = bal_warmup_step
         
         self.training_step = 0
@@ -190,7 +196,7 @@ class MoRLlamaDecoderLayer(nn.Module):
         if self.training:
             self.training_step += 1
                     
-        if not self.residual_recursion:
+        if self.exit_rule != "direct":
             final_x, updates = x.clone(), x.clone()
         
         if not self.cfg.mor.rand_router:
@@ -223,7 +229,7 @@ class MoRLlamaDecoderLayer(nn.Module):
             full_stage = share_kv or (index == 0 and isinstance(past_key_value, RoutedDynamicCache))
             if full_stage:
                 batched_x = x.clone()
-                active = (top_expert_indices >= index).unsqueeze(-1) if self.residual_recursion else None
+                active = (top_expert_indices >= index).unsqueeze(-1) if self.exit_rule == "direct" else None
                 new_attention_mask = attention_mask
                 new_position_ids = position_ids
                 new_cache_position = cache_position
@@ -261,7 +267,7 @@ class MoRLlamaDecoderLayer(nn.Module):
                     position_embeddings=new_position_embeddings,
                     **kwargs
                 )
-                if self.residual_recursion and full_stage:
+                if self.exit_rule == "direct" and full_stage:
                     batched_x = torch.where(active, outputs[0], batched_x)
                 else:
                     batched_x = outputs[0]
@@ -282,7 +288,7 @@ class MoRLlamaDecoderLayer(nn.Module):
             else:
                 batched_x_processed = outputs[0]
         
-            if self.residual_recursion:
+            if self.exit_rule == "direct":
                 # Carry the state of exited tokens across all subsequent stages.
                 updates = x.clone()
                 for row, (batch_idx, positions) in enumerate(zip(selected_batch_indices, selected_seq_indices)):
@@ -301,7 +307,7 @@ class MoRLlamaDecoderLayer(nn.Module):
                 
                 finished_x = torch.gather(processed_unpad_x, dim=0, index=finished_indices.view(-1, 1).expand(-1, hidden_dim)) 
                 finished_w = torch.gather(weights[batch_idx], dim=0, index=finished_indices_in_total.view(-1, 1))
-                finished_src = finished_x * finished_w if self.cfg.mor.token.get("gating", "weighted") == "weighted" else finished_x
+                finished_src = finished_x * finished_w if self.exit_rule == "weighted" else finished_x
             
                 final_x[batch_idx] = torch.scatter_add(
                     final_x[batch_idx],
@@ -348,7 +354,7 @@ class MoRLlamaDecoderLayer(nn.Module):
             observer(top_expert_indices, branch_counts)
 
         return MoRLayerOutputWithPast(
-            hidden_state=x if self.residual_recursion else final_x,
+            hidden_state=x if self.exit_rule == "direct" else final_x,
             attention_weights=outputs[1:],
             selected_tokens=None,
             sampling_loss=None,

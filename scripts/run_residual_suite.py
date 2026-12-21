@@ -20,6 +20,7 @@ from util.resume import checkpoint_step, evaluation_weights, has_weights, same_r
 
 MODES = ("rezero", "rezero_stage", "full", "uniform", "power")
 PAPER_METHODS = ("rezero", "rezero_stage")
+EXIT_ABLATIONS = {"full_direct": ("full", "direct"), "rezero_stage_weighted": ("rezero_stage", "weighted")}
 PAPER_PRESETS = {2: "paper_mor_k2", 3: "paper_mor", 4: "paper_mor_k4", 6: "paper_mor_k6"}
 DEFAULT_ABLATION_KS = (3, 4, 6)
 DEFAULT_SEEDS = (1234, 1235, 1236)
@@ -52,8 +53,10 @@ def training_target(cfg):
 
 
 def plan(config_name, overrides, seeds, ablation_steps=None, full_budget_control=None, ablations_only=False,
-         ablation_ks=None):
+         ablation_ks=None, exit_ablations=False):
     paper = config_name == "paper_mor"
+    if exit_ablations and not (paper and ablations_only and ablation_steps is not None):
+        raise ValueError("Exit controls require a short paper ablation suite")
     if ablation_ks is not None and (not paper or ablation_steps is None):
         raise ValueError("--ablation-ks requires a paper ablation suite")
     if not paper:
@@ -62,6 +65,8 @@ def plan(config_name, overrides, seeds, ablation_steps=None, full_budget_control
     with initialize_config_dir(config_dir=str(ROOT / "conf/pretrain"), version_base=None):
         main_config = compose(config_name, overrides=overrides)
         main_k = main_config.recursive.num_recursion
+    if exit_ablations and (main_config.mor.type != "token" or not main_config.mor.enable):
+        raise ValueError("--exit-ablations requires token-choice routing")
     # The suite also accepts the usual mor.type override. Select its complete
     # released recipe (router losses, scores and checkpoint namespace).
     if any(a.partition("=")[0].lstrip("+") == "mor.type" for a in overrides):
@@ -75,39 +80,45 @@ def plan(config_name, overrides, seeds, ablation_steps=None, full_budget_control
     if ablation_steps is None:
         return plan_depth(main_preset, overrides, seeds, None, full_budget_control, ablations_only)
     sets_depth = any(a.partition("=")[0].lstrip("+~") == "recursive.num_recursion" for a in overrides)
+    if exit_ablations and ablation_ks is None and not sets_depth:
+        ablation_ks = [6]
     depths = list(ablation_ks) if ablation_ks is not None else ([main_k] if sets_depth else DEFAULT_ABLATION_KS)
     if not depths or len(depths) != len(set(depths)) or any(k not in PAPER_PRESETS and k != main_k for k in depths):
         raise ValueError(f"--ablation-ks takes distinct preset depths from {list(PAPER_PRESETS)} or the configured main depth")
     runs = []
     if not ablations_only or main_k in depths:
         runs += plan_depth(main_preset, overrides, seeds, ablation_steps if main_k in depths else None,
-                           full_budget_control, ablations_only)
+                           full_budget_control, ablations_only, exit_ablations=exit_ablations)
     for k in depths:
         if k == main_k:
             continue
         common = [a for a in overrides if a.partition("=")[0].lstrip("+~") != "recursive.num_recursion"]
         preset = PAPER_PRESETS[k]
-        runs += plan_depth(preset, common, seeds, ablation_steps, full_budget_control, True, extra_k=k)
+        runs += plan_depth(preset, common, seeds, ablation_steps, full_budget_control, True, extra_k=k,
+                           exit_ablations=exit_ablations)
     directories = {(ROOT / "results/pretrain" / r.directory).resolve() for r in runs}
     if len(directories) != len(runs):
         raise ValueError("Depth sweep produced overlapping checkpoint directories")
     return runs
 
 
-def plan_depth(config_name, overrides, seeds, ablation_steps, full_budget_control, ablations_only, extra_k=None):
+def plan_depth(config_name, overrides, seeds, ablation_steps, full_budget_control, ablations_only, extra_k=None,
+               exit_ablations=False):
     keys = {arg.partition("=")[0].lstrip("+~") for arg in overrides}
     paper = config_name in PAPER_PRESETS.values()
     if ablations_only and (not paper or ablation_steps is None):
         raise ValueError("--ablations-only requires --paper-comparison and --ablation-steps")
     if paper and full_budget_control is not None:
         raise ValueError("The paper comparison selects both ReZero variants for the full budget.")
-    if paper and ("paper_method" in keys or "recursive.residual" in keys):
-        raise ValueError("The paper comparison sets the method and recursive residual per run.")
+    if paper and keys.intersection({"paper_method", "recursive.residual", "mor.token.exit_rule"}):
+        raise ValueError("The paper comparison sets the method, recursive residual and exit rule per run.")
     if full_budget_control is not None and ablation_steps is None:
         raise ValueError("--full-budget-control requires --ablation-steps")
     long_modes = set(PAPER_METHODS) if paper else {"rezero", full_budget_control or "rezero_stage"}
     modes = PAPER_METHODS if paper else MODES
-    if paper and ablation_steps:
+    if exit_ablations:
+        modes = tuple(EXIT_ABLATIONS)
+    elif paper and ablation_steps:
         modes += ("uniform", "power", "original_mor")
     if ablation_steps is not None and "ablation_checkpoint_step" in keys:
         raise ValueError("--ablation-steps sets ablation_checkpoint_step automatically")
@@ -122,13 +133,17 @@ def plan_depth(config_name, overrides, seeds, ablation_steps, full_budget_contro
     runs = []
     with initialize_config_dir(config_dir=str(ROOT / "conf/pretrain"), version_base=None):
         if seeds is None:
-            seeds = [compose(config_name, overrides=common).seed] if "seed" in keys else DEFAULT_SEEDS
+            seeds = [compose(config_name, overrides=common).seed] if "seed" in keys or exit_ablations else DEFAULT_SEEDS
         for seed in seeds:
             for mode in modes:
                 args = list(common)
                 if paper:
                     args.append(f"paper_method={mode}")
-                args.append("recursive.residual=null" if mode == "original_mor" else f"recursive.residual.mode={mode}")
+                if mode in EXIT_ABLATIONS:
+                    residual, rule = EXIT_ABLATIONS[mode]
+                    args.extend([f"recursive.residual.mode={residual}", f"++mor.token.exit_rule={rule}"])
+                else:
+                    args.append("recursive.residual=null" if mode == "original_mor" else f"recursive.residual.mode={mode}")
                 if "seed" not in keys:
                     args.append(f"seed={seed}")
                 if ablation_steps is not None:
@@ -209,6 +224,8 @@ def main():
                         help=f"depths for the short paper panel (default {','.join(map(str, DEFAULT_ABLATION_KS))})")
     parser.add_argument("--ablations-only", action="store_true",
                         help="run only the short paper panel (default 512 steps)")
+    parser.add_argument("--exit-ablations", action="store_true",
+                        help="run only full/direct and recursion-specific ReZero/weighted (K=6, seed 1234, 512 steps)")
     parser.add_argument("--full-budget-control", choices=(*MODES[1:], "none"),
                         help="control to continue alongside rezero (default rezero_stage in a shorter suite)")
     parser.add_argument("--auto-resume", action=argparse.BooleanOptionalAction, default=None,
@@ -220,6 +237,8 @@ def main():
     parser.add_argument("--output-file", type=Path, help="loss JSON (the matched-step results when using --ablation-steps)")
     parser.add_argument("overrides", nargs="*", help="shared Hydra training overrides")
     args = parser.parse_intermixed_args()
+    if args.exit_ablations:
+        args.paper_comparison = args.ablations_only = True
     if args.ablations_only and args.ablation_steps is None:
         args.ablation_steps = 512
     if (args.nll_only or args.author_checkpoint or args.benchmark_shots or
@@ -259,7 +278,8 @@ def main():
             if any(arg.partition("=")[0] == "auto_resume" for arg in overrides):
                 raise ValueError("Specify --auto-resume or the Hydra auto_resume override only once")
             overrides.append("auto_resume=" + str(args.auto_resume).lower())
-        runs = plan(config, overrides, args.seeds, args.ablation_steps, args.full_budget_control, args.ablations_only, args.ablation_ks)
+        runs = plan(config, overrides, args.seeds, args.ablation_steps, args.full_budget_control, args.ablations_only,
+                    args.ablation_ks, exit_ablations=args.exit_ablations)
         seed_label = seed_tag(run.seed for run in runs)
         if args.author_checkpoint:
             from scripts.paper_comparison import RELEASED_CONFIGS, recipe_changes
@@ -289,6 +309,8 @@ def main():
         prefix = "paper_mor" if args.paper_comparison else "residual_suite"
         if runs[0].config.mor.type == "token":
             prefix += "_token"
+        if args.exit_ablations:
+            prefix += "_exit_" + "-".join(f"k{k}" for k in sorted({r.config.recursive.num_recursion for r in runs}))
         base_output = ROOT / (args.output_file or f"{prefix}_fineweb_{seed_label}.json")
         output = base_output
         if args.ablation_steps and not args.output_file:

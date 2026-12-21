@@ -305,6 +305,34 @@ def test_npu_paper_matrix(launch, options, short_step, only):
         assert (f"++ablation_checkpoint_step={short_step}" in args) == bool(short_step)
 
 
+def test_npu_exit_ablations(launch):
+    from omegaconf import OmegaConf
+
+    result, calls = launch("npu", ["--exit-ablations", "--train-only"])
+    assert result.returncode == 0, result.stderr
+    names = []
+    for (_, args, _), (mode, rule) in zip(calls, [("full", "direct"), ("rezero_stage", "weighted")], strict=True):
+        start = args.index("--config-name") + 1
+        assert args[start] == "paper_mor_k6"
+        with initialize_config_dir(config_dir=str(ROOT / "conf/pretrain"), version_base=None):
+            cfg = compose(args[start], overrides=args[start + 1:])
+        assert cfg.recursive.residual.mode == mode and cfg.mor.token.exit_rule == rule
+        assert cfg.num_train_steps == 14161 and cfg.stop_steps == cfg.ablation_checkpoint_step == 512
+        assert cfg.name == f"paper_mor_token_k6_{mode}_{rule}_seed1234"
+        names.append(cfg.name)
+        snapshot = launch.repo / "results/pretrain" / cfg.name / "ablation-step-512"
+        snapshot.mkdir(parents=True)
+        OmegaConf.save(cfg, snapshot.parent / "training_config.yaml", resolve=True)
+        (snapshot / "model.safetensors").write_bytes(b"early")
+        (snapshot / "trainer_state.json").write_text('{"global_step":512}')
+
+    result, calls = launch("npu", ["--exit-ablations", "--eval-only"])
+    assert result.returncode == 0, result.stderr
+    _, evaluation, _ = calls[-1]
+    assert evaluation[evaluation.index("--exp_names") + 1:evaluation.index("--sample_number")] == names
+    assert Path(evaluation[evaluation.index("--output_file") + 1]).name == "paper_mor_token_exit_k6_fineweb_seed1234.step-512.json"
+
+
 def test_standalone_fineweb_seed_filenames(tmp_path, monkeypatch):
     import evaluate_fineweb_test as fineweb
     from types import SimpleNamespace

@@ -21,7 +21,7 @@ from util.trainer_pt import MoRTrainer
 PRESET = Path(__file__).resolve().parents[1] / "conf/pretrain/recursive_residual.yaml"
 
 
-def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, share_kv=False):
+def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, share_kv=False, exit_rule=None):
     cfg = OmegaConf.load(PRESET)
     cfg.precision = "fp32"
     cfg.gradient_accumulation_steps = 1
@@ -32,6 +32,8 @@ def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, shar
         cfg.recursive.residual.mode = mode
     cfg.mor.enable = router is not None
     cfg.mor.type = router
+    if exit_rule is not None:
+        cfg.mor.token.exit_rule = exit_rule
     cfg.mor.capacity = ",".join(str((k - i) / k) for i in range(k))
     cfg.kv_sharing.update(enable=share_kv, num_recursion=k, sharing=sharing)
     torch.manual_seed(2026)
@@ -141,6 +143,37 @@ def set_depth_router(model):
     for module in model.modules():
         if getattr(module, "mor_type", None) == "token":
             module.mor_router = FixedDepthRouter()
+
+
+@pytest.mark.parametrize("mode", ["full", "rezero_stage"])
+def test_token_exit_controls(mode):
+    direct, _ = tiny_model(mode, router="token", k=6, exit_rule="direct")
+    weighted, _ = tiny_model(mode, router="token", k=6, exit_rule="weighted")
+    ids = torch.arange(24).view(3, 8)
+    outputs = []
+    for model in (direct, weighted):
+        layer = model.model.layers[1]
+        layer.cfg.mor.token.update(router_func="softmax", alpha=1.0)
+        model.activation_checkpointing_enable({"use_reentrant": False})
+        def capture(module, args, out):
+            outputs.append((args[0].detach(), out.hidden_state.detach()))
+        with layer.register_forward_hook(capture):
+            model.train()(ids, labels=ids, num_items_in_batch=torch.tensor(21)).loss.backward()
+        grad = layer.mor_router.router.weight.grad
+        assert (grad is None) == (model is direct)
+        if model is weighted:
+            assert grad.norm() > 0
+        assert len(gates(model)) == (5 if mode == "rezero_stage" else 0)
+        assert all(p.grad is not None and p.grad.abs() > 0 for p in gates(model))
+    (x, chosen), (original, combined) = outputs
+    torch.testing.assert_close(x, original)
+    probability = layer.mor_router(x).softmax(-1).amax(-1, keepdim=True)
+    torch.testing.assert_close(combined, x + probability * chosen)
+
+
+def test_invalid_token_exit():
+    with pytest.raises(ValueError, match="mor.token.exit_rule"):
+        tiny_model(router="token", exit_rule="unknown")
 
 
 @pytest.mark.parametrize("router", ["expert", "token"])

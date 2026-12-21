@@ -22,7 +22,7 @@ For each selected extra execution $j$, the whole attention-plus-MLP block return
 
 For example, with $K=3$, $\Lambda_R=1$ and $\zeta=1$, the extra-stage coefficients are $(0.5,0.5)$ for uniform and $(0.6,0.4)$ for power. `lambda_r` sets the sum of update coefficients across the available extra stages. The actual perturbation also depends on the block outputs and which stages a token reaches. Under token choice, each token selects its exit depth. The number reaching a stage can vary across batches and methods.
 
-The experiment preset uses `recursive.initialization=pretrained` to retain every source layer and tie its weights across executions. With $L$ source layers and sequence sharing, `rezero` learns $L(K-1)$ independent scalars. The `rezero_stage` ablation ties together all scalars at the same extra stage, giving $K-1$ trainable scalars in total. Gradients from every selected layer accumulate into the same stage parameter. Both modes use the same gate initialization, learning rate and zero weight decay. Zero gates reproduce the source model's one-pass representation at initialization. All five modes write the selected block's returned state back to the token. The original MoR presets use their published router-weighted scatter-add convention. In these residual modes hard selection trains the router through its auxiliary objective. The default for `pretrain.py` is the pretrained `recursive_residual` preset, which uses token choice with its balancing loss. Set `mor.type=expert` for expert choice with the auxiliary sampling loss.
+The experiment preset uses `recursive.initialization=pretrained` to retain every source layer and tie its weights across executions. With $L$ source layers and sequence sharing, `rezero` learns $L(K-1)$ independent scalars. The `rezero_stage` ablation ties together all scalars at the same extra stage, giving $K-1$ trainable scalars in total. Gradients from every selected layer accumulate into the same stage parameter. Both modes use the same gate initialization, learning rate and zero weight decay. With the default direct exit, zero gates reproduce the source model's one-pass representation at initialization. All five modes use this exit by default. The original MoR presets use their published router-weighted scatter-add convention. Under direct exit, hard selection trains the router through its auxiliary objective. The default for `pretrain.py` is the pretrained `recursive_residual` preset, which uses token choice with its balancing loss. Set `mor.type=expert` for expert choice with the auxiliary sampling loss.
 
 ### Running the recursive residual experiments
 
@@ -120,6 +120,23 @@ Repeat the original command to resume training. Use `--train-only` to defer eval
 Suite evaluation filenames include the training seed, for example `paper_mor_token_fineweb_seed2345.step-512.json`. Combined reports list the distinct seeds in numerical order. Long lists use the first and last seeds, the count and a hash of the list. Use `--output-file` to choose a custom base filename.
 
 The default output `paper_mor_token_fineweb_seeds1234-1235-1236.paper.md` contains the reported MoR row and the local means, sample standard deviations, seed counts and measured training tokens. The adjacent `.paper.json` includes per-seed results, paired differences, trainable gate counts, executed token-layers and differences from the released training recipe. The short panel also writes `paper_mor_token_fineweb_seeds1234-1235-1236.step-512.ablations.csv` with one row per depth, seed and method. Its signed `nll_minus_native` pairs each method with the corresponding baseline run at the same depth, seed, step and measured training-token count. Negative values favor the method. A missing match leaves the field blank. The adjacent `.data.json` records the held-out token fingerprint. Use the full-budget paired results for end-of-training claims. The baseline in the report is the published measurement. Optionally rescore the authors’ weights with `--author-checkpoint` to check for evaluation differences without training a baseline. Comparisons against published MoR describe the overall method difference. Comparing the two ReZero variants isolates gate sharing. To measure the contribution of adding a gate under identical writeback, include a fixed full-strength control in a separate ablation.
+
+#### Isolate the effect of the token-choice exit rule
+
+Run the two additional controls at $K=6$ with seed 1234, 512 updates and the original learning-rate schedule. This command trains and scores FineWeb NLL for the two new runs only.
+
+```bash
+bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 --exit-ablations
+```
+
+| Recursive update | Original weighted exit | Direct exit |
+|---|---|---|
+| Full strength | Existing `original_mor` | New `full_direct` |
+| Recursion-specific ReZero | New `rezero_stage_weighted` | Existing `rezero_stage` |
+
+Repeat the command to resume, or append `--eval-only` to score saved checkpoints. Add `--evaluate-ablations` for downstream tasks. The controls use separate checkpoint directories and write `paper_mor_token_exit_k6_fineweb_seed1234.step-512.json` and an adjacent `.ablations.csv`. Use `--seeds`, `--ablation-ks` or `--ablation-steps` to override the defaults.
+
+For individual token-choice training runs, use `++mor.token.exit_rule=direct` to return the chosen state or `++mor.token.exit_rule=weighted` to multiply it by the selected routing probability and add the stack input. Give each variant a distinct `name=...`. Omitting the option preserves the original behavior of existing configurations and checkpoints.
 
 #### Reproduce the paper
 
