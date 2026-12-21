@@ -231,10 +231,8 @@ def main():
     controls = parser.add_mutually_exclusive_group()
     controls.add_argument("--exit-ablations", action="store_true",
                           help="run only full/direct and recursion-specific ReZero/weighted (K=3,4,6, seed 1234, 512 steps)")
-    controls.add_argument("--init-ablations", action="store_const", const=("rezero_stage",), default=(),
-                          help="start recursion-specific ReZero at one (K=3,4,6, seed 1234, 512 steps)")
-    controls.add_argument("--init-ablations-both", dest="init_ablations", action="store_const", const=PAPER_METHODS,
-                          help="start both ReZero variants at one with the same short budgets")
+    controls.add_argument("--init-ablations", action="store_const", const=PAPER_METHODS, default=(),
+                          help="start both ReZero variants at one (K=3,4,6, seed 1234, 512 steps)")
     parser.add_argument("--full-budget-control", choices=(*MODES[1:], "none"),
                         help="control to continue alongside rezero (default rezero_stage in a shorter suite)")
     parser.add_argument("--auto-resume", action=argparse.BooleanOptionalAction, default=None,
@@ -319,7 +317,7 @@ def main():
         if runs[0].config.mor.type == "token":
             prefix += "_token"
         if args.exit_ablations or args.init_ablations:
-            panel = "exit" if args.exit_ablations else ("init1_both" if len(args.init_ablations) == 2 else "init1")
+            panel = "exit" if args.exit_ablations else "init1_both"
             prefix += f"_{panel}_" + "-".join(f"k{k}" for k in sorted({r.config.recursive.num_recursion for r in runs}))
         base_output = ROOT / (args.output_file or f"{prefix}_fineweb_{seed_label}.json")
         output = base_output

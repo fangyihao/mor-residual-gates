@@ -308,8 +308,8 @@ def test_npu_paper_matrix(launch, options, short_step, only):
 @pytest.mark.parametrize("options, depths, panel", [
     (["--exit-ablations"], [3, 4, 6], "exit"),
     (["--exit-ablations", "--ablation-ks", "6"], [6], "exit"),
-    (["--init-ablations"], [3, 4, 6], "init1"),
-    (["--init-ablations-both"], [3, 4, 6], "init1_both"),
+    (["--init-ablations"], [3, 4, 6], "init1_both"),
+    (["--init-ablations", "--ablation-ks", "6"], [6], "init1_both"),
 ])
 def test_npu_token_controls(launch, options, depths, panel):
     from omegaconf import OmegaConf
@@ -318,10 +318,8 @@ def test_npu_token_controls(launch, options, depths, panel):
     assert result.returncode == 0, result.stderr
     names = []
     controls = [("full", "direct"), ("rezero_stage", "weighted")]
-    if panel != "exit":
-        controls = [("rezero_stage", "init1")]
-        if panel == "init1_both":
-            controls.insert(0, ("rezero", "init1"))
+    if panel == "init1_both":
+        controls = [("rezero", "init1"), ("rezero_stage", "init1")]
     expected = [(k, mode, suffix) for k in depths for mode, suffix in controls]
     for (_, args, _), (k, mode, suffix) in zip(calls, expected, strict=True):
         start = args.index("--config-name") + 1

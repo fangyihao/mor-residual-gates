@@ -140,17 +140,13 @@ For individual token-choice training runs, use `++mor.token.exit_rule=direct` to
 
 #### Test zero initialization
 
-Run the unit-initialized controls at $K=3,4,6$ with seed 1234 and 512 updates per run. The first pass stays ungated. Each extra gate starts at one and remains trainable with zero weight decay. The direct exit and training schedule match the corresponding zero-initialized runs.
+Run both ReZero variants at $K=3,4,6$ for six unit-initialized experiments per seed. The defaults are seed 1234 and 512 updates per run. The first pass stays ungated. Each extra gate starts at one and remains trainable with zero weight decay. The direct exit and training schedule match the corresponding zero-initialized runs.
 
 ```bash
-# Recursion-specific ReZero (three runs)
 bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 --init-ablations
-
-# Both ReZero variants (six runs, reuses matching completed runs)
-bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 --init-ablations-both
 ```
 
-Compare `rezero_stage_init1` with `rezero_stage` and `rezero_init1` with `rezero` at the same depth, seed and step. The commands evaluate only the unit-initialized runs and use separate report prefixes, `paper_mor_token_init1_` and `paper_mor_token_init1_both_`. Append `--eval-only` to rescore saved runs or `--evaluate-ablations` to include downstream tasks. For an individual training run, set `++recursive.residual.gate_init=1.0` and choose a distinct `name`. The default remains zero.
+Compare `rezero_stage_init1` with `rezero_stage` and `rezero_init1` with `rezero` at the same depth, seed and step. The command reuses matching completed runs and writes reports with the prefix `paper_mor_token_init1_both_`. Append `--eval-only` to rescore saved runs or `--evaluate-ablations` to include downstream tasks. For an individual training run, set `++recursive.residual.gate_init=1.0` and choose a distinct `name`. The default remains zero.
 
 #### Reproduce the paper
 
