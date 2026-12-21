@@ -123,7 +123,7 @@ The default output `paper_mor_token_fineweb_seeds1234-1235-1236.paper.md` contai
 
 #### Isolate the effect of the token-choice exit rule
 
-Run the two additional controls at $K=6$ with seed 1234, 512 updates and the original learning-rate schedule. This command trains and scores FineWeb NLL for the two new runs only.
+Run both additional controls at $K=3,4,6$ with seed 1234. This command trains and scores FineWeb NLL for six runs, each with 512 updates and the original learning-rate schedule for its depth.
 
 ```bash
 bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 --exit-ablations
@@ -134,7 +134,7 @@ bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 --exit-ablations
 | Full strength | Existing `original_mor` | New `full_direct` |
 | Recursion-specific ReZero | New `rezero_stage_weighted` | Existing `rezero_stage` |
 
-Repeat the command to resume, or append `--eval-only` to score saved checkpoints. Add `--evaluate-ablations` for downstream tasks. The controls use separate checkpoint directories and write `paper_mor_token_exit_k6_fineweb_seed1234.step-512.json` and an adjacent `.ablations.csv`. Use `--seeds`, `--ablation-ks` or `--ablation-steps` to override the defaults.
+Repeat the command to resume, or append `--eval-only` to score saved checkpoints. Add `--evaluate-ablations` for downstream tasks. The controls use separate checkpoint directories and write `paper_mor_token_exit_k3-k4-k6_fineweb_seed1234.step-512.json` and an adjacent `.ablations.csv`. Use `--ablation-ks 6` to run just the original depth, or `--ablation-ks 3,4` to run just the two other depths. Use `--seeds` or `--ablation-steps` to override the seed or budget.
 
 For individual token-choice training runs, use `++mor.token.exit_rule=direct` to return the chosen state or `++mor.token.exit_rule=weighted` to multiply it by the selected routing probability and add the stack input. Give each variant a distinct `name=...`. Omitting the option preserves the original behavior of existing configurations and checkpoints.
 

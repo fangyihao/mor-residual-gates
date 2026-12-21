@@ -80,8 +80,6 @@ def plan(config_name, overrides, seeds, ablation_steps=None, full_budget_control
     if ablation_steps is None:
         return plan_depth(main_preset, overrides, seeds, None, full_budget_control, ablations_only)
     sets_depth = any(a.partition("=")[0].lstrip("+~") == "recursive.num_recursion" for a in overrides)
-    if exit_ablations and ablation_ks is None and not sets_depth:
-        ablation_ks = [6]
     depths = list(ablation_ks) if ablation_ks is not None else ([main_k] if sets_depth else DEFAULT_ABLATION_KS)
     if not depths or len(depths) != len(set(depths)) or any(k not in PAPER_PRESETS and k != main_k for k in depths):
         raise ValueError(f"--ablation-ks takes distinct preset depths from {list(PAPER_PRESETS)} or the configured main depth")
@@ -225,7 +223,7 @@ def main():
     parser.add_argument("--ablations-only", action="store_true",
                         help="run only the short paper panel (default 512 steps)")
     parser.add_argument("--exit-ablations", action="store_true",
-                        help="run only full/direct and recursion-specific ReZero/weighted (K=6, seed 1234, 512 steps)")
+                        help="run only full/direct and recursion-specific ReZero/weighted (K=3,4,6, seed 1234, 512 steps)")
     parser.add_argument("--full-budget-control", choices=(*MODES[1:], "none"),
                         help="control to continue alongside rezero (default rezero_stage in a shorter suite)")
     parser.add_argument("--auto-resume", action=argparse.BooleanOptionalAction, default=None,

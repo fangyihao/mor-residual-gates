@@ -305,20 +305,24 @@ def test_npu_paper_matrix(launch, options, short_step, only):
         assert (f"++ablation_checkpoint_step={short_step}" in args) == bool(short_step)
 
 
-def test_npu_exit_ablations(launch):
+@pytest.mark.parametrize("options, depths", [([], [3, 4, 6]), (["--ablation-ks", "6"], [6])])
+def test_npu_exit_ablations(launch, options, depths):
     from omegaconf import OmegaConf
 
-    result, calls = launch("npu", ["--exit-ablations", "--train-only"])
+    result, calls = launch("npu", ["--exit-ablations", "--train-only", *options])
     assert result.returncode == 0, result.stderr
     names = []
-    for (_, args, _), (mode, rule) in zip(calls, [("full", "direct"), ("rezero_stage", "weighted")], strict=True):
+    controls = [("full", "direct"), ("rezero_stage", "weighted")]
+    expected = [(k, mode, rule) for k in depths for mode, rule in controls]
+    for (_, args, _), (k, mode, rule) in zip(calls, expected, strict=True):
         start = args.index("--config-name") + 1
-        assert args[start] == "paper_mor_k6"
+        assert args[start] == ("paper_mor" if k == 3 else f"paper_mor_k{k}")
         with initialize_config_dir(config_dir=str(ROOT / "conf/pretrain"), version_base=None):
             cfg = compose(args[start], overrides=args[start + 1:])
         assert cfg.recursive.residual.mode == mode and cfg.mor.token.exit_rule == rule
-        assert cfg.num_train_steps == 14161 and cfg.stop_steps == cfg.ablation_checkpoint_step == 512
-        assert cfg.name == f"paper_mor_token_k6_{mode}_{rule}_seed1234"
+        assert cfg.num_train_steps == (14216 if k == 4 else 14161)
+        assert cfg.stop_steps == cfg.ablation_checkpoint_step == 512
+        assert cfg.name == f"paper_mor_token_k{k}_{mode}_{rule}_seed1234"
         names.append(cfg.name)
         snapshot = launch.repo / "results/pretrain" / cfg.name / "ablation-step-512"
         snapshot.mkdir(parents=True)
@@ -326,11 +330,12 @@ def test_npu_exit_ablations(launch):
         (snapshot / "model.safetensors").write_bytes(b"early")
         (snapshot / "trainer_state.json").write_text('{"global_step":512}')
 
-    result, calls = launch("npu", ["--exit-ablations", "--eval-only"])
+    result, calls = launch("npu", ["--exit-ablations", "--eval-only", *options])
     assert result.returncode == 0, result.stderr
     _, evaluation, _ = calls[-1]
     assert evaluation[evaluation.index("--exp_names") + 1:evaluation.index("--sample_number")] == names
-    assert Path(evaluation[evaluation.index("--output_file") + 1]).name == "paper_mor_token_exit_k6_fineweb_seed1234.step-512.json"
+    tag = "-".join(f"k{k}" for k in depths)
+    assert Path(evaluation[evaluation.index("--output_file") + 1]).name == f"paper_mor_token_exit_{tag}_fineweb_seed1234.step-512.json"
 
 
 def test_standalone_fineweb_seed_filenames(tmp_path, monkeypatch):
