@@ -8,7 +8,7 @@ LEARNED_GATE_MODES = {"rezero", "rezero_stage"}
 
 
 def stage_scales(mode, num_recursion, lambda_r=1.0, zeta=1.0):
-    """Coefficients for j=2,...,K. None denotes a trainable zero-initialized gate."""
+    """Coefficients for j=2,...,K. None denotes a trainable gate."""
     if num_recursion < 1:
         raise ValueError("num_recursion must be positive")
     if mode not in LEARNED_GATE_MODES and mode not in {"full", "uniform", "power"}:
@@ -40,6 +40,9 @@ def install_residual_layers(layers, layout):
     mode = layout["mode"]
     k = layout["num_recursion"]
     scales = stage_scales(mode, k, layout.get("lambda_r", 1.0), layout.get("zeta", 1.0))
+    gate_init = float(layout.get("gate_init", 0.0))
+    if not math.isfinite(gate_init):
+        raise ValueError("recursive.residual.gate_init must be finite")
     sharing = layout["sharing"]
     if sharing not in {"cycle", "sequence", "middle_cycle", "middle_sequence"}:
         raise ValueError(f"Unknown sharing layout {sharing!r}")
@@ -52,7 +55,7 @@ def install_residual_layers(layers, layout):
         # A shared module keeps the scalar tied even when device placement
         # replaces Parameter objects in individual decoder modules.
         weight = layers[offset].input_layernorm.weight
-        stage_gates = [nn.ParameterDict({"recursive_gate": weight.new_zeros(())}) for _ in scales]
+        stage_gates = [nn.ParameterDict({"recursive_gate": weight.new_full((), gate_init)}) for _ in scales]
     for i, layer in enumerate(layers):
         # Trimming can change the virtual cache index of a retained layer.
         layer.self_attn.layer_idx = i
@@ -66,6 +69,6 @@ def install_residual_layers(layers, layout):
         if mode == "rezero_stage":
             layer.stage_gate = stage_gates[stage - 1]
         elif scale is None:
-            layer.recursive_gate = nn.Parameter(layer.input_layernorm.weight.new_zeros(()))
+            layer.recursive_gate = nn.Parameter(layer.input_layernorm.weight.new_full((), gate_init))
         else:
             layer.recursive_gate = scale

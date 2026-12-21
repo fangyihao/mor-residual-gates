@@ -305,24 +305,35 @@ def test_npu_paper_matrix(launch, options, short_step, only):
         assert (f"++ablation_checkpoint_step={short_step}" in args) == bool(short_step)
 
 
-@pytest.mark.parametrize("options, depths", [([], [3, 4, 6]), (["--ablation-ks", "6"], [6])])
-def test_npu_exit_ablations(launch, options, depths):
+@pytest.mark.parametrize("options, depths, panel", [
+    (["--exit-ablations"], [3, 4, 6], "exit"),
+    (["--exit-ablations", "--ablation-ks", "6"], [6], "exit"),
+    (["--init-ablations"], [3, 4, 6], "init1"),
+    (["--init-ablations-both"], [3, 4, 6], "init1_both"),
+])
+def test_npu_token_controls(launch, options, depths, panel):
     from omegaconf import OmegaConf
 
-    result, calls = launch("npu", ["--exit-ablations", "--train-only", *options])
+    result, calls = launch("npu", ["--train-only", *options])
     assert result.returncode == 0, result.stderr
     names = []
     controls = [("full", "direct"), ("rezero_stage", "weighted")]
-    expected = [(k, mode, rule) for k in depths for mode, rule in controls]
-    for (_, args, _), (k, mode, rule) in zip(calls, expected, strict=True):
+    if panel != "exit":
+        controls = [("rezero_stage", "init1")]
+        if panel == "init1_both":
+            controls.insert(0, ("rezero", "init1"))
+    expected = [(k, mode, suffix) for k in depths for mode, suffix in controls]
+    for (_, args, _), (k, mode, suffix) in zip(calls, expected, strict=True):
         start = args.index("--config-name") + 1
         assert args[start] == ("paper_mor" if k == 3 else f"paper_mor_k{k}")
         with initialize_config_dir(config_dir=str(ROOT / "conf/pretrain"), version_base=None):
             cfg = compose(args[start], overrides=args[start + 1:])
-        assert cfg.recursive.residual.mode == mode and cfg.mor.token.exit_rule == rule
+        assert cfg.recursive.residual.mode == mode
+        assert cfg.mor.token.exit_rule == ("direct" if suffix == "init1" else suffix)
+        assert cfg.recursive.residual.get("gate_init") == (1.0 if suffix == "init1" else None)
         assert cfg.num_train_steps == (14216 if k == 4 else 14161)
         assert cfg.stop_steps == cfg.ablation_checkpoint_step == 512
-        assert cfg.name == f"paper_mor_token_k{k}_{mode}_{rule}_seed1234"
+        assert cfg.name == f"paper_mor_token_k{k}_{mode}_{suffix}_seed1234"
         names.append(cfg.name)
         snapshot = launch.repo / "results/pretrain" / cfg.name / "ablation-step-512"
         snapshot.mkdir(parents=True)
@@ -330,12 +341,12 @@ def test_npu_exit_ablations(launch, options, depths):
         (snapshot / "model.safetensors").write_bytes(b"early")
         (snapshot / "trainer_state.json").write_text('{"global_step":512}')
 
-    result, calls = launch("npu", ["--exit-ablations", "--eval-only", *options])
+    result, calls = launch("npu", ["--eval-only", *options])
     assert result.returncode == 0, result.stderr
     _, evaluation, _ = calls[-1]
     assert evaluation[evaluation.index("--exp_names") + 1:evaluation.index("--sample_number")] == names
     tag = "-".join(f"k{k}" for k in depths)
-    assert Path(evaluation[evaluation.index("--output_file") + 1]).name == f"paper_mor_token_exit_{tag}_fineweb_seed1234.step-512.json"
+    assert Path(evaluation[evaluation.index("--output_file") + 1]).name == f"paper_mor_token_{panel}_{tag}_fineweb_seed1234.step-512.json"
 
 
 def test_standalone_fineweb_seed_filenames(tmp_path, monkeypatch):

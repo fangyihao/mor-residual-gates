@@ -138,6 +138,20 @@ Repeat the command to resume, or append `--eval-only` to score saved checkpoints
 
 For individual token-choice training runs, use `++mor.token.exit_rule=direct` to return the chosen state or `++mor.token.exit_rule=weighted` to multiply it by the selected routing probability and add the stack input. Give each variant a distinct `name=...`. Omitting the option preserves the original behavior of existing configurations and checkpoints.
 
+#### Test zero initialization
+
+Run the unit-initialized controls at $K=3,4,6$ with seed 1234 and 512 updates per run. The first pass stays ungated. Each extra gate starts at one and remains trainable with zero weight decay. The direct exit and training schedule match the corresponding zero-initialized runs.
+
+```bash
+# Recursion-specific ReZero (three runs)
+bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 --init-ablations
+
+# Both ReZero variants (six runs, reuses matching completed runs)
+bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 --init-ablations-both
+```
+
+Compare `rezero_stage_init1` with `rezero_stage` and `rezero_init1` with `rezero` at the same depth, seed and step. The commands evaluate only the unit-initialized runs and use separate report prefixes, `paper_mor_token_init1_` and `paper_mor_token_init1_both_`. Append `--eval-only` to rescore saved runs or `--evaluate-ablations` to include downstream tasks. For an individual training run, set `++recursive.residual.gate_init=1.0` and choose a distinct `name`. The default remains zero.
+
 #### Reproduce the paper
 
 Run the following commands from the repository root. The manuscript uses seed 1234, two full-budget runs and 15 evaluations at step 512. Adjust the device IDs for your host and keep the global batch at 1,024 sequences per optimizer step.

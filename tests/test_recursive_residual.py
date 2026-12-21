@@ -21,7 +21,8 @@ from util.trainer_pt import MoRTrainer
 PRESET = Path(__file__).resolve().parents[1] / "conf/pretrain/recursive_residual.yaml"
 
 
-def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, share_kv=False, exit_rule=None):
+def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, share_kv=False, exit_rule=None,
+               gate_init=None):
     cfg = OmegaConf.load(PRESET)
     cfg.precision = "fp32"
     cfg.gradient_accumulation_steps = 1
@@ -30,6 +31,8 @@ def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, shar
         del cfg.recursive.residual
     else:
         cfg.recursive.residual.mode = mode
+        if gate_init is not None:
+            cfg.recursive.residual.gate_init = gate_init
     cfg.mor.enable = router is not None
     cfg.mor.type = router
     if exit_rule is not None:
@@ -278,12 +281,23 @@ def test_checkpointing_cache_is_training_only(router):
     assert result.past_key_values is None
 
 
+@pytest.mark.parametrize("mode", ["rezero", "rezero_stage"])
+def test_unit_gates_start_at_full_strength(mode):
+    model, _ = tiny_model(mode, router="token", gate_init=1.0)
+    full, _ = tiny_model("full", router="token")
+    ids = torch.arange(24).view(3, 8)
+    for candidate in (model, full):
+        set_depth_router(candidate)
+    torch.testing.assert_close(model.eval()(ids).logits, full.eval()(ids).logits)
+
+
 @pytest.mark.parametrize("router", ["expert", "token"])
 @pytest.mark.parametrize("checkpointing", [False, True])
 @pytest.mark.parametrize("sharing", ["middle_cycle", "sequence"])
 @pytest.mark.parametrize("mode", ["rezero", "rezero_stage"])
-def test_gate_gradients_groups_and_reload(mode, router, checkpointing, sharing, tmp_path):
-    model, cfg = tiny_model(mode, router=router, sharing=sharing)
+@pytest.mark.parametrize("gate_init", [None, 1.0])
+def test_gate_gradients_groups_and_reload(mode, router, checkpointing, sharing, gate_init, tmp_path):
+    model, cfg = tiny_model(mode, router=router, sharing=sharing, gate_init=gate_init)
     if checkpointing:
         model.activation_checkpointing_enable({"use_reentrant": False})
     args = TrainingArguments(output_dir=str(tmp_path), use_cpu=True, weight_decay=0.1, report_to=[])
@@ -293,13 +307,14 @@ def test_gate_gradients_groups_and_reload(mode, router, checkpointing, sharing, 
     assert gate_group["weight_decay"] == 0
     assert len(gate_group["params"]) == (2 if mode == "rezero_stage" else 4)
     assert {id(p) for p in gate_group["params"]} == {id(p) for p in gates(model)}
-    assert all(p.ndim == 0 and p.item() == 0.0 for p in gates(model))
+    initial = 0.0 if gate_init is None else gate_init
+    assert all(p.ndim == 0 and p.item() == initial for p in gates(model))
     ids = torch.arange(24).view(3, 8)
     result = model(ids, labels=ids, num_items_in_batch=torch.tensor(ids.numel() - len(ids)))
     (result.loss + result.sampling_loss + result.balancing_loss).backward()
     assert all(p.grad is not None and p.grad.abs() > 0 for p in gates(model))
     optimizer.step()
-    assert all(p.detach().abs() > 0 for p in gates(model))
+    assert all(p.item() != initial for p in gates(model))
     assert all(m.training_step == 1 for m in model.modules() if getattr(m, "mor", False))
     model.save_pretrained(tmp_path)
     reloaded, _ = tiny_model(mode, router=router, sharing=sharing)
