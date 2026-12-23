@@ -2,7 +2,7 @@
 # Launch one torchrun worker per listed Ascend device on this host.
 set -eu
 usage() {
-    echo "Usage: bash scripts/run_npu.sh {train|all|eval|check} DEVICE_IDS [experiment arguments...]" >&2
+    echo "Usage: bash scripts/run_npu.sh {train|all|eval|skip-ablations|check} DEVICE_IDS [experiment arguments...]" >&2
     exit 2
 }
 [[ $# -ge 2 ]] || usage
@@ -39,6 +39,7 @@ case "$command" in
                  'hydra.run.dir=outputs/${now:%Y-%m-%d}/${now:%H-%M-%S}/rank_${oc.env:RANK}')
         ;;
     eval) program=(evaluate_fineweb_test.py) ;;
+    skip-ablations) program=(--module scripts.evaluate_gate_skips) ;;
     check) [[ $# == 0 ]] || usage; program=(--module util.device) ;;
     *) usage ;;
 esac

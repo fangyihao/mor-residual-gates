@@ -148,6 +148,66 @@ def set_depth_router(model):
             module.mor_router = FixedDepthRouter()
 
 
+@pytest.mark.parametrize("mode", ["rezero", "rezero_stage"])
+def test_gate_skips_restore_even_on_failure(mode):
+    from scripts.evaluate_gate_skips import zero_passes
+
+    model, _ = tiny_model(mode, router="token", k=6, gate_init=-0.25)
+    blocks = model.eval().model.layers[1].block_list
+    with pytest.raises(RuntimeError, match="interrupted"):
+        with zero_passes(blocks, (4, 5)):
+            assert not gates(blocks[0])
+            for j, block in enumerate(blocks[1:], 2):
+                assert all(p.item() == (0 if j in (4, 5) else -0.25) for p in gates(block))
+            raise RuntimeError("interrupted")
+    assert all(p.item() == -0.25 for p in gates(model))
+    with pytest.raises(ValueError), zero_passes(blocks, (2, 1)):
+        pass
+    assert all(p.item() == -0.25 for p in gates(model))
+
+
+def test_skip_sets():
+    from scripts.evaluate_gate_skips import skip_sets
+
+    assert [len(skip_sets(k)) for k in (3, 4, 6)] == [4, 8, 32]
+    assert len(skip_sets(6, "single")) == 6
+    assert len(skip_sets(6, "contiguous")) == 16
+    assert (2, 4) not in skip_sets(6, "contiguous")
+    assert skip_sets(6, skip=[5, 4]) == [(), (4, 5)]
+    for bad in ([1], [2, 2], [7]):
+        with pytest.raises(ValueError):
+            skip_sets(6, skip=bad)
+
+
+@pytest.mark.parametrize("mode", ["rezero", "rezero_stage"])
+def test_paired_skip_nll(mode):
+    from types import SimpleNamespace
+    from scripts.evaluate_gate_skips import score_masks, skip_sets
+    from evaluate_fineweb_test import score_sample
+
+    model, _ = tiny_model(mode, router="token", gate_init=0.75)
+    model.eval()
+    class Depths(nn.Module):
+        def forward(self, x):
+            return torch.eye(3, device=x.device).repeat(2, 1).unsqueeze(0)
+
+    model.model.layers[1].mor_router = Depths()
+    samples = [dict(input_ids=x, labels=x, attention_mask=torch.ones_like(x)) for x in torch.arange(18).view(3, 6)]
+    state = SimpleNamespace(device="cpu", process_index=0, num_processes=1, is_main_process=True, print=print)
+    report = score_masks(model, samples, 3, state, skip_sets(3))
+    assert report["reach"] == pytest.approx([1, 2/3, 1/3])
+    assert report["routed_depth"] == pytest.approx(2)
+    base, second, third, both = report["results"]
+    assert base["delta_nll_ci95"] == [0, 0]
+    assert base["nll"] == pytest.approx(sum(score_sample(model, s, "cpu").item() for s in samples) / 3)
+    assert second["delta_nll"] != 0 and third["delta_nll"] != 0
+    assert both["retained_depth"] == 1
+    for gate in gates(model):
+        gate.data.zero_()
+    assert both["nll"] == pytest.approx(sum(score_sample(model, s, "cpu").item() for s in samples) / 3)
+    assert both["delta_nll"] == pytest.approx(both["nll"] - base["nll"])
+
+
 @pytest.mark.parametrize("mode", ["full", "rezero_stage"])
 def test_token_exit_controls(mode):
     direct, _ = tiny_model(mode, router="token", k=6, exit_rule="direct")

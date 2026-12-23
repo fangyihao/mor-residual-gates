@@ -148,6 +148,27 @@ bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 --init-ablations
 
 Compare `rezero_stage_init1` with `rezero_stage` and `rezero_init1` with `rezero` at the same depth, seed and step. The command reuses matching completed runs and writes reports with the prefix `paper_mor_token_init1_both_`. Append `--eval-only` to rescore saved runs or `--evaluate-ablations` to include downstream tasks. For an individual training run, set `++recursive.residual.gate_init=1.0` and choose a distinct `name`. The default remains zero.
 
+#### How much does each recursion contribute?
+
+Use `skip-ablations` to score existing token-choice ReZero checkpoints without training. For each checkpoint the evaluator scores the original model first, then temporarily zeros every learned gate on the specified passes. It restores the gates after each measurement, including on errors. The first pass, router, exit rule and checkpoint files stay unchanged. All routed layers still execute.
+
+```bash
+# Both variants, all subsets of passes 2 through K, seed 1234
+bash scripts/run_npu.sh skip-ablations 5,6
+
+# At K=6, compare the original with passes 4 and 5 jointly disabled
+bash scripts/run_npu.sh skip-ablations 5,6 --ablation-ks 6 --steps 512 --skip 4,5
+
+# Every single pass and every contiguous range at step 512 for two seeds
+bash scripts/run_npu.sh skip-ablations 5,6 --steps 512 --skip-mode contiguous --seeds 1234,2345
+```
+
+The default uses step 512 at $K=3,4,6$ and step 14161 at $K=3$, for 96 scores across eight checkpoints per seed. Use `--steps 512` for short runs alone. Only exact saved steps are accepted. Use `--method rezero` or `--method rezero_stage` to select one variant, `--skip-mode single` for individual passes, or `--skip 4` for just pass 4 at a compatible depth. For CPU or GPU, replace the launcher and device list with `python -m scripts.evaluate_gate_skips`.
+
+Each JSON in `results/gate_skips/` identifies the run, seed, step, mask selection and sample count. The same 500 packed FineWeb sequences (override with `--sample-number`) are used for all masks. A positive `delta_nll` means disabling the selected updates hurt prediction. The 95% intervals use 2,000 paired bootstrap resamples of sequences within a checkpoint.
+
+For each mask, `retained_depth` sums the baseline fractions of tokens reaching the passes whose gates remain active, including pass 1. For each NLL tolerance, `effective_depth_by_tolerance` gives the lowest retained depth among the tested masks whose mean NLL increase stays within tolerance. This estimates how many updates suffice on these samples. It does not measure runtime savings.
+
 #### Reproduce the paper
 
 Run the following commands from the repository root. The manuscript uses seed 1234, two full-budget runs and 15 evaluations at step 512. Adjust the device IDs for your host and keep the global batch at 1,024 sequences per optimizer step.

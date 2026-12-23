@@ -158,10 +158,9 @@ def fingerprint_prefix(dataset, size, digest):
         yield sample
 
 
-def evaluate_model(exp_name: str, global_sample_number: int, state=None, attn_implementation=None, strict=False, latest_saved=False, weights_dir=None, data_manifest=None, native_mor=False) -> Optional[float]:
-    """Score the same packed sample prefix for any number of data-parallel workers."""
-    if state is None:
-        state = evaluation_state()
+def prepare_evaluation(exp_name, state, *, attn_implementation=None, strict=False, latest_saved=False,
+                       weights_dir=None, continuous=False, native_mor=False):
+    """Load a checkpoint and the FineWeb stream using its saved training configuration."""
     print(f"Evaluating experiment: {exp_name}")
     cfg_path = training_config_path(os.path.join(SAVE_DIR, "pretrain", exp_name), "conf/pretrain")
     if not os.path.exists(cfg_path):
@@ -196,14 +195,39 @@ def evaluate_model(exp_name: str, global_sample_number: int, state=None, attn_im
 
     from util.tokenizer import load_tokenizer_from_config
     tokenizer = load_tokenizer_from_config(cfg_for_dataset)
-    dataset = load_dataset_from_config(cfg_for_dataset, tokenizer, continuous=data_manifest is None)
+    dataset = load_dataset_from_config(cfg_for_dataset, tokenizer, continuous=continuous)
+    model.to(state.device, dtype=get_torch_dtype(cfg))
+    model.eval()
+    return cfg, model, dataset
+
+
+def score_sample(model, sample, device):
+    return model(
+        input_ids=sample["input_ids"].unsqueeze(0).to(device),
+        attention_mask=sample["attention_mask"].unsqueeze(0).to(device),
+        labels=sample["labels"].unsqueeze(0).to(device),
+        use_cache=True,
+        output_attentions=False,
+        output_hidden_states=False,
+        return_dict=True,
+    ).loss.float()
+
+
+def evaluate_model(exp_name: str, global_sample_number: int, state=None, attn_implementation=None, strict=False, latest_saved=False, weights_dir=None, data_manifest=None, native_mor=False) -> Optional[float]:
+    """Score the same packed sample prefix for any number of data-parallel workers."""
+    if state is None:
+        state = evaluation_state()
+    prepared = prepare_evaluation(exp_name, state, attn_implementation=attn_implementation, strict=strict,
+                                  latest_saved=latest_saved, weights_dir=weights_dir,
+                                  continuous=data_manifest is None, native_mor=native_mor)
+    if prepared is None:
+        return None
+    cfg, model, dataset = prepared
     if data_manifest is not None and state.is_main_process:
         digest = hashlib.sha256()
         dataset = fingerprint_prefix(dataset, global_sample_number, digest)
 
     device = state.device
-    model.to(device, dtype=get_torch_dtype(cfg))
-    model.eval()
     total_loss = torch.zeros((), device=device, dtype=torch.float32)
     evaluated_samples = 0
     state.print(f"Scoring {global_sample_number} packed samples across {state.num_processes} workers.")
@@ -211,16 +235,7 @@ def evaluate_model(exp_name: str, global_sample_number: int, state=None, attn_im
     with torch.no_grad():
         for sample in samples:
             try:
-                output = model(
-                    input_ids=sample["input_ids"].unsqueeze(0).to(device),
-                    attention_mask=sample["attention_mask"].unsqueeze(0).to(device),
-                    labels=sample["labels"].unsqueeze(0).to(device),
-                    use_cache=True,
-                    output_attentions=False,
-                    output_hidden_states=False,
-                    return_dict=True,
-                )
-                total_loss += output.loss.float()
+                total_loss += score_sample(model, sample, device)
                 evaluated_samples += 1
             except Exception as exc:
                 if strict or state.num_processes > 1:

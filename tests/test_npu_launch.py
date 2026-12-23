@@ -36,12 +36,15 @@ def test_single_node_npu_launch(tmp_path):
     assert argv[-1] == "recursive.residual.mode=power"
 
 
-@pytest.mark.parametrize("action,expected", [("eval", "evaluate_fineweb_test.py"), ("check", "util.device")])
+@pytest.mark.parametrize("action,expected", [("eval", "evaluate_fineweb_test.py"), ("check", "util.device"),
+                                              ("skip-ablations", "scripts.evaluate_gate_skips")])
 def test_multinode_npu_launch(tmp_path, action, expected):
-    tail = ["--exp_names", "my_run"] if action == "eval" else []
+    tail = {"eval": ["--exp_names", "my_run"], "skip-ablations": ["--skip", "4,5"]}.get(action, [])
     result = launch(tmp_path, [action, "0,1", *tail], NNODES="2", NODE_RANK="1", MASTER_ADDR="host0", MASTER_PORT="23456")
     assert result.returncode == 0, result.stderr
     argv = json.loads(result.stdout)[2]
+    if action == "skip-ablations":
+        assert argv[argv.index(expected) - 1] == "--module"
     assert {"--nnodes=2", "--node-rank=1", "--nproc-per-node=2", "--master-addr=host0", "--master-port=23456"} <= set(argv)
     assert argv[argv.index(expected) + 1:] == tail
 
