@@ -44,24 +44,27 @@ def routing(rows):
 
 def summarize_early(rows):
     q, imbalance, g = routing(rows)
-    relative = np.array([layer_summary(r)[2] for r in rows])  # percent, layer medians
+    # Per interval and pass, layer medians of relative update (%) and angle (degrees).
+    measures = np.array([layer_summary(r)[2:] for r in rows])
     depth = q.sum(axis=1)
-    if not np.isfinite(relative).all() or (depth <= 1).any():
+    if not np.isfinite(measures).all() or (depth <= 1).any():
         raise ValueError("Incomplete early layer samples or no extra visits")
-    total = (relative[:, 1:] * q[:, 1:]).sum(axis=1)
-    per_visit = total / (depth - 1)
+    # Exclude pass one. Compute both per-visit means before taking interval medians.
+    total = (measures[:, :, 1:] * q[:, None, 1:]).sum(axis=2)
+    u, u_theta = np.median(total, axis=0)
+    s, s_theta = np.median(total / (depth[:, None] - 1), axis=0)
     # exp(abs(log G_t - log G_prev)) preserves ranks and ties without
     # subtracting rounded logarithms of individual gradient norms.
     changes = np.maximum(g[1:], g[:-1]) / np.minimum(g[1:], g[:-1])
-    return (np.median(depth), np.median(per_visit), np.median(total),
+    return (np.median(depth), s, u, s_theta, u_theta,
             np.median(imbalance), np.median(g), np.quantile(g, .95),
             spearmanr(imbalance, g).statistic, spearmanr(imbalance[1:], changes).statistic)
 
 
 def fmt_early(stats):
-    d, s, u, i, g, g95, rho, rho_v = stats
+    d, s, u, s_theta, u_theta, i, g, g95, rho, rho_v = stats
     mantissa, exponent = f"{i:.2e}".split("e")
-    return (f"{d:.3f} & {s:.2f} & {u:.2f} & "
+    return (f"{d:.3f} & {s:.2f} & {u:.2f} & {s_theta:.2f} & {u_theta:.2f} & "
             f"\\({mantissa}{{\\times}}10^{{{int(exponent)}}}\\) & "
             f"{g:.3f} & {g95:.3f} & \\({rho:+.3f}\\) & \\({rho_v:+.3f}\\)")
 
@@ -154,6 +157,7 @@ def main():
     parser.add_argument("evaluation", type=Path)
     args = parser.parse_args()
     early, full = {}, {}
+    print("K method & depth & S (%) & U (%) & S_theta (deg) & U_theta (deg) & I & G & G95 & rho_G & rho_delta")
     with ZipFile(args.logs) as archive:
         for k in DEPTHS:
             for method in METHODS:

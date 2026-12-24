@@ -374,29 +374,36 @@ At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token
 \clearpage
 \subsection{Mitigating local representation shift}
 \label{sec:local}
-The applied update \(Y_{\ell,j}-X_{\ell,j}\) equals the raw update \(\Delta_{\ell,j}=F_\ell(X_{\ell,j})-X_{\ell,j}\) on the first pass and on every pass of Token-choice MoR. The four scaling methods apply \(\epsilon_{\ell,j}\Delta_{\ell,j}\) on later passes (Section~\ref{sec:stabilization}). Hats mark the same \(n\) sampled rows (Section~\ref{sec:utilization}). We compare \(\rms(\widehat\Delta_{\ell,j})\) and \(\rms(\widehat Y_{\ell,j}-\widehat X_{\ell,j})\) before exit weighting.
+The applied update \(Y_{\ell,j}-X_{\ell,j}\) equals the raw update \(\Delta_{\ell,j}\) on the first pass and throughout Token-choice MoR. The four scaling methods apply \(\epsilon_{\ell,j}\Delta_{\ell,j}\) on later passes (Section~\ref{sec:stabilization}). We measure both updates before exit weighting on the same sampled rows (Section~\ref{sec:utilization}).
 
-For nonzero \(\widehat X_{\ell,j}\) and \(\widehat Y_{\ell,j}\), the pooled input--output angle is
+For nonzero inputs and outputs, the pooled input--output angle and its median across layers are
 \[
  \theta_{\ell,j}=\arccos\!\left(
  \frac{\langle\widehat X_{\ell,j},\widehat Y_{\ell,j}\rangle_F}
  {\|\widehat X_{\ell,j}\|_F\,\|\widehat Y_{\ell,j}\|_F}
- \right).
+ \right),\qquad
+ \theta_j=\operatorname*{median}_{1\leq\ell\leq B}\theta_{\ell,j}.
 \]
-Here \(\langle\cdot,\cdot\rangle_F\) is the Frobenius inner product. Smaller angles indicate closer directional alignment. We compute the angle from the logged RMS values of the input, output and applied update (Appendix~\ref{app:angles}, Eq.~\eqref{eq:local_geometry}) and report it in degrees.
+Here \(\langle\cdot,\cdot\rangle_F\) is the Frobenius inner product. We use degrees (Appendix~\ref{app:angles}). Following Eq.~\eqref{eq:strength}, we define the total reach-weighted angle \(U_\theta\) and mean angle per extra visit \(S_\theta\) as
+\begin{equation}
+ U_\theta=\sum_{j=2}^K q_j\theta_j,\qquad
+ S_\theta=\frac{U_\theta}{\bar d-1}\quad(\bar d>1).
+ \label{eq:angle_strength}
+\end{equation}
+Both summaries describe local changes in direction. Neither measures a token's net rotation.
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=.73\linewidth]{figures/routing_updates.pdf}
+\includegraphics[width=.68\linewidth]{figures/routing_updates.pdf}
 \caption{Routing and updates at \(K=6\). A shows median reach over 43 intervals. The four scaling curves overlap. B--D take medians over five layers, then over intervals. C and D use logarithmic vertical axes.}
 \label{fig:coupling}
 \end{figure}
 
 \subsubsection{Raw and applied update magnitudes}
-At \(K=4\), about 25\% of tokens reach pass four under power-law scaling, Layer-and-recursion-specific ReZero and Recursion-specific ReZero. Their median raw RMS values are similar (5.60, 5.38 and 5.43). The corresponding median applied RMS values are 1.30, 0.22 and 0.08.
+At \(K=4\), about 25\% of tokens reach pass four under power-law scaling, Layer-and-recursion-specific ReZero and Recursion-specific ReZero. Median raw RMS is similar (5.60, 5.38 and 5.43). Median applied RMS (1.30, 0.22 and 0.08) and angle (\(0.72^\circ\), \(0.22^\circ\) and \(0.08^\circ\)) follow the same ordering.
 \subsubsection{Relative update magnitude}
-At maximum depths \(K=3,4,6\), the extra passes \(j=2,\ldots,K\) give 10 pairs \((K,j)\). For each pair, both ReZero variants have lower median applied RMS and relative update magnitude than all three baselines (Table~\ref{tab:passes}). At \(K=6\), this holds even when nearly identical fractions of tokens reach each pass under all four scaling methods (Figure~\ref{fig:coupling}).
+Across all 10 pairs \((K,j)\) with \(K=3,4,6\) and \(2\le j\le K\), both variants have lower median applied RMS and relative update magnitude than all three baselines (Table~\ref{tab:passes}). At \(K=6\), this holds even when nearly identical fractions of tokens reach each pass under all four scaling methods (Figure~\ref{fig:coupling}).
 \subsubsection{Directional changes}
-On pass four at \(K=4\), median angles follow the same ordering as applied RMS (\(0.72^\circ\), \(0.22^\circ\), \(0.08^\circ\)). Both variants have smaller median angles than all three baselines for nine of ten \((K,j)\) pairs. On pass two at \(K=6\), Layer-and-recursion-specific ReZero makes a smaller relative update than uniform scaling (2.21\% versus 2.33\%) but yields a larger angle (\(1.03^\circ\) versus \(0.93^\circ\)).
+Both gates reduce median angles relative to all three baselines for nine of ten \((K,j)\) pairs. On pass two at \(K=6\), Layer-and-recursion-specific ReZero gives a smaller relative update than uniform scaling (2.21\% versus 2.33\%) but a larger angle (\(1.03^\circ\) versus \(0.93^\circ\)).
 \clearpage
 \subsection{Routing balance and potential competition between objectives}
 \label{sec:balance}
@@ -485,12 +492,11 @@ At \(K=3\), about one third of tokens reach pass three at both budgets. Disablin
 
 \subsection{Update magnitude, input--output angle and pass importance}
 \label{sec:pass_importance}
-For each extra pass \(j\), we relate the NLL cost of disabling its updates to the relative update magnitude and the median pooled input--output angle across layers (Sections~\ref{sec:local} and~\ref{sec:effective_depth}).
+For each extra pass \(j\), we measure the NLL cost of disabling its updates alone (Section~\ref{sec:effective_depth}),
 \[
- C_j=L(\{j\})-L(\varnothing),\qquad
- \theta_j=\operatorname*{median}_{1\leq\ell\leq B}\theta_{\ell,j}.
+ C_j=L(\{j\})-L(\varnothing).
 \]
-Positive \(C_j\) indicates a useful update. We measure \(\theta_j\), relative update magnitude \(r_j\) and token reach \(q_j\) in the interval ending at each checkpoint. Each checkpoint--pass pair counts once.
+Positive \(C_j\) indicates a useful update. We pair \(C_j\) with the relative update magnitude \(r_j\), angle \(\theta_j\) and reach \(q_j\) from the interval ending at each checkpoint (Sections~\ref{sec:utilization} and~\ref{sec:local}). Each checkpoint--pass pair counts once.
 
 \begin{table}[!ht]
 \centering
@@ -528,31 +534,32 @@ At \(K=6\), pass six of Recursion-specific ReZero has a larger angle than pass t
 
 \subsection{Connecting training dynamics to predictive performance}
 \label{sec:synthesis}
-At \(K=6\), the four scaling methods have similar exit frequencies and computational costs (Table~\ref{tab:synthesis}). Early gradient fluctuations show no consistent association with exit imbalance (Section~\ref{sec:grad}). Both ReZero variants make smaller local updates than either fixed rule (Section~\ref{sec:local}) and achieve lower NLL.
+At \(K=6\), the four scaling methods have similar exit frequencies and computational costs (Table~\ref{tab:synthesis}). Early gradient fluctuations show no consistent association with exit imbalance (Section~\ref{sec:grad}). Both ReZero variants have smaller \(S\) and \(S_\theta\) than either fixed rule and achieve lower NLL.
 
 \begin{table}[!ht]
 \centering
-\caption{Early ablations at \(K=6\). We report medians over 43 intervals for \(\bar d\) and \(S\) (Section~\ref{sec:utilization}). Work counts executed token-layers per input token through step 512. NLL is measured at that checkpoint.}
+\caption{Early ablations at \(K=6\). We report medians of \(\bar d\), \(S\) and \(S_\theta\) over 43 intervals (Eqs.~\eqref{eq:strength} and~\eqref{eq:angle_strength}). Work counts executed token-layers per input token through step 512. NLL is measured at that checkpoint.}
 \label{tab:synthesis}
 \small
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
 \toprule
-Method & Mean depth \(\bar d\) & \(S\) (\%) & Work & FineWeb NLL \(\downarrow\)\\
+Method & Mean depth \(\bar d\) & \(S\) (\%) & \(S_\theta\) (\(^{\circ}\)) & Work & FineWeb NLL \(\downarrow\)\\
 \midrule
-Token-choice MoR & 2.448 & 5.18 & 16.86 & 4.8375\\
-Uniform & 3.497 & 2.07 & 20.71 & 4.1452\\
-Power law & 3.500 & 2.27 & 20.61 & 4.0864\\
-Layer-and-recursion-specific ReZero & 3.502 & 1.31 & 20.65 & \textbf{4.0113}\\
-Recursion-specific ReZero & 3.500 & 0.71 & 20.70 & 4.0127\\
+Token-choice MoR & 2.448 & 5.18 & 2.79 & 16.86 & 4.8375\\
+Uniform & 3.497 & 2.07 & 0.86 & 20.71 & 4.1452\\
+Power law & 3.500 & 2.27 & 0.96 & 20.61 & 4.0864\\
+Layer-and-recursion-specific ReZero & 3.502 & 1.31 & 0.58 & 20.65 & \textbf{4.0113}\\
+Recursion-specific ReZero & 3.500 & 0.71 & 0.31 & 20.70 & 4.0127\\
 \bottomrule
 \end{tabular*}
 \end{table}
 
-Across methods, a smaller average update per extra visit \(S\) does not guarantee lower NLL. Recursion-specific ReZero has the smallest \(S\) (0.71\%), yet Layer-and-recursion-specific ReZero achieves slightly lower NLL with \(S=1.31\%\). Uniform scaling also has smaller \(S\) but higher NLL than power-law scaling.
+Layer-and-recursion-specific ReZero has a larger angle than uniform scaling on pass two (Section~\ref{sec:local}), yet its mean angle per extra visit is smaller (\(0.58^\circ\) versus \(0.86^\circ\)). Recursion-specific ReZero has the smallest \(S\) and \(S_\theta\) (0.71\% and \(0.31^\circ\)), while Layer-and-recursion-specific ReZero achieves slightly lower NLL.
 
-For \(j\geq3\), both reach-weighted measures have the same rank correlation with \(C_j\) (0.780, Table~\ref{tab:pass_importance}). Angle and magnitude are geometrically related (Eq.~\eqref{eq:angular_change}) and strongly correlated across the 20 early pairs (Pearson 0.975). These associations cannot isolate the effect of rotation. The average \(S\) obscures which passes matter. At \(K=6\), disabling pass two hurts prediction more than disabling passes four and five together at nearly identical retained depth.
+For \(j\geq3\), \(q_jr_j\) and \(q_j\theta_j\) have the same rank correlation with \(C_j\) (0.780, Table~\ref{tab:pass_importance}). Angle and magnitude are geometrically related (Eq.~\eqref{eq:angular_change}) and strongly correlated across the 20 early pairs (Pearson 0.975). These associations cannot isolate the effect of rotation. \(S\) and \(S_\theta\) obscure which passes matter. At \(K=6\), disabling pass two hurts prediction more than disabling passes four and five together at nearly identical retained depth.
 
-At \(K=3\), both models rely more on pass three as training progresses even though its reach barely changes (Section~\ref{sec:effective_depth}). Selective attenuation may thus limit local representation shift while preserving useful refinements.
+At \(K=3\), pass three gains importance at nearly constant reach (Section~\ref{sec:effective_depth}). Selective attenuation may thus limit local representation shift while preserving useful refinements.
 
 \clearpage
 \section{Limitations}
@@ -689,7 +696,7 @@ Each parallel training process (worker) samples up to 16 evenly spaced positions
 
 The interval ending at step 6,380 for Recursion-specific ReZero lacks third-pass samples. We exclude it from paired update comparisons. Exit fractions use every microbatch and remain available.
 
-We take the median across physical layers for each pass and report, then the median over reports for the early ablations. The local measurements weight sampled positions differently from the reach fractions, which cover all microbatches. The summaries in Eq.~\eqref{eq:strength} describe the scale of updates at each pass without reconstructing individual token trajectories.
+For each extra pass, we weight its median magnitude and angle across physical layers by the fraction of tokens reaching it over all microbatches in the same interval. We compute \(U,S,U_\theta,S_\theta\) within each interval (Eqs.~\eqref{eq:strength} and~\eqref{eq:angle_strength}) before taking medians across the 43 early intervals.
 
 \subsection{Relative updates and pooled angles}
 \label{app:angles}
