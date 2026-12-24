@@ -1,4 +1,4 @@
-"""Relate single-pass gate interventions to training-time update magnitudes."""
+"""Relate single-pass gate interventions to relative updates and input–output angles."""
 import argparse
 from pathlib import Path
 from zipfile import ZipFile
@@ -14,7 +14,7 @@ from plot_gate_results import layer_summary, save
 
 
 def observations(training, interventions):
-    """One row per extra pass. Updates are in percent, reach is a fraction."""
+    """One row per extra pass. Updates are percentages, angles degrees, and reach a fraction."""
     reports = load_reports(interventions)
     values = []
     with ZipFile(training) as archive:
@@ -29,39 +29,45 @@ def observations(training, interventions):
                     i = steps.index(step)
                     masks = reports[step, k, method]
                     # Appendix E samples the first microbatch of the report.
-                    # Use the reach and update from that same reporting interval.
-                    r = layer_summary(logs[i])[2]
+                    # Pair reach with both layer medians from the same interval.
+                    r, theta = layer_summary(logs[i])[2:]
                     q = reach[i]
-                    if not np.isfinite(r).all() or not np.all((q >= 0) & (q <= 1 + 1e-10)):
+                    if not np.isfinite([r, theta]).all() or not np.all((q >= 0) & (q <= 1 + 1e-10)):
                         raise ValueError(f"Incomplete interval for {method}, K={k}, step={step}")
                     if step == EARLY[-1]:
-                        rs = np.array([layer_summary(row)[2] for row in logs[:i + 1]])
-                        mr = np.median(rs, axis=0)
-                        mqr = np.median(reach[:i + 1] * rs, axis=0)
+                        # (intervals, measures, passes). Weight within each interval first.
+                        history = np.array([layer_summary(row)[2:] for row in logs[:i + 1]])
+                        mr, mt = np.median(history, axis=0)
+                        mqr, mqt = np.median(reach[:i + 1, None, :] * history, axis=0)
                     else:
-                        mr = mqr = np.full(k, np.nan)
+                        mr = mqr = mt = mqt = np.full(k, np.nan)
                     for j in range(2, k + 1):
                         single = masks[(j,)]
                         cost = single["nll"] - masks[()]["nll"]
                         q_eval = masks[()]["retained_depth"] - single["retained_depth"]
-                        values.append((step, method, k, j, cost, q[j - 1], r[j - 1], q[j - 1] * r[j - 1],
-                                       q_eval * r[j - 1], mr[j - 1], mqr[j - 1]))
-    return np.rec.fromrecords(values, names="step,method,k,j,cost,q,r,qr,eval_qr,median_r,median_qr")
+                        idx = j - 1
+                        values.append((step, method, k, j, cost, q[idx], r[idx], q[idx] * r[idx],
+                                       theta[idx], q[idx] * theta[idx], q_eval * r[idx], q_eval * theta[idx],
+                                       mr[idx], mqr[idx], mt[idx], mqt[idx]))
+    return np.rec.fromrecords(values, names=(
+        "step,method,k,j,cost,q,r,qr,theta,qtheta,eval_qr,eval_qtheta,"
+        "median_r,median_qr,median_theta,median_qtheta"))
 
 
 def summarize(data):
     for p in data:
         print(f"{p.step:5} {p.method:12} K={p.k} j={p.j}  q={p.q:.7f}  r={p.r:.7f}%"
-              f"  qr={p.qr:.7f}%  C={p.cost:+.9f}")
+              f"  qr={p.qr:.7f}%  theta={p.theta:.7f} deg  qtheta={p.qtheta:.7f} deg  C={p.cost:+.9f}")
     early = data[data.step == EARLY[-1]]
     groups = [("Early", early), *((m, early[early.method == m]) for m in GATES),
               ("Early j>=3", early[early.j >= 3]), ("Full", data[data.step == 14161])]
-    print("Subset, n, Pearson (q, r, qr), Spearman (q, r, qr)")
+    print("Subset, n, Pearson (q, r, qr, theta, qtheta), Spearman (q, r, qr, theta, qtheta)")
     for label, rows in groups:
         stats = [corr(x, rows.cost).statistic for corr in (pearsonr, spearmanr)
-                 for x in (rows.q, rows.r, rows.qr)]
+                 for x in (rows.q, rows.r, rows.qr, rows.theta, rows.qtheta)]
         print(label, len(rows), " ".join(f"{s:.3f}" for s in stats))
-    for x in ("median_r", "median_qr", "eval_qr"):
+    print(f"Early Pearson (theta vs. r) {pearsonr(early.theta, early.r).statistic:.3f}")
+    for x in ("median_r", "median_qr", "eval_qr", "median_theta", "median_qtheta", "eval_qtheta"):
         print(f"Early Pearson ({x}) {pearsonr(early[x], early.cost).statistic:.3f}")
 
 

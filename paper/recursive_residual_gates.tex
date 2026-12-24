@@ -483,39 +483,38 @@ At \(K=6\), passes four and five have median relative updates of at most 0.34\% 
 \paragraph{Small updates can matter more as training progresses.}
 At \(K=3\), about one third of tokens reach pass three at both budgets. Disabling its updates changes NLL by less than 0.0002 nats at either early checkpoint. After 29.70 billion tokens, NLL rises by 0.02004 nats for Layer-and-recursion-specific ReZero and 0.00674 for Recursion-specific ReZero. The model with the smaller final relative update on pass three (0.72\% versus 1.67\%, Table~\ref{tab:updates}) depends more on that update.
 
-\subsection{Does update magnitude predict the contribution of a pass?}
+\subsection{Update magnitude, input--output angle and pass importance}
 \label{sec:pass_importance}
-A large update may affect few tokens. We compare two Pearson correlations with the NLL cost \(C_j\) of disabling updates on pass \(j\) alone (Section~\ref{sec:effective_depth}).
+For each extra pass \(j\), we relate the NLL cost of disabling its updates to the relative update magnitude and the median pooled input--output angle across layers (Sections~\ref{sec:local} and~\ref{sec:effective_depth}).
 \[
  C_j=L(\{j\})-L(\varnothing),\qquad
- \operatorname{Corr}(r_j,C_j),\qquad
- \operatorname{Corr}(q_jr_j,C_j),\qquad j=2,\ldots,K.
+ \theta_j=\operatorname*{median}_{1\leq\ell\leq B}\theta_{\ell,j}.
 \]
-Positive \(C_j\) indicates a useful update. We use the median relative update \(r_j\) and token reach \(q_j\) from the interval ending at each checkpoint (Section~\ref{sec:utilization}). Each checkpoint--pass pair counts once.
+Positive \(C_j\) indicates a useful update. We measure \(\theta_j\), relative update magnitude \(r_j\) and token reach \(q_j\) in the interval ending at each checkpoint. Each checkpoint--pass pair counts once.
 
 \begin{table}[!ht]
 \centering
-\caption{Correlation with \(C_j\). Both variants have early checkpoints at \(K=3,4,6\) (1.07 billion tokens) and full-budget checkpoints at \(K=3\) (29.70 billion). Indented rows show subsets.}
+\caption{Correlations with \(C_j\) at 1.07 billion tokens (\(K=3,4,6\)) and 29.70 billion tokens (\(K=3\)). Gate notation follows Table~\ref{tab:effective_depth}. Indented rows show early subsets.}
 \label{tab:pass_importance}
 \small
 \setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr*{10}{r}@{}}
 \toprule
- & & \multicolumn{3}{c}{Pearson} & \multicolumn{3}{c}{Spearman}\\
-\cmidrule(lr){3-5}\cmidrule(l){6-8}
-Observations & Pairs & \(q_j\) & \(r_j\) & \(q_jr_j\) & \(q_j\) & \(r_j\) & \(q_jr_j\)\\
+ & & \multicolumn{5}{c}{Pearson} & \multicolumn{5}{c}{Spearman}\\
+\cmidrule(lr){3-7}\cmidrule(l){8-12}
+Observations & Pairs & \(q_j\) & \(r_j\) & \(q_jr_j\) & \(\theta_j\) & \(q_j\theta_j\) & \(q_j\) & \(r_j\) & \(q_jr_j\) & \(\theta_j\) & \(q_j\theta_j\)\\
 \midrule
-Early, both variants & 20 & 0.741 & 0.937 & 0.958 & 0.761 & 0.886 & 0.919\\
-\quad Layer-and-recursion-specific ReZero & 10 & 0.722 & 0.968 & 0.978 & 0.806 & 0.867 & 0.867\\
-\quad Recursion-specific ReZero & 10 & 0.781 & 0.904 & 0.955 & 0.733 & 0.903 & 0.952\\
-\quad Both variants, \(j\geq3\) & 14 & 0.689 & 0.870 & 0.990 & 0.319 & 0.697 & 0.780\\
+Early, both variants & 20 & 0.741 & 0.937 & 0.958 & 0.899 & 0.938 & 0.761 & 0.886 & 0.919 & 0.883 & 0.914\\
+\quad \(\alpha_{\ell,j}\) only & 10 & 0.722 & 0.968 & 0.978 & 0.917 & 0.943 & 0.806 & 0.867 & 0.867 & 0.867 & 0.867\\
+\quad \(\beta_j\) only & 10 & 0.781 & 0.904 & 0.955 & 0.875 & 0.934 & 0.733 & 0.903 & 0.952 & 0.903 & 0.939\\
+\quad Both, \(j\geq3\) & 14 & 0.689 & 0.870 & 0.990 & 0.798 & 0.986 & 0.319 & 0.697 & 0.780 & 0.697 & 0.780\\
 \midrule
-Full budget, both variants & 4 & 0.997 & 0.886 & 0.974 & 0.600 & 0.800 & 0.800\\
+Full budget, both & 4 & 0.997 & 0.886 & 0.974 & 0.754 & 0.939 & 0.600 & 0.800 & 0.800 & 0.800 & 0.800\\
 \bottomrule
 \end{tabular*}
 \end{table}
 
-Across 20 early pairs, weighting by reach raises the Pearson correlation from 0.937 to 0.958 and the rank correlation from 0.886 to 0.919 (Table~\ref{tab:pass_importance}, Appendix~\ref{app:pass_importance}). For \(j\geq3\), the linear association remains strong (Pearson 0.990), though the rankings agree less closely (Spearman 0.780).
+Weighting by reach raises both Pearson correlations across the 20 early pairs (Table~\ref{tab:pass_importance}, Appendix~\ref{app:pass_importance}). For angle, \(\operatorname{Corr}(\theta_j,C_j)=0.899\) and \(\operatorname{Corr}(q_j\theta_j,C_j)=0.938\). For magnitude, \(\operatorname{Corr}(r_j,C_j)=0.937\) and \(\operatorname{Corr}(q_jr_j,C_j)=0.958\).
 
 \clearpage
 \begin{figure}[!ht]
@@ -525,11 +524,11 @@ Across 20 early pairs, weighting by reach raises the Pearson correlation from 0.
 \label{fig:pass_importance}
 \end{figure}
 
-At \(K=6\), Recursion-specific ReZero makes similar updates on passes three and six (0.520\% and 0.565\%). Weighting by reach (66.6\% and 16.8\%) reverses their order (0.347\% and 0.095\%). Disabling pass three raises NLL by 0.00095 nats, while disabling pass six barely changes it (\(|C_6|<10^{-6}\), Figure~\ref{fig:pass_importance}).
+At \(K=6\), pass six of Recursion-specific ReZero has a larger angle than pass three (\(0.312^\circ\) versus \(0.261^\circ\)) and a larger relative update (0.565\% versus 0.520\%, Figure~\ref{fig:pass_importance}). Weighting by reach (16.8\% versus 66.6\%) reverses both rankings. Disabling pass three raises NLL by 0.00095 nats, while disabling pass six barely changes it (\(|C_6|<10^{-6}\) nats).
 
 \subsection{Connecting training dynamics to predictive performance}
 \label{sec:synthesis}
-At \(K=6\), the four scaling methods have nearly uniform exits and similar computational costs (Table~\ref{tab:synthesis}). Early gradient fluctuations show no consistent association with exit imbalance (Section~\ref{sec:grad}). Even with similar routing, both ReZero variants make smaller local updates than either fixed rule (Section~\ref{sec:local}) and achieve lower NLL.
+At \(K=6\), the four scaling methods have similar exit frequencies and computational costs (Table~\ref{tab:synthesis}). Early gradient fluctuations show no consistent association with exit imbalance (Section~\ref{sec:grad}). Both ReZero variants make smaller local updates than either fixed rule (Section~\ref{sec:local}) and achieve lower NLL.
 
 \begin{table}[!ht]
 \centering
@@ -551,9 +550,9 @@ Recursion-specific ReZero & 3.500 & 0.71 & 20.70 & 4.0127\\
 
 Across methods, a smaller average update per extra visit \(S\) does not guarantee lower NLL. Recursion-specific ReZero has the smallest \(S\) (0.71\%), yet Layer-and-recursion-specific ReZero achieves slightly lower NLL with \(S=1.31\%\). Uniform scaling also has smaller \(S\) but higher NLL than power-law scaling.
 
-Across the 20 early checkpoint--pass pairs, the reach-weighted magnitude \(q_jr_j\) correlates strongly with the NLL cost \(C_j\) of disabling that pass (Pearson 0.958, Table~\ref{tab:pass_importance}). The average \(S\) obscures where these updates occur. In both \(K=6\) models, disabling pass two hurts prediction more than disabling passes four and five together at nearly identical retained depth.
+For \(j\geq3\), both reach-weighted measures have the same rank correlation with \(C_j\) (0.780, Table~\ref{tab:pass_importance}). Angle and magnitude are geometrically related (Eq.~\eqref{eq:angular_change}) and strongly correlated across the 20 early pairs (Pearson 0.975). These associations cannot isolate the effect of rotation. The average \(S\) obscures which passes matter. At \(K=6\), disabling pass two hurts prediction more than disabling passes four and five together at nearly identical retained depth.
 
-At \(K=3\), both models rely more on pass three later in training even though its reach barely changes (Section~\ref{sec:effective_depth}). Together, these findings suggest that learning which updates to attenuate may limit local representation shift while preserving refinements that improve prediction.
+At \(K=3\), both models rely more on pass three as training progresses even though its reach barely changes (Section~\ref{sec:effective_depth}). Selective attenuation may thus limit local representation shift while preserving useful refinements.
 
 \clearpage
 \section{Limitations}
@@ -866,7 +865,7 @@ The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers g
 
 \subsection{Matching updates to pass interventions}
 \label{app:pass_importance}
-In Section~\ref{sec:pass_importance}, we use unrounded values from the training interval ending at step 512 or 14,161. The first microbatch of that interval provides an estimate of update magnitude near the checkpoint. Using FineWeb reach instead gives \(\operatorname{Corr}(q_j^{\rm eval}r_j,C_j)=0.956\) across the 20 early pairs, close to 0.958 with training reach. We also summarize the 43 early reports as in Table~\ref{tab:passes}, taking separate medians of \(r_j\) and \(q_jr_j\) after forming the product within each report. Their Pearson correlations with \(C_j\) are 0.855 and 0.917, respectively.
+For Section~\ref{sec:pass_importance}, we compute each layer's angle from the unrounded RMS values in the first microbatch of the interval ending at step 512 or 14,161 (Eq.~\eqref{eq:local_geometry}). We take the median across layers before weighting by reach. Using FineWeb reach \(q_j^{\rm eval}\) gives early Pearson correlations with \(C_j\) of 0.956 for magnitude and 0.937 for angle, close to 0.958 and 0.938 with training reach. As a second check, we take the median over the 43 early reports for each of \(r_j\), \(q_jr_j\), \(\theta_j\) and \(q_j\theta_j\), forming products within reports. Their correlations with \(C_j\) across the 20 pairs are 0.855, 0.917, 0.857 and 0.926, respectively.
 
 \section{Supplementary optimization diagnostics}
 \label{app:dynamics}
