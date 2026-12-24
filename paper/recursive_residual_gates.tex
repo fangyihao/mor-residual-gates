@@ -46,7 +46,7 @@
 \begingroup
 \linespread{0.92}\selectfont
 \begin{abstract}
-Token-routed recursive Transformers vary how often each token traverses shared layers. How much should each additional pass change the token's representation? We study this question in token-choice Mixture-of-Recursions (MoR), where repeated layers apply their full updates. Load balancing can favor deeper routes even when extra passes disrupt features that support accurate next-token predictions. To mitigate representation shift and ease potential competition between the two objectives, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. After 1.07 billion tokens, both achieve lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both yield smaller median relative updates on every extra pass and smaller pooled input--output angles in nine of ten comparisons. After 29.70 billion tokens at depth three, the two variants achieve NLLs of 2.8679 and 2.8615 and mean zero-shot accuracies of 41.0\% and 41.2\%, respectively, compared with the published Token-choice MoR results of 2.9163 and 40.0\%.
+Token-routed recursive Transformers vary how often each token traverses shared layers. How much should each additional pass change the token's representation? We study this question in token-choice Mixture-of-Recursions (MoR), where repeated layers apply their full updates. Load balancing can favor deeper routes even when extra passes disrupt features that support accurate next-token predictions. To mitigate representation shift and ease potential competition between the two objectives, we propose two ReZero-style residual gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and additional pass. Recursion-specific ReZero shares one scalar across layers on each additional pass. After 1.07 billion tokens, both achieve lower FineWeb negative log-likelihood (NLL) than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. Both reduce median relative updates on all extra passes and pooled input--output angles in nine of ten comparisons. At this budget, zeroing the third-pass gates at depth three changes NLL by less than 0.0002 nats in either model. After 29.70 billion tokens, the same intervention raises NLL by 0.0200 and 0.0067 nats. With their learned gates intact, the two variants achieve NLLs of 2.8679 and 2.8615 and mean zero-shot accuracies of 41.0\% and 41.2\%, respectively, compared with the published Token-choice MoR results of 2.9163 and 40.0\%.
 \end{abstract}
 
 \section{Introduction}
@@ -63,7 +63,7 @@ Inspired by ReZero \citep{rezero}, we leave the first pass unchanged and initial
 
 We define two fixed baselines (Appendix~\ref{app:fixed_recursive_scaling}). Uniform scaling parallels the inverse loop-count factor in Loop-\(\mu\)P \citep{loopmup}. Normalized power-law scaling reduces the coefficient with each extra pass, much as LayerNorm Scaling \citep{lnscaling} does with layer depth.
 
-After 1.07 billion tokens, both gates yield lower NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). On pass three at \(K=3\), the median update relative to the layer input is 3.17\% for Token-choice MoR, 0.40\% for Layer-and-recursion-specific ReZero and 0.08\% for Recursion-specific ReZero. Smaller pooled input--output angles also indicate less local representation shift (Table~\ref{tab:passes} in Appendix~\ref{app:early_passes}). After 29.70 billion tokens at \(K=3\), the two variants exceed the published Token-choice MoR mean zero-shot accuracy by 1.0 and 1.2 percentage points, respectively.
+After 1.07 billion tokens, both gates yield lower NLL than Token-choice MoR and both fixed baselines at \(K=3,4,6\). On pass three at \(K=3\), the median update relative to the layer input is 3.17\% for Token-choice MoR, 0.40\% for Layer-and-recursion-specific ReZero and 0.08\% for Recursion-specific ReZero. Smaller pooled input--output angles also indicate less local representation shift (Table~\ref{tab:passes} in Appendix~\ref{app:early_passes}). Do these small updates matter for prediction? By temporarily zeroing the gates, we find that the third pass becomes more important over training even as its reach stays near one third (Section~\ref{sec:effective_depth}). After 29.70 billion tokens at \(K=3\), the two variants exceed the published Token-choice MoR mean zero-shot accuracy by 1.0 and 1.2 percentage points, respectively.
 
 \par\endgroup
 \section{Related work}
@@ -319,7 +319,7 @@ The gap widens most between \(K=4\) and \(K=6\). Token-choice MoR's NLL rises fr
 \label{sec:analysis}
 A decision to continue has two consequences during training. The token receives another sequence of transformations, and its loss contributes to the gradients of the layers it visits. In turn, training the layers upstream of the router changes the features on which later routing decisions depend. Within a forward pass the route is already set. Across optimizer updates the routing distribution can change along with the representations.
 
-We first ask whether the gates limit local representation shift when similar fractions of tokens reach each pass. We then examine whether balanced exits can coexist with small updates and how imbalance relates to gradient fluctuations. The 43 early intervals in Figure~\ref{fig:early} allow comparisons at a common token budget. The two longer runs show how these patterns evolve.
+We compare reach, representation shift and gradient fluctuations over the 43 early intervals in Figure~\ref{fig:early} and follow both \(K=3\) runs to the full budget. We then intervene on the gates at saved checkpoints to measure how much individual passes and combinations of passes contribute to prediction.
 
 \subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
@@ -458,16 +458,66 @@ Recursion-specific ReZero & 3.500 & 0.71 & 20.70 & 4.0127\\
 Uniform and power-law scaling offer a second check. Uniform scaling gives a smaller \(S\) than power-law scaling but higher NLL. Thus neither balanced exits nor smaller updates alone account for the observed ranking. Unlike uniform and power-law scaling, the learned gates allow update coefficients to vary nonmonotonically across recursive passes and even reverse the direction of a proposed update (Appendix~\ref{sec:learned_gates}). This flexibility may help the model preserve useful representations while selectively refining them on subsequent passes.
 
 \clearpage
+\subsection{Computational Depth versus Functional Effective Depth}
+\label{sec:effective_depth}
+Do small updates improve prediction? At each of eight ReZero checkpoints, we choose a set of extra passes \(M\subseteq\{2,\ldots,K\}\) and temporarily set \(\epsilon_{\ell,j}=0\) for every layer \(\ell\) on each pass \(j\in M\). These passes transmit their inputs unchanged (Eq.~\eqref{eq:general_recursive_scaling}). Each token keeps its original route because the router acts before pass one. Later passes outside \(M\) use their learned gates on the altered states.
+
+We score every subset on the same 500 packed FineWeb sequences. Let \(L(M)\) be NLL in nats per predicted token. A positive \(\Delta\mathrm{NLL}(M)=L(M)-L(\varnothing)\) means disabling the updates hurts prediction. Let \(q_j^{\rm eval}\) be the fraction of input tokens reaching pass \(j\) on these sequences. Mean computational depth counts all routed passes. Retained depth counts those with updates enabled, including the first.
+\begin{equation}
+ \bar d_{\rm eval}=\sum_{j=1}^{K}q_j^{\rm eval},\qquad
+ d_{\rm keep}(M)=\bar d_{\rm eval}-\sum_{j\in M}q_j^{\rm eval},\qquad
+ d_{\rm eff}(\eta)=\min_{M:\,\Delta\mathrm{NLL}(M)\leq\eta}d_{\rm keep}(M).
+ \label{eq:effective_depth}
+\end{equation}
+The \emph{functional effective depth} \(d_{\rm eff}(\eta)\) is the lowest mean retained depth within tolerance \(\eta\geq0\) using one set \(M\) for all tokens. All routed layers still execute. We use \(\eta=0.005\) nats, allowing about a 0.5\% increase in perplexity. Appendix~\ref{app:effective_depth} examines other tolerances.
+
+\begin{table}[!ht]
+\centering
+\caption{Changes in NLL after disabling pass two, pass three or all extra passes. The final columns give the minimum retained depth and corresponding disabled passes. \(\alpha_{\ell,j}\) denotes Layer-and-recursion-specific ReZero and \(\beta_j\) Recursion-specific ReZero.}
+\label{tab:effective_depth}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rccrrrrrc@{}}
+\toprule
+& & & & \multicolumn{3}{c}{\(\Delta\mathrm{NLL}\) (nats)} & \multicolumn{2}{c}{\(\eta=0.005\)}\\
+\cmidrule(lr){5-7}\cmidrule(l){8-9}
+Tokens (B) & \(K\) & Gates & \(\bar d_{\rm eval}\) & Pass 2 & Pass 3 & All extra & \(d_{\rm eff}\) & \(M\)\\
+\midrule
+1.07 & 3 & \(\alpha_{\ell,j}\) & 1.989 & \(+0.01176\) & \(+0.00016\) & \(+0.01243\) & 1.656 & \(3\)\\
+     &   & \(\beta_j\)         & 2.004 & \(+0.01121\) & \(-0.00002\) & \(+0.01135\) & 1.666 & \(3\)\\
+\addlinespace[2pt]
+     & 4 & \(\alpha_{\ell,j}\) & 2.519 & \(+0.01626\) & \(+0.00033\) & \(+0.02020\) & 1.755 & 3--4\\
+     &   & \(\beta_j\)         & 2.513 & \(+0.02695\) & \(+0.00038\) & \(+0.03263\) & 1.760 & 3--4\\
+\addlinespace[2pt]
+     & 6 & \(\alpha_{\ell,j}\) & 3.544 & \(+0.04855\) & \(+0.00219\) & \(+0.07677\) & 1.849 & 3--6\\
+     &   & \(\beta_j\)         & 3.493 & \(+0.02995\) & \(+0.00095\) & \(+0.04611\) & 1.838 & 3--6\\
+\midrule
+29.70 & 3 & \(\alpha_{\ell,j}\) & 2.002 & \(+0.14832\) & \(+0.02004\) & \(+0.20599\) & 2.002 & \(\varnothing\)\\
+      &   & \(\beta_j\)         & 1.997 & \(+0.15692\) & \(+0.00674\) & \(+0.21492\) & 1.997 & \(\varnothing\)\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Which passes matter at similar retained depth?}
+At \(K=6\), both models make small updates on passes four and five (early medians at most 0.34\%, Table~\ref{tab:passes}). For Layer-and-recursion-specific ReZero, disabling pass two or jointly disabling passes four and five gives nearly identical retained depths (2.695 versus 2.693). Yet the NLL changes differ sharply (\(+0.04855\) versus \(-0.00007\) nats). Recursion-specific ReZero shows the same contrast (\(+0.02995\) versus \(-0.00003\)). At \(\eta=0.005\), retaining updates on just the first two passes suffices at all six early checkpoints. At \(K=6\), this gives effective depths of 1.849 and 1.838 despite mean routed depths near 3.5 (Table~\ref{tab:effective_depth}).
+
+\paragraph{Small updates can matter more as training progresses.}
+At \(K=3\), about one third of tokens reach pass three at both budgets. Disabling its updates changes NLL by less than 0.0002 nats in either early checkpoint. After 29.70 billion tokens, NLL rises by 0.02004 nats for Layer-and-recursion-specific ReZero and 0.00674 for Recursion-specific ReZero. The model with the smaller median relative update on pass three in the final training interval (0.72\% versus 1.67\%, Table~\ref{tab:updates}) thus depends more on that update for accurate prediction.
+
+\clearpage
 \section{Limitations}
 \label{sec:limitations}
 \subsection{Limits of the measurements}
-The reported angles describe local changes in pooled samples. A token can experience several small rotations in the same direction or opposing rotations that cancel. Estimating its cumulative shift and the change in its prediction would require paired states and intermediate predictions. Similarly, a global gradient norm contains no information about the angle between the language-model and load-balancing gradients.
+The reported angles describe local changes in pooled samples. A token can experience several small rotations in the same direction or opposing rotations that cancel. Tracking these changes for individual tokens would require paired states and intermediate predictions. A global gradient norm also leaves the angle between the language-model and load-balancing gradients unknown.
+
+Functional effective depth depends on the checkpoint, evaluation data, allowed interventions and NLL tolerance. We select and score each set of disabled passes on the same sequences, so the minima are descriptive. A small mean change can hide larger effects on particular tokens. The intervention measures reliance on learned updates at inference time. It leaves open whether a model trained without those passes would reach the same accuracy or how much time an implementation that bypasses them would save.
 
 \subsection{Generalization across models and routing strategies}
 Our local comparisons use one seed per configuration and one model family. Only the two \(K=3\) gated runs continue to the full budget and receive downstream evaluation. The full-budget Token-choice MoR reference comes from a separate study. Larger models and repeated runs would test whether the observed ordering persists. Expert-choice routing raises a further question because a change to one pass can affect which tokens the next pass selects.
 
 \section{Conclusion}
-To mitigate representation shift and reduce potential conflict between next-token prediction and load balancing, we decouple update magnitude from recursion depth. Our two ReZero-style gates learn how much of each repeated layer's proposed update to apply. Both lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. At similar depths, the learned gates yield smaller local shifts while allowing stronger updates to resume on later passes.
+To mitigate representation shift and reduce potential conflict between next-token prediction and load balancing, we decouple update magnitude from recursion depth. Our two ReZero-style gates learn how much of each repeated layer's proposed update to apply. Both lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. The learned gates limit local representation shift while preserving useful refinements. At \(K=3\), roughly one third of tokens reach the third pass at both training budgets. Disabling its updates has little effect early in training but raises NLL in both fully trained models. The contribution of a pass can therefore grow even when its share of tokens barely changes.
 
 Future work could explore how adaptive routing and recursive updates to token representations influence one another across passes~\citep{adaponderlm}. Studying this interaction across model sizes could reveal whether transferring gate values from smaller models helps larger models achieve comparable performance with fewer training tokens.
 
@@ -520,7 +570,7 @@ Both rules give \(\sum_{j=2}^{K}\epsilon_{\ell,j}=\Lambda_R\) for \(K>1\). Setti
 \subsection{Model configurations and training}
 We trained all 15 local models on Huawei Ascend 910B1 neural processing units (NPUs) with seed 1234, including both full-budget runs in Table~\ref{tab:main}. We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
 
-We use the released 34-layer layout at \(K=4\) and six passes through five shared middle layers at \(K=6\). The two outer layers always execute once. The \(K=3\) ablation checkpoints for the two learned methods belong to the same trajectories as the main results. Across 15 training runs this gives 17 local evaluations at the two budgets.
+We use the released 34-layer layout at \(K=4\) and six passes through five shared middle layers at \(K=6\). The two outer layers always execute once. The \(K=3\) ablation checkpoints for the two learned methods belong to the same trajectories as the main results. The 15 training runs yield 17 distinct checkpoints. We also evaluate eight of these checkpoints with subsets of the learned gates disabled (Section~\ref{sec:effective_depth}).
 
 \subsection{Language modeling and downstream metrics}
 All local models use the same 500 packed FineWeb sequences for local NLL evaluation. We average negative log-likelihood over the scored next tokens. For downstream accuracy, each task family contributes one sixth of the reported mean. ARC contributes the mean of its Easy and Challenge scores.
@@ -865,6 +915,50 @@ Steps & \(K\) & Method & LM & Exit & Work\\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\clearpage
+\section{Pass interventions and sensitivity to the NLL tolerance}
+\label{app:effective_depth}
+We score all \(2^{K-1}\) subsets per checkpoint and restore the gates after each intervention. Of the 96 scores, eight reproduce the unmodified NLLs in Tables~\ref{tab:main} and~\ref{tab:short} at the reported precision.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.925\linewidth]{figures/effective_depth.pdf}
+\caption{All 32 subsets per model at \(K=6\) after 1.07 billion tokens. Outlines mark the two interventions compared in Section~\ref{sec:effective_depth}. Some points overlap. The leftmost point below the dashed line in each panel retains only the first two passes.}
+\label{fig:effective_depth}
+\end{figure}
+
+\paragraph{Dependence on the second pass.}
+At \(K=6\), the largest NLL increase with pass two enabled is 0.00292 nats across both models. The smallest increase with it disabled is 0.02915 (Figure~\ref{fig:effective_depth}). Passes can also interact. At \(K=3\) after full training, disabling pass three with pass two enabled costs 0.02004 nats for \(\alpha_{\ell,j}\) and 0.00674 for \(\beta_j\). If pass two is already disabled, the additional costs \(L(\{2,3\})-L(\{2\})\) rise to 0.05768 and 0.05800 nats, respectively.
+
+\begin{table}[!ht]
+\centering
+\caption{Functional effective depth under four NLL tolerances \(\eta\) in nats. The final columns give the NLL change and paired interval when all updates after pass two are disabled. Gate notation follows Table~\ref{tab:effective_depth}.}
+\label{tab:depth_sensitivity}
+\small
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.06}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rccrrrrrc@{}}
+\toprule
+& & & \multicolumn{4}{c}{\(d_{\rm eff}(\eta)\)} & \multicolumn{2}{c}{Disable passes \(3,\ldots,K\)}\\
+\cmidrule(lr){4-7}\cmidrule(l){8-9}
+Tokens (B) & \(K\) & Gates & 0.001 & 0.005 & 0.010 & 0.020 & \(\Delta\mathrm{NLL}\) & 95\% interval\\
+\midrule
+1.07 & 3 & \(\alpha_{\ell,j}\) & 1.656 & 1.656 & 1.656 & 1.000 & \(+0.000161\) & \([+0.000105,+0.000218]\)\\
+     &   & \(\beta_j\)         & 1.666 & 1.666 & 1.666 & 1.000 & \(-0.000021\) & \([-0.000042,-0.000001]\)\\
+     & 4 & \(\alpha_{\ell,j}\) & 1.755 & 1.755 & 1.755 & 1.511 & \(+0.000372\) & \([+0.000272,+0.000478]\)\\
+     &   & \(\beta_j\)         & 1.760 & 1.760 & 1.760 & 1.760 & \(+0.000342\) & \([+0.000269,+0.000413]\)\\
+     & 6 & \(\alpha_{\ell,j}\) & 2.520 & 1.849 & 1.849 & 1.849 & \(+0.002923\) & \([+0.002635,+0.003227]\)\\
+     &   & \(\beta_j\)         & 1.838 & 1.838 & 1.838 & 1.838 & \(+0.000945\) & \([+0.000741,+0.001147]\)\\
+\midrule
+29.70 & 3 & \(\alpha_{\ell,j}\) & 2.002 & 2.002 & 2.002 & 2.002 & \(+0.020036\) & \([+0.018372,+0.021813]\)\\
+      &   & \(\beta_j\)         & 1.997 & 1.997 & 1.662 & 1.662 & \(+0.006738\) & \([+0.006294,+0.007171]\)\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Uncertainty near a threshold.}
+We apply Eq.~\eqref{eq:effective_depth} to unrounded means. The 95\% intervals in Table~\ref{tab:depth_sensitivity} use the 2.5th and 97.5th percentiles of the mean NLL changes from 2,000 paired bootstrap resamples of the 500 sequences. They describe each fixed intervention within one checkpoint and exclude uncertainty from subset selection and training seeds. At \(K=6\), the mean increase of 0.000945 for Recursion-specific ReZero falls below 0.001, but its interval crosses that threshold.
 
 \clearpage
 \renewcommand{\bibfont}{\fontsize{9.5}{11.4}\selectfont\interlinepenalty=10000}
