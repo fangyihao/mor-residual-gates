@@ -319,7 +319,7 @@ The gap widens most between \(K=4\) and \(K=6\). Token-choice MoR's NLL rises fr
 \label{sec:analysis}
 A decision to continue has two consequences during training. The token receives another sequence of transformations, and its loss contributes to the gradients of the layers it visits. In turn, training the layers upstream of the router changes the features on which later routing decisions depend. Within a forward pass the route is already set. Across optimizer updates the routing distribution can change along with the representations.
 
-We compare reach, representation shift and gradient fluctuations over the 43 early intervals in Figure~\ref{fig:early} and follow both \(K=3\) runs to the full budget. We then intervene on the gates at saved checkpoints to measure how much individual passes and combinations of passes contribute to prediction.
+We compare reach, representation shift and gradient fluctuations over the 43 early intervals in Figure~\ref{fig:early} and follow both \(K=3\) runs to the full budget. We then disable updates on individual passes and combinations of passes to measure their contributions to prediction and relate them to update magnitude.
 
 \subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
@@ -506,6 +506,50 @@ At \(K=6\), both models make small updates on passes four and five (early median
 At \(K=3\), about one third of tokens reach pass three at both budgets. Disabling its updates changes NLL by less than 0.0002 nats in either early checkpoint. After 29.70 billion tokens, NLL rises by 0.02004 nats for Layer-and-recursion-specific ReZero and 0.00674 for Recursion-specific ReZero. The model with the smaller median relative update on pass three in the final training interval (0.72\% versus 1.67\%, Table~\ref{tab:updates}) thus depends more on that update for accurate prediction.
 
 \clearpage
+\subsection{Does update magnitude predict the contribution of a pass?}
+\label{sec:pass_importance}
+A large update may affect few tokens. We compare two Pearson correlations using the NLL cost \(C_j\) of disabling updates on pass \(j\) alone (Section~\ref{sec:effective_depth}).
+\[
+ C_j=L(\{j\})-L(\varnothing),\qquad
+ \operatorname{Corr}(r_j,C_j),\qquad
+ \operatorname{Corr}(q_jr_j,C_j),\qquad j=2,\ldots,K.
+\]
+Positive \(C_j\) indicates a useful update. We take the median relative update \(r_j\) across layers and token reach \(q_j\) from the training interval ending at each checkpoint. Their product is the contribution of pass \(j\) to \(U\) (Section~\ref{sec:utilization}). Each checkpoint--pass pair counts once.
+
+\begin{table}[!ht]
+\centering
+\caption{Correlation with \(C_j\). Both variants have early checkpoints at \(K=3,4,6\) (1.07 billion tokens) and full-budget checkpoints at \(K=3\) (29.70 billion). Indented rows show subsets.}
+\label{tab:pass_importance}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{Pearson} & \multicolumn{3}{c}{Spearman}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+Observations & Pairs & \(q_j\) & \(r_j\) & \(q_jr_j\) & \(q_j\) & \(r_j\) & \(q_jr_j\)\\
+\midrule
+Early, both variants & 20 & 0.741 & 0.937 & 0.958 & 0.761 & 0.886 & 0.919\\
+\quad Layer-and-recursion-specific ReZero & 10 & 0.722 & 0.968 & 0.978 & 0.806 & 0.867 & 0.867\\
+\quad Recursion-specific ReZero & 10 & 0.781 & 0.904 & 0.955 & 0.733 & 0.903 & 0.952\\
+\quad Both variants, \(j\geq3\) & 14 & 0.689 & 0.870 & 0.990 & 0.319 & 0.697 & 0.780\\
+\midrule
+Full budget, both variants & 4 & 0.997 & 0.886 & 0.974 & 0.600 & 0.800 & 0.800\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.88\linewidth]{figures/pass_importance.pdf}
+\caption{Single-pass interventions after 1.07 billion tokens. The lower panels omit pass two and rescale both axes. Labels mark Recursion-specific ReZero at \(K=6\). Some points overlap near zero.}
+\label{fig:pass_importance}
+\end{figure}
+
+Across the 20 early pairs, weighting by reach raises the Pearson correlation from 0.937 to 0.958 and the Spearman rank correlation from 0.886 to 0.919 (Table~\ref{tab:pass_importance}, Appendix~\ref{app:pass_importance}). Among later passes (\(j\geq3\)), \(q_jr_j\) remains strongly correlated with \(C_j\) (Pearson 0.990), though it ranks their contributions less accurately (Spearman 0.780).
+
+At \(K=6\), Recursion-specific ReZero makes similar relative updates on passes three and six (0.520\% and 0.565\%). Weighting by reach (66.6\% and 16.8\%) reverses their order (0.347\% and 0.095\%). Disabling pass three raises NLL by 0.00095 nats, while disabling pass six barely changes it (\(|C_6|<10^{-6}\) nats, Figure~\ref{fig:pass_importance}).
+
+\clearpage
 \section{Limitations}
 \label{sec:limitations}
 \subsection{Limits of the measurements}
@@ -513,11 +557,13 @@ The reported angles describe local changes in pooled samples. A token can experi
 
 Functional effective depth depends on the checkpoint, evaluation data, allowed interventions and NLL tolerance. We select and score each set of disabled passes on the same sequences, so the minima are descriptive. A small mean change can hide larger effects on particular tokens. The intervention measures reliance on learned updates at inference time. It leaves open whether a model trained without those passes would reach the same accuracy or how much time an implementation that bypasses them would save.
 
+The correlations in Section~\ref{sec:pass_importance} describe associations within the observed checkpoints. Passes within a checkpoint share weights and evaluation sequences. The four full-budget observations come from only two models, and reach alone has the highest Pearson correlation there. Testing whether reach improves prediction on unseen models requires additional independent training runs.
+
 \subsection{Generalization across models and routing strategies}
 Our local comparisons use one seed per configuration and one model family. Only the two \(K=3\) gated runs continue to the full budget and receive downstream evaluation. The full-budget Token-choice MoR reference comes from a separate study. Larger models and repeated runs would test whether the observed ordering persists. Expert-choice routing raises a further question because a change to one pass can affect which tokens the next pass selects.
 
 \section{Conclusion}
-To mitigate representation shift and reduce potential conflict between next-token prediction and load balancing, we decouple update magnitude from recursion depth. Our two ReZero-style gates learn how much of each repeated layer's proposed update to apply. Both lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. The learned gates limit local representation shift while preserving useful refinements. At \(K=3\), roughly one third of tokens reach the third pass at both training budgets. Disabling its updates has little effect early in training but raises NLL in both fully trained models. The contribution of a pass can therefore grow even when its share of tokens barely changes.
+To mitigate representation shift and reduce potential conflict between next-token prediction and load balancing, we decouple update magnitude from recursion depth. Our two ReZero-style gates learn how much of each repeated layer's proposed update to apply. Both lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. The learned gates limit local representation shift while preserving useful refinements. Across the early checkpoints, the NLL cost of disabling a pass correlates more strongly with its relative update magnitude when we weight that magnitude by the fraction of tokens reaching the pass. At \(K=3\), roughly one third of tokens reach the third pass at both training budgets. Disabling its updates has little effect early in training but raises NLL in both fully trained models. The contribution of a pass can therefore grow even when its share of tokens barely changes.
 
 Future work could explore how adaptive routing and recursive updates to token representations influence one another across passes~\citep{adaponderlm}. Studying this interaction across model sizes could reveal whether transferring gate values from smaller models helps larger models achieve comparable performance with fewer training tokens.
 
@@ -811,6 +857,10 @@ The last increase appears in all 43 reports for Recursion-specific ReZero, in 21
 At \(K=3\), the second and third shared gates reach 0.543 and 0.187 after 29.70 billion tokens (Figure~\ref{fig:diagnostics}). The median raw proposal grows by 56\% from pass two to pass three, while the median applied update shrinks by 47\%. For both gate parameterizations, the third pass applies a smaller median update than the second in every complete report after step 512 (Appendix~\ref{app:full_profiles}). The distinction persists even when the shared layers propose a larger change on the third pass.
 
 The gates in Figure~\ref{fig:diagnostics} also show what sharing across layers gives up. The layer-specific model assigns negative gates to the first two layers on both extra passes, whereas the shared model uses a positive coefficient throughout each pass. The shared model can still vary the direction and magnitude of its applied updates through the layer proposals (Figure~\ref{fig:profiles}).
+
+\subsection{Matching updates to pass interventions}
+\label{app:pass_importance}
+In Section~\ref{sec:pass_importance}, we use unrounded values from the training interval ending at step 512 or 14,161. The first microbatch of that interval provides an estimate of update magnitude near the checkpoint. Using FineWeb reach instead gives \(\operatorname{Corr}(q_j^{\rm eval}r_j,C_j)=0.956\) across the 20 early pairs, close to 0.958 with training reach. We also summarize the 43 early reports as in Table~\ref{tab:passes}, taking separate medians of \(r_j\) and \(q_jr_j\) after forming the product within each report. Their Pearson correlations with \(C_j\) are 0.855 and 0.917, respectively.
 
 \section{Supplementary optimization diagnostics}
 \label{app:dynamics}
