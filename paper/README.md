@@ -18,18 +18,18 @@ The [logs directory](logs/) contains the three original seed-1234 archives. The 
 
 | Archive | Contents |
 | --- | --- |
-| [mor-residual-gates-log-20261208.zip](logs/mor-residual-gates-log-20261208.zip) | 15 training logs under `pretrain/<run>/training_metrics.jsonl`. All runs include step 512. The two full runs continue through step 14,161. |
-| [mor-residual-gates-eval-20261209.zip](logs/mor-residual-gates-eval-20261209.zip) | Nine evaluation files covering early and full-budget FineWeb scores, evaluation metadata and full-budget downstream results. |
-| [gate_skips.zip](logs/gate_skips.zip) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
+| [mor-residual-gates-train-seed1234.zip](logs/mor-residual-gates-train-seed1234.zip) | 15 training logs under `pretrain/<run>/training_metrics.jsonl`. All runs include step 512. The two full runs continue through step 14,161. |
+| [mor-residual-gates-eval-seed1234.zip](logs/mor-residual-gates-eval-seed1234.zip) | Nine evaluation files covering early and full-budget FineWeb scores, evaluation metadata and full-budget downstream results. |
+| [mor-residual-gates-skips-seed1234.zip](logs/mor-residual-gates-skips-seed1234.zip) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
 
 Run the following commands from the `paper/` directory.
 
 ```bash
 python -m pip install numpy matplotlib scipy
-python plot_gate_results.py logs/mor-residual-gates-log-20261208.zip
-python analyze_recursions.py logs/mor-residual-gates-log-20261208.zip logs/mor-residual-gates-eval-20261209.zip
-python plot_effective_depth.py logs/gate_skips.zip
-python plot_pass_importance.py logs/mor-residual-gates-log-20261208.zip logs/gate_skips.zip
+python plot_gate_results.py logs/mor-residual-gates-train-seed1234.zip
+python analyze_recursions.py logs/mor-residual-gates-train-seed1234.zip logs/mor-residual-gates-eval-seed1234.zip
+python plot_effective_depth.py logs/mor-residual-gates-skips-seed1234.zip
+python plot_pass_importance.py logs/mor-residual-gates-train-seed1234.zip logs/mor-residual-gates-skips-seed1234.zip
 ```
 
 - `plot_gate_results.py` generates Figures 1–3 and 6–9. For Table 8 in Appendix F.1, it prints one line per method, maximum depth K and pass j, including the ungated first pass (65 lines). Each line reports raw and applied RMS, relative update magnitude (%), input–output angle (degrees) and the fraction of tokens reaching the pass (%). The script computes ratios and angles from each layer's pooled RMS values, takes medians across layers within each report, then takes medians over the 43 reports. Reach is the median of the 43 reported fractions.
@@ -45,5 +45,5 @@ The scripts write PDFs in `figures/` and print the statistics used in the manusc
 To archive your own seed-1234 intervention reports, run this command from the repository root.
 
 ```bash
-zip -j gate_skips.zip results/gate_skips/paper_mor_token_k*_rezero*_seed1234.step-{512,14161}.all.n500.json
+zip -j mor-residual-gates-skips-seed1234.zip results/gate_skips/paper_mor_token_k*_rezero*_seed1234.step-{512,14161}.all.n500.json
 ```
