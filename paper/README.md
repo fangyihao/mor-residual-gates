@@ -14,12 +14,22 @@ The manuscript uses `\nocite{*}` to preserve the original citation numbers in da
 
 ## Reproduce figures and statistics
 
-Use the original seed-1234 training ZIP with one `pretrain/<run>/training_metrics.jsonl` per run. All 15 runs need the reporting intervals ending at steps 100, 110, …, 510 and 512. Both full runs must extend to step 14,161. The evaluation ZIP should contain the original `.step-512.json` and `.step-512.data.json` files with the FineWeb scores and evaluation input metadata.
+The [logs directory](logs/) contains the three original seed-1234 archives. The scripts read them directly. You can reproduce the figures and statistics without downloading model checkpoints or rerunning training.
+
+| Archive | Contents |
+| --- | --- |
+| [mor-residual-gates-log-20261208.zip](logs/mor-residual-gates-log-20261208.zip) | 15 training logs under `pretrain/<run>/training_metrics.jsonl`. All runs include step 512. The two full runs continue through step 14,161. |
+| [mor-residual-gates-eval-20261209.zip](logs/mor-residual-gates-eval-20261209.zip) | Nine evaluation files covering early and full-budget FineWeb scores, evaluation metadata and full-budget downstream results. |
+| [gate_skips.zip](logs/gate_skips.zip) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
+
+Run the following commands from the `paper/` directory.
 
 ```bash
 python -m pip install numpy matplotlib scipy
-python plot_gate_results.py /path/to/mor-residual-gates-log-20261208.zip
-python analyze_recursions.py /path/to/mor-residual-gates-log-20261208.zip /path/to/mor-residual-gates-eval-20261209.zip
+python plot_gate_results.py logs/mor-residual-gates-log-20261208.zip
+python analyze_recursions.py logs/mor-residual-gates-log-20261208.zip logs/mor-residual-gates-eval-20261209.zip
+python plot_effective_depth.py logs/gate_skips.zip
+python plot_pass_importance.py logs/mor-residual-gates-log-20261208.zip logs/gate_skips.zip
 ```
 
 - `plot_gate_results.py` generates Figures 1–3 and 6–9. For Table 8 in Appendix F.1, it prints one line per method, maximum depth K and pass j, including the ungated first pass (65 lines). Each line reports raw and applied RMS, relative update magnitude (%), input–output angle (degrees) and the fraction of tokens reaching the pass (%). The script computes ratios and angles from each layer's pooled RMS values, takes medians across layers within each report, then takes medians over the 43 reports. Reach is the median of the 43 reported fractions.
@@ -27,22 +37,13 @@ python analyze_recursions.py /path/to/mor-residual-gates-log-20261208.zip /path/
   - For Table 9 in Appendix F.2, the script prints the final per-pass medians and counts of complete post-512 observations for both full runs. The Recursion-specific ReZero interval ending at step 6,380 has no third-pass hidden sample and is excluded from paired comparisons.
 - `analyze_recursions.py` generates Figure 4. It prints depth and update statistics (Section 5.1, Table 4) and gradient diagnostics (Section 5.4 and Appendix G.1, Table 10). It uses all post-512 reports for gradient diagnostics, including the one with a missing hidden sample. It verifies that the early checkpoints used identical packed evaluation inputs.
 - Table 5 brings together the K = 6 early-training results from Tables 3, 4 and 11. It uses the median of the interval mean depths from Table 4. The Exit column in Table 11 covers the final interval alone.
+- `plot_effective_depth.py` checks the paired input fingerprints and all 96 scores, prints the data for Tables 6 and 12, and generates Figure 10 (Section 5.6 and Appendix I). It uses the mean NLL change to select the minimum retained depth for each tolerance. The paired intervals describe each fixed intervention.
+- `plot_pass_importance.py` generates Figure 5 and prints the per-pass values, the Pearson and Spearman correlations in Table 7, and the sensitivity checks in Appendix F.5. Each extra pass contributes one signed NLL change from disabling that pass alone. The script matches it to the training interval ending at the checkpoint and analyzes steps 512 and 14,161 separately.
 
-For Section 5.6 and Appendix I, use the eight JSON reports from the default seed-1234 gate intervention sweep. From the repository root, archive the reports and run the plotting script.
+The scripts write PDFs in `figures/` and print the statistics used in the manuscript. They leave the logs, training code and LaTeX source unchanged.
+
+To archive your own seed-1234 intervention reports, run this command from the repository root.
 
 ```bash
 zip -j gate_skips.zip results/gate_skips/paper_mor_token_k*_rezero*_seed1234.step-{512,14161}.all.n500.json
-python paper/plot_effective_depth.py gate_skips.zip
 ```
-
-The script checks the paired input fingerprints and all 96 scores, prints the data for Tables 6 and 12, and generates Figure 10. It uses the mean NLL change to select the minimum retained depth for each tolerance. The paired intervals describe each fixed intervention.
-
-For Section 5.7 and Appendix F.5, combine the training logs and the same intervention reports. From the repository root, run
-
-```bash
-python paper/plot_pass_importance.py /path/to/mor-residual-gates-log-20261208.zip gate_skips.zip
-```
-
-This generates Figure 5 and prints the per-pass values, the Pearson and Spearman correlations in Table 7, and the sensitivity checks in Appendix F.5. Each extra pass contributes one signed NLL change from disabling that pass alone. The script matches it to the training interval ending at the checkpoint and analyzes steps 512 and 14,161 separately.
-
-The scripts write PDFs in `figures/` and print the statistics used in the manuscript. They leave the logs, training code and LaTeX source unchanged. The original log archives are separate from the source bundle.

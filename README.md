@@ -188,19 +188,18 @@ bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 \
 
 The short-run CSV reports paired FineWeb NLL differences. The full-budget report includes the downstream evaluation protocol. Downstream evaluation of short checkpoints is optional and described below.
 
-**Build the manuscript.** The repository includes all six vector figures, so compiling the paper requires only a LaTeX installation with `latexmk`.
+**Build the manuscript.** The repository includes all ten vector figures, so compiling the paper requires only a LaTeX installation with `latexmk`.
 
 ```bash
 latexmk -cd -pdf paper/recursive_residual_gates.tex
 ```
 
-**Regenerate the figures from training logs (optional).** Install NumPy and Matplotlib. The plotting script reads a ZIP containing `pretrain/<run>/training_metrics.jsonl` for all 15 runs. Include both complete trajectories through step 14,161 and the step-512 records for every method and depth.
+**Reproduce the paper results.** The [original experiment logs](paper/logs/) include all 15 training runs, the FineWeb and downstream evaluation results, and eight gate-intervention reports for seed 1234. See the [reproduction commands](paper/README.md#reproduce-figures-and-statistics) to regenerate all ten figures and the reported statistics from these archives.
+
+To analyze your own training logs, create an archive from the default results directory. Include the step-512 records for all 15 runs and both complete trajectories through step 14,161.
 
 ```bash
-# Create the archive from the default results directory if needed
 (cd results && zip ../training-logs.zip pretrain/paper_mor_token_k{3,4,6}_*_seed1234/training_metrics.jsonl)
-
-# Replace the six PDFs in paper/figures/ and rebuild the manuscript
 python paper/plot_gate_results.py training-logs.zip
 latexmk -cd -pdf paper/recursive_residual_gates.tex
 ```
