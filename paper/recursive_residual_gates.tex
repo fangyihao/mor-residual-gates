@@ -321,26 +321,27 @@ How much of the NLL gain in Table~\ref{tab:short} comes from changing the exit r
 
 \begin{table}[!ht]
 \centering
-\caption{Exit rule and update strength after 1.07 billion tokens. Bold marks the lower FineWeb NLL within each exit comparison. \(\Delta_{\rm exit}\) is direct minus weighted NLL for the same update rule. \(\Delta_{\rm gate}\) is Recursion-specific ReZero minus full-strength NLL for the same exit. All differences use unrounded scores.}
+\caption{Held-out FineWeb NLL at step 512. \(D\) is the difference from the weighted exit for the same method and depth, computed before rounding. Bold marks the lower NLL in each pair.}
 \label{tab:exit_ablation}
 \small
-\setlength{\tabcolsep}{2.6pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrrrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}p{.40\linewidth}rrrrrr@{}}
 \toprule
- & \multicolumn{3}{c}{Full strength} & \multicolumn{3}{c}{Recursion-specific ReZero} & \multicolumn{2}{c}{\(\Delta_{\rm gate}\)}\\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-9}
-\(K\) & Weighted \(\downarrow\) & Direct \(\downarrow\) & \(\Delta_{\rm exit}\) & Weighted \(\downarrow\) & Direct \(\downarrow\) & \(\Delta_{\rm exit}\) & Weighted & Direct\\
+&\multicolumn{2}{c}{\(K=3\)}&\multicolumn{2}{c}{\(K=4\)}&\multicolumn{2}{c}{\(K=6\)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Method & NLL \(\downarrow\) & \(D\) & NLL \(\downarrow\) & \(D\) & NLL \(\downarrow\) & \(D\)\\
 \midrule
-3 & \textbf{4.1215} & 4.2990 & \(+0.1776\) & 5.4807 & \textbf{4.0741} & \(-1.4066\) & \(+1.3592\) & \(-0.2249\)\\
-4 & 4.2643 & \textbf{4.1942} & \(-0.0700\) & 5.8621 & \textbf{4.0079} & \(-1.8542\) & \(+1.5978\) & \(-0.1864\)\\
-6 & 4.8375 & \textbf{4.5245} & \(-0.3129\) & 5.7020 & \textbf{4.0127} & \(-1.6893\) & \(+0.8645\) & \(-0.5118\)\\
+Full strength (weighted exit) & \textbf{4.1215} & 0 & 4.2643 & 0 & 4.8375 & 0\\
+Full strength (direct exit) & 4.2990 & \(+0.1776\) & \textbf{4.1942} & \(-0.0700\) & \textbf{4.5245} & \(-0.3129\)\\
+\midrule
+Recursion-specific ReZero (weighted exit) & 5.4807 & 0 & 5.8621 & 0 & 5.7020 & 0\\
+Recursion-specific ReZero (direct exit) & \textbf{4.0741} & \(-1.4066\) & \textbf{4.0079} & \(-1.8542\) & \textbf{4.0127} & \(-1.6893\)\\
 \bottomrule
 \end{tabular*}
 \end{table}
 
 The effect of the exit rule depends on the recursive update (Table~\ref{tab:exit_ablation}). At full strength, switching to the direct exit raises NLL by 0.1776 nats at \(K=3\) and lowers it by 0.0700 and 0.3129 nats at \(K=4\) and \(K=6\), respectively. With Recursion-specific ReZero, the direct exit lowers NLL at every depth, by 1.4066--1.8542 nats.
 
-Replacing full-strength updates with Recursion-specific ReZero lowers NLL at all three depths with the direct exit and raises it at all three with the weighted exit. At \(K=6\), switching the full-strength model to the direct exit reduces NLL from 4.8375 to 4.5245. Adding the gates then reduces it to 4.0127, accounting for 0.5118 of the 0.8247-nat gain in this comparison. Reversing the order changes the attribution. Adding the gates first raises NLL by 0.8645 nats, and switching the exit then lowers it by 1.6893. The gain thus depends on how the exit rule and gates interact.
+At \(K=3,4,6\), adding the gates lowers NLL by 0.2249, 0.1864 and 0.5118 nats under the direct exit and raises it by 1.3592, 1.5978 and 0.8645 under the weighted exit. How we attribute the 0.8247-nat gain at \(K=6\) therefore depends on the order of the changes. Switching the exit first lowers NLL from 4.8375 to 4.5245, and adding the gates brings it to 4.0127. Adding the gates first raises NLL to 5.7020, after which switching the exit lowers it by 1.6893 nats.
 
 \subsection{Isolating the contribution of zero initialization}
 \label{sec:init_ablation}
@@ -348,19 +349,20 @@ With the direct exit fixed, we vary only the initial value of the trainable scal
 
 \begin{table}[!ht]
 \centering
-\caption{FineWeb NLL after 1.07 billion tokens with gates initialized to one or zero. \(\Delta_{\rm init}\) is NLL at zero initialization minus NLL at unit initialization, computed before rounding. Bold marks the lower NLL in each pair.}
+\caption{Held-out FineWeb NLL at step 512. \(D\) is the difference from unit initialization for the same method and depth, computed before rounding. Bold marks the lower NLL in each pair.}
 \label{tab:init_ablation}
 \small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}p{.40\linewidth}rrrrrr@{}}
 \toprule
- & \multicolumn{3}{c}{Layer-and-recursion-specific ReZero} & \multicolumn{3}{c}{Recursion-specific ReZero}\\
-\cmidrule(lr){2-4}\cmidrule(l){5-7}
-\(K\) & Init.\ 1 \(\downarrow\) & Init.\ 0 \(\downarrow\) & \(\Delta_{\rm init}\) & Init.\ 1 \(\downarrow\) & Init.\ 0 \(\downarrow\) & \(\Delta_{\rm init}\)\\
+&\multicolumn{2}{c}{\(K=3\)}&\multicolumn{2}{c}{\(K=4\)}&\multicolumn{2}{c}{\(K=6\)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Method & NLL \(\downarrow\) & \(D\) & NLL \(\downarrow\) & \(D\) & NLL \(\downarrow\) & \(D\)\\
 \midrule
-3 & 4.3651 & \textbf{4.0526} & \(-0.3125\) & 4.1550 & \textbf{4.0741} & \(-0.0808\)\\
-4 & 4.2894 & \textbf{4.0140} & \(-0.2754\) & 4.2911 & \textbf{4.0079} & \(-0.2832\)\\
-6 & 4.5823 & \textbf{4.0113} & \(-0.5710\) & 4.4283 & \textbf{4.0127} & \(-0.4156\)\\
+Layer-and-recursion-specific ReZero (init.\ 1) & 4.3651 & 0 & 4.2894 & 0 & 4.5823 & 0\\
+Layer-and-recursion-specific ReZero (init.\ 0) & \textbf{4.0526} & \(-0.3125\) & \textbf{4.0140} & \(-0.2754\) & \textbf{4.0113} & \(-0.5710\)\\
+\midrule
+Recursion-specific ReZero (init.\ 1) & 4.1550 & 0 & 4.2911 & 0 & 4.4283 & 0\\
+Recursion-specific ReZero (init.\ 0) & \textbf{4.0741} & \(-0.0808\) & \textbf{4.0079} & \(-0.2832\) & \textbf{4.0127} & \(-0.4156\)\\
 \bottomrule
 \end{tabular*}
 \end{table}
