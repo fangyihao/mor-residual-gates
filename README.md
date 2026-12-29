@@ -169,6 +169,26 @@ Each JSON in `results/gate_skips/` identifies the run, seed, step, mask selectio
 
 For each mask, `retained_depth` sums the baseline fractions of tokens reaching the passes whose gates remain active, including pass 1. For each NLL tolerance, `effective_depth_by_tolerance` gives the lowest retained depth among the tested masks whose mean NLL increase stays within tolerance. This estimates how many updates suffice on these samples. It does not measure runtime savings.
 
+#### Recursive update strength sweep
+
+Use frozen token-choice checkpoints. The first pass, router and exit rule stay unchanged. Every later layer uses its existing coefficient times a common multiplier. The original MoR coefficient is one. The sweep checks the routed positions at every setting and restores the original gates even on an error.
+
+```bash
+# Start with the K=6 Token-choice MoR checkpoint at step 512
+bash scripts/run_npu.sh strength 5,6 --method original_mor --ablation-ks 6 --seeds 1234
+
+# All five methods at K=3,4,6 for one seed
+bash scripts/run_npu.sh strength 5,6 --seeds 1234
+```
+
+For CPU or GPU use `python -m scripts.evaluate_strength` with the same options. The default `--step 512` requires exact saved snapshots. For a full run select e.g. `--step 14161 --ablation-ks 3 --method rezero_stage`. Methods are `original_mor`, `uniform`, `power`, `rezero` and `rezero_stage`. Use `--seeds 1234,2345` for multiple seeds.
+
+The evaluator skips the previous FineWeb prefix (`--skip-samples 500`), deduplicates exact document texts and packs each block from new documents. The defaults are `--calibration-blocks 25 --test-blocks 50 --block-size 10` packed sequences per block. Calibration picks the lowest-NLL multiplier $c$ among 0 to 1.25 in steps of 0.125, plus 1.5 and 2. A boundary minimum stops that checkpoint after calibration. Otherwise the independent test scores $0.4c$ through $1.6c$ in steps of $0.1c$ plus absolute 0 and 1, at most 10,750 sequence forwards including calibration.
+
+Each run writes CSV block scores and a JSON summary under `results/strength/`, keyed by method, depth, seed, step and sampling settings. Test rows include reach-weighted relative magnitude (`S_pct`) and input–output angle (`S_theta_deg`) from the intervened states before exit weighting. A positive `under` or `over` is the NLL cost at $0.8c$ or $1.2c$ relative to $c$. A positive `default_gain` measures the improvement over the original setting. Attenuation helps the original model only if this gain is positive and $c<1$.
+
+The JSON reports paired 95% bootstrap intervals (20,000 whole-block draws), separate slopes and Pearson correlations below and above $c$, and a quadratic sensitivity check on the 13 relative settings. `u_p_unadjusted` takes the larger one-sided bootstrap p-value for a negative left and positive right slope (or fitted endpoint derivatives). Check the observed geometry ordering before interpreting these trends. Interpret the quadratic vertex only for positive curvature and an interior minimum. `directional_p_bonferroni` adjusts three NLL contrasts, four geometry-ordering checks and four slopes per checkpoint. Undefined estimates are null. Replications across seeds and depths require separate comparison control.
+
 #### Reproduce the paper
 
 Run the following commands from the repository root. The manuscript uses seed 1234, two full-budget runs and 15 evaluations at step 512. Adjust the device IDs for your host and keep the global batch at 1,024 sequences per optimizer step.
