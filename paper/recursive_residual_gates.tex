@@ -174,7 +174,7 @@ Each pair of physical layer \(\ell\) and additional pass \(j\) has an independen
 A single scalar \(\epsilon_{\ell,j}=\beta_j\) applies to all \(B\) layers on pass \(j\). Its gradient sums contributions from those layers. The \(K-1\) scalars allow different strengths across passes even when the multiplier is shared across layers. At \(K=3\), this adds two trainable scalars.
 
 \subsection{Initialization and gradient propagation}
-All additional gates start at zero. The first pass runs at full strength, and every later layer initially passes its input through unchanged. Its input Jacobian is then the identity and its direct contribution to the shared-weight gradient is zero. The first execution still trains the shared weights. The gate itself can learn whenever the proposed residual has a nonzero inner product with the incoming gradient (Appendix~\ref{app:proof}).
+By default, all additional gates start at zero. The first pass runs at full strength, and every later layer initially passes its input through unchanged. Its input Jacobian is then the identity and its direct contribution to the shared-weight gradient is zero. The first execution still trains the shared weights. The gate itself can learn whenever the proposed residual has a nonzero inner product with the incoming gradient (Appendix~\ref{app:proof}).
 
 We optimize the unconstrained scalars in a separate AdamW group without weight decay, using the backbone learning-rate schedule. Positive values below one attenuate the proposal, values above one amplify it, and negative values reverse it.
 
@@ -216,13 +216,13 @@ Maximum \(K\) & Virtual depth & Body layers \(B\) & Gates \( \alpha_{\ell,j} \) 
 \end{table}
 
 \paragraph{Baselines and controls.}
-Token-choice MoR applies each layer at full strength. Uniform scaling divides a unit coefficient mass equally among the \(K-1\) extra passes. Normalized power-law scaling assigns weights proportional to \(1/j\) over those passes (Appendix~\ref{app:fixed_recursive_scaling}). Both fixed methods and both learned methods use the same exit rule. Token-choice MoR also weights the chosen state by the routing probability and adds it to the router input (Appendix~\ref{app:routing}). Comparing learned and fixed scaling therefore holds the exit rule constant. Comparing either with Token-choice MoR measures the combined change.
+Token-choice MoR applies each layer at full strength. Uniform scaling divides a unit coefficient mass equally among the \(K-1\) extra passes. Normalized power-law scaling assigns weights proportional to \(1/j\) over those passes (Appendix~\ref{app:fixed_recursive_scaling}). In Table~\ref{tab:short}, the four scaling methods use the direct exit and Token-choice MoR uses the weighted exit (Appendix~\ref{app:routing}). Sections~\ref{sec:exit_ablation} and~\ref{sec:init_ablation} add six controls each to isolate exit rules and gate initialization.
 
 \paragraph{Training budgets.}
-Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at step 512 (1,073,741,824 tokens) and both main runs again at step 14,161 (29,697,769,472 tokens). We account for differences in executed work separately (Appendix~\ref{app:work}). Short runs retain the original learning-rate schedule. We report paired differences for one seed (Appendix~\ref{app:evaluation}).
+Each update uses 1,024 sequences of 2,048 tokens. We evaluate the 15 runs in Table~\ref{tab:short} and 12 additional controls at step 512 (1,073,741,824 tokens) and both main runs again at step 14,161 (29,697,769,472 tokens). We account for differences in executed work separately (Appendix~\ref{app:work}). Short runs retain the original learning-rate schedule. We report paired differences for one seed (Appendix~\ref{app:evaluation}).
 
 \paragraph{Evaluation protocol.}
-The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. For Tables~\ref{tab:main} and~\ref{tab:short}, we evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We evaluate both full-budget checkpoints without in-context demonstrations, matching the zero-shot setting of the published MoR results \citep{bae2025mor}. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. Appendix~\ref{app:evaluation} describes the zero-shot protocol, scoring rules and sample counts.
+The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We score all 29 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We evaluate both full-budget checkpoints and the 12 additional controls on downstream tasks in the published zero-shot setting \citep{bae2025mor}. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. Appendix~\ref{app:evaluation} describes the zero-shot protocol, scoring rules and sample counts.
 
 \subsection{Language modeling and downstream performance}
 \label{sec:full}
@@ -315,11 +315,64 @@ For both ReZero variants, the NLL advantage over Token-choice MoR widens as the 
 The gap widens most between \(K=4\) and \(K=6\). Token-choice MoR's NLL rises from 4.2643 to 4.8375, while both ReZero variants stay near 4.01. We measure each gain against Token-choice MoR at the same \(K\) because the number of shared layers also changes with depth, from ten to eight to five (Table~\ref{tab:geometry}).
 
 \clearpage
+\subsection{Isolating the contribution of the exit rule}
+\label{sec:exit_ablation}
+How much of the NLL gain in Table~\ref{tab:short} comes from changing the exit rule? We test two exit rules with both full-strength updates and zero-initialized Recursion-specific ReZero. The weighted exit adds the chosen state, scaled by its routing probability, to the router input. The direct exit sends the chosen state unchanged to the final layer (Eq.~\eqref{eq:exit}). We train the four combinations separately at \(K=3,4,6\), matching the seed, learning-rate schedule and input-token budget within each depth.
+
+\begin{table}[!ht]
+\centering
+\caption{Exit rule and update strength after 1.07 billion tokens. Bold marks the lower FineWeb NLL within each exit comparison. \(\Delta_{\rm exit}\) is direct minus weighted NLL for the same update rule. \(\Delta_{\rm gate}\) is Recursion-specific ReZero minus full-strength NLL for the same exit. All differences use unrounded scores.}
+\label{tab:exit_ablation}
+\small
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Full strength} & \multicolumn{3}{c}{Recursion-specific ReZero} & \multicolumn{2}{c}{\(\Delta_{\rm gate}\)}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-9}
+\(K\) & Weighted \(\downarrow\) & Direct \(\downarrow\) & \(\Delta_{\rm exit}\) & Weighted \(\downarrow\) & Direct \(\downarrow\) & \(\Delta_{\rm exit}\) & Weighted & Direct\\
+\midrule
+3 & \textbf{4.1215} & 4.2990 & \(+0.1776\) & 5.4807 & \textbf{4.0741} & \(-1.4066\) & \(+1.3592\) & \(-0.2249\)\\
+4 & 4.2643 & \textbf{4.1942} & \(-0.0700\) & 5.8621 & \textbf{4.0079} & \(-1.8542\) & \(+1.5978\) & \(-0.1864\)\\
+6 & 4.8375 & \textbf{4.5245} & \(-0.3129\) & 5.7020 & \textbf{4.0127} & \(-1.6893\) & \(+0.8645\) & \(-0.5118\)\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The effect of the exit rule depends on the recursive update (Table~\ref{tab:exit_ablation}). At full strength, switching to the direct exit raises NLL by 0.1776 nats at \(K=3\) and lowers it by 0.0700 and 0.3129 nats at \(K=4\) and \(K=6\), respectively. With Recursion-specific ReZero, the direct exit lowers NLL at every depth, by 1.4066--1.8542 nats.
+
+Replacing full-strength updates with Recursion-specific ReZero lowers NLL at all three depths with the direct exit and raises it at all three with the weighted exit. At \(K=6\), switching the full-strength model to the direct exit reduces NLL from 4.8375 to 4.5245. Adding the gates then reduces it to 4.0127, accounting for 0.5118 of the 0.8247-nat gain in this comparison. Reversing the order changes the attribution. Adding the gates first raises NLL by 0.8645 nats, and switching the exit then lowers it by 1.6893. The gain thus depends on how the exit rule and gates interact.
+
+\subsection{Isolating the contribution of zero initialization}
+\label{sec:init_ablation}
+With the direct exit fixed, we vary only the initial value of the trainable scalars within each ReZero variant. At zero, each extra layer initially acts as the identity. At one, it initially applies the full update. In both cases the first pass remains ungated and the scalars remain trainable without weight decay. The two starting points also differ on the first backward pass. At zero, an extra visit contributes no gradient directly to the shared weights, while the gate itself can receive a gradient (Appendix~\ref{app:proof}).
+
+\begin{table}[!ht]
+\centering
+\caption{FineWeb NLL after 1.07 billion tokens with gates initialized to one or zero. \(\Delta_{\rm init}\) is NLL at zero initialization minus NLL at unit initialization, computed before rounding. Bold marks the lower NLL in each pair.}
+\label{tab:init_ablation}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Layer-and-recursion-specific ReZero} & \multicolumn{3}{c}{Recursion-specific ReZero}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+\(K\) & Init.\ 1 \(\downarrow\) & Init.\ 0 \(\downarrow\) & \(\Delta_{\rm init}\) & Init.\ 1 \(\downarrow\) & Init.\ 0 \(\downarrow\) & \(\Delta_{\rm init}\)\\
+\midrule
+3 & 4.3651 & \textbf{4.0526} & \(-0.3125\) & 4.1550 & \textbf{4.0741} & \(-0.0808\)\\
+4 & 4.2894 & \textbf{4.0140} & \(-0.2754\) & 4.2911 & \textbf{4.0079} & \(-0.2832\)\\
+6 & 4.5823 & \textbf{4.0113} & \(-0.5710\) & 4.4283 & \textbf{4.0127} & \(-0.4156\)\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Zero initialization lowers NLL in all six comparisons (Table~\ref{tab:init_ablation}). Both variants benefit most at \(K=6\), with reductions of 0.5710 nats for Layer-and-recursion-specific ReZero and 0.4156 for Recursion-specific ReZero. At this depth, the layer-specific gates initialized to one yield higher NLL than a fixed coefficient of one (4.5823 versus 4.5245). Starting the same gates at zero lowers NLL to 4.0113. Thus, making the coefficients trainable alone cannot explain the gain. Appendix~\ref{app:control_results} details the individual changes, and Appendix~\ref{app:control_tasks} reports work and zero-shot scores.
+
+\clearpage
 \section{Mechanistic analysis of recursive training dynamics}
 \label{sec:analysis}
 A decision to continue has two consequences during training. The token receives another sequence of transformations, and its loss contributes to the gradients of the layers it visits. In turn, training the layers upstream of the router changes the features on which later routing decisions depend. Within a forward pass the route is already set. Across optimizer updates the routing distribution can change along with the representations.
 
-We track routing, representation shift and gradients over 43 early intervals (Figure~\ref{fig:early}) and follow both \(K=3\) ReZero runs to the full budget. We then measure the cost of disabling selected updates, propose a test of update strength within each checkpoint and compare NLL across methods.
+For the 15 runs in Table~\ref{tab:short}, we track routing, representation shift and gradients over 43 early intervals (Figure~\ref{fig:early}) and follow both \(K=3\) ReZero runs to the full budget. We then measure the cost of disabling selected updates, propose a test of update strength within each checkpoint and compare NLL across methods.
 
 \subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
@@ -614,7 +667,7 @@ Functional effective depth depends on the checkpoint, evaluation data, allowed i
 The correlations in Section~\ref{sec:pass_importance} describe associations within the observed checkpoints. Passes within a checkpoint share weights and evaluation sequences. The four full-budget observations come from only two models, and reach alone has the highest Pearson correlation there. Testing whether reach improves prediction on unseen models requires additional independent training runs. The strength intervention changes magnitude and angle together, so it cannot attribute a change in NLL to either one alone.
 
 \subsection{Generalization across models and routing strategies}
-Our local comparisons use one seed per configuration and one model family. Only the two \(K=3\) gated runs continue to the full budget and receive downstream evaluation. The full-budget Token-choice MoR reference comes from a separate study. Larger models and repeated runs would test whether the observed ordering persists. Expert-choice routing raises a further question because a change to one pass can affect which tokens the next pass selects.
+Our local comparisons use one seed per configuration and one model family. Only the two \(K=3\) gated runs continue to the full budget. The exit and initialization controls cover the early budget. The full-budget Token-choice MoR reference comes from a separate study. Larger models and repeated runs would test whether the observed ordering persists. Expert-choice routing raises a further question because a change to one pass can affect which tokens the next pass selects.
 
 \section{Conclusion}
 To mitigate representation shift and reduce potential conflict between next-token prediction and load balancing, we decouple update magnitude from recursion depth. Our two ReZero-style gates learn how much of each repeated layer's proposed update to apply. Both lower early FineWeb NLL relative to all three baselines at \(K=3,4,6\). At \(K=3\), Recursion-specific ReZero achieves 2.8615 NLL and 41.22\% mean zero-shot accuracy with two additional trainable scalars. The learned gates limit local representation shift while preserving useful refinements. Across the early checkpoints, the NLL cost of disabling a pass correlates more strongly with its relative update magnitude when we weight that magnitude by the fraction of tokens reaching the pass. At \(K=3\), roughly one third of tokens reach the third pass at both training budgets. Disabling its updates has little effect early in training but raises NLL in both fully trained models. The contribution of a pass can therefore grow even when its share of tokens barely changes.
@@ -646,7 +699,7 @@ For one layer on pass \(j\ge2\), write \(X=X_{\ell,j}\), \(Y=Y_{\ell,j}\) and \(
  \label{eq:jacobian}
 \end{equation}
 where \(I\) is the identity on the input coordinates.
-At initialization, each extra visit passes gradients through unchanged and contributes zero directly to the shared weights. Thereafter, Jacobians multiply along the route and contributions to shared weights add across visits \citep{deeploop}. Initial identity does not guarantee later contraction.
+At zero initialization, each extra visit passes gradients through unchanged and contributes zero directly to the shared weights. Thereafter, Jacobians multiply along the route and contributions to shared weights add across visits \citep{deeploop}. Initial identity does not guarantee later contraction.
 
 \section{Fixed recursive residual scaling}
 \label{sec:controls}
@@ -668,9 +721,9 @@ Both rules give \(\sum_{j=2}^{K}\epsilon_{\ell,j}=\Lambda_R\) for \(K>1\). Setti
 \section{Experimental and reproducibility details}
 \label{app:evaluation}
 \subsection{Model configurations and training}
-We trained all 15 local models on Huawei Ascend 910B1 neural processing units (NPUs) with seed 1234, including both full-budget runs in Table~\ref{tab:main}. We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
+All 27 runs use seed 1234. We trained the 15 models in Table~\ref{tab:short}, including both full-budget runs, on Huawei Ascend 910B1 neural processing units (NPUs). We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
 
-We use the released 34-layer layout at \(K=4\) and six passes through five shared middle layers at \(K=6\). The two outer layers always execute once. The \(K=3\) ablation checkpoints for the two learned methods belong to the same trajectories as the main results. The 15 training runs yield 17 distinct checkpoints. We also evaluate eight of these checkpoints with subsets of the learned gates disabled (Section~\ref{sec:effective_depth}).
+We use the released 34-layer layout at \(K=4\) and six passes through five shared middle layers at \(K=6\). The two outer layers always execute once. The \(K=3\) ablation checkpoints for the two learned methods belong to the same trajectories as the main results. The 12 additional controls bring the total to 27 runs and 29 distinct checkpoints. We also evaluate eight of these checkpoints with subsets of the learned gates disabled (Section~\ref{sec:effective_depth}).
 
 \subsection{Language modeling and downstream metrics}
 The model comparisons and pass-removal experiments use the same 500 packed FineWeb sequences. We reserve separate data for the strength sweep (Appendix~\ref{app:strength_sweep}). We average negative log-likelihood over the scored next tokens. For downstream accuracy, each task family contributes one sixth of the reported mean. ARC contributes the mean of its Easy and Challenge scores.
@@ -708,12 +761,12 @@ Let \(\mathbf{u}_{t,d_t}\) denote the state of token \(t\) after its chosen pass
 \begin{equation}
  \mathbf{s}_t =
  \begin{cases}
- \mathbf{h}_t+p_{t,d_t}\mathbf{u}_{t,d_t} & \text{for Token-choice MoR \citep{bae2025mor}},\\
- \mathbf{u}_{t,d_t} & \text{for both fixed rules and both ReZero variants}.
+ \mathbf{h}_t+p_{t,d_t}\mathbf{u}_{t,d_t} & \text{for the weighted exit \citep{bae2025mor}},\\
+ \mathbf{u}_{t,d_t} & \text{for the direct exit}.
  \end{cases}
  \label{eq:exit}
 \end{equation}
-Token-choice MoR scales the chosen state and adds it to \(\mathbf{h}_t\). Both fixed rules and both learned variants pass the chosen state to the last layer. All measurements of internal updates precede this step.
+Table~\ref{tab:short} uses the weighted exit for Token-choice MoR and the direct exit for the four scaling methods. Section~\ref{sec:exit_ablation} varies the exit rule for full-strength updates and Recursion-specific ReZero. All measurements of internal updates precede this step.
 
 \subsection{Gradient paths and remaining coupling}
 Let \(\mathbf{g}_t=\nabla_{\mathbf{s}_t}\mathcal L_{\rm LM}\) and let \(\mathbf{e}_d\) denote the \(d\)-th basis vector. With the hard choices fixed, Token-choice MoR's probability-weighted exit in Eq.~\eqref{eq:exit} gives
@@ -780,7 +833,7 @@ The angles in Table~\ref{tab:passes} describe pooled samples whose tokens can ch
 \label{app:early_passes}
 \begin{table}[!ht]
 \centering
-\caption{Sampled layer updates by pass \(j\) in the 15 early ablations, before exit weighting. Each arrow connects raw RMS to applied RMS. Bold marks updates with learned gates. \(R\) is applied RMS relative to input RMS and \(\theta\) is the pooled input--output angle. We take medians across shared layers, then across the 43 reporting intervals in Figure~\ref{fig:early}.}
+\caption{Sampled layer updates by pass \(j\) for the 15 runs in Table~\ref{tab:short}, before exit weighting. Each arrow connects raw RMS to applied RMS. Bold marks updates with learned gates. \(R\) is applied RMS relative to input RMS and \(\theta\) is the pooled input--output angle. We take medians across shared layers, then across the 43 reporting intervals in Figure~\ref{fig:early}.}
 \label{tab:passes}
 \small
 \setlength{\tabcolsep}{2.5pt}
@@ -1019,6 +1072,68 @@ Steps & \(K\) & Method & LM & Exit & Work\\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\clearpage
+\subsection{Matched comparisons for the additional controls}
+\label{app:control_results}
+Table~\ref{tab:control_path} compares separately trained models at step 512. Starting from Token-choice MoR, we change one factor at a time. We switch to the direct exit, replace fixed unit coefficients with trainable scalars initialized to one, then change their initialization to zero. The differences depend on this order (Section~\ref{sec:exit_ablation}).
+
+\begin{table}[!ht]
+\centering
+\caption{Successive differences in FineWeb NLL. Negative values indicate lower NLL after the change. The three differences sum to the total relative to Token-choice MoR before rounding. \(\alpha_{\ell,j}\) and \(\beta_j\) denote the two parameterizations in Section~\ref{sec:rezero_recursion}.}
+\label{tab:control_path}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}clrrrr@{}}
+\toprule
+\(K\) & Gates & Direct exit & Trainable at init.\ 1 & Init.\ 1 to 0 & Total change\\
+\midrule
+3 & \(\alpha_{\ell,j}\) & \(+0.1776\) & \(+0.0660\) & \(-0.3125\) & \(-0.0689\)\\
+  & \(\beta_j\) & \(+0.1776\) & \(-0.1441\) & \(-0.0808\) & \(-0.0473\)\\
+\midrule
+4 & \(\alpha_{\ell,j}\) & \(-0.0700\) & \(+0.0951\) & \(-0.2754\) & \(-0.2503\)\\
+  & \(\beta_j\) & \(-0.0700\) & \(+0.0968\) & \(-0.2832\) & \(-0.2564\)\\
+\midrule
+6 & \(\alpha_{\ell,j}\) & \(-0.3129\) & \(+0.0578\) & \(-0.5710\) & \(-0.8261\)\\
+  & \(\beta_j\) & \(-0.3129\) & \(-0.0962\) & \(-0.4156\) & \(-0.8247\)\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+At \(K=3\), the direct exit alone raises NLL by 0.1776 nats. Recursion-specific gates initialized to one recover 0.1441 nats. Initializing them to zero lowers NLL by a further 0.0808 nats, for a net gain of 0.0473 nats. For Layer-and-recursion-specific ReZero, making the unit coefficients trainable raises NLL at all three depths. The gain from zero initialization outweighs this increase each time.
+
+\subsection{Work and zero-shot accuracy of the additional controls}
+\label{app:control_tasks}
+Routing and padding can change work at a fixed input-token budget. At \(K=6\), full-strength updates require 16.86 token-layers per input token with the weighted exit and 20.80 with the direct exit (Tables~\ref{tab:work} and~\ref{tab:control_tasks}). With the direct exit, Recursion-specific ReZero averages 20.74 token-layers per input token when initialized to one and 20.70 when initialized to zero.
+
+\begin{table}[!ht]
+\centering
+\caption{Additional controls at step 512. Work counts executed token-layers per input token. Zero-shot accuracies and the six-family mean are percentages, using the abbreviations and averaging rules of Table~\ref{tab:main}. The initialization applies to every trainable scalar on extra passes.}
+\label{tab:control_tasks}
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}cllrrrrrrrr@{}}
+\toprule
+\(K\) & Update & Exit & Work & LD & HS & PQ & WG & ARC & MMLU & Mean\\
+\midrule
+3 & Full strength & Direct & 22.94 & 1.67 & 25.68 & 54.79 & 49.96 & 27.50 & 24.03 & 30.61\\
+  & \(\beta_j\), init. 0 & Weighted & 23.05 & 0.00 & 25.39 & 52.83 & 49.72 & 25.90 & 22.88 & 29.46\\
+  & \(\alpha_{\ell,j}\), init. 1 & Direct & 23.10 & 1.57 & 25.71 & 53.86 & 50.75 & 27.78 & 24.11 & 30.63\\
+  & \(\beta_j\), init. 1 & Direct & 23.11 & 3.51 & 25.98 & 55.11 & 50.20 & 28.01 & 24.43 & 31.21\\
+\midrule
+4 & Full strength & Direct & 23.23 & 4.41 & 26.54 & 54.95 & 49.09 & 27.92 & 24.23 & 31.19\\
+  & \(\beta_j\), init. 0 & Weighted & 19.83 & 0.00 & 25.21 & 51.47 & 52.01 & 26.23 & 22.84 & 29.63\\
+  & \(\alpha_{\ell,j}\), init. 1 & Direct & 23.09 & 2.56 & 25.73 & 54.30 & 51.07 & 27.95 & 23.61 & 30.87\\
+  & \(\beta_j\), init. 1 & Direct & 23.45 & 2.17 & 25.76 & 55.01 & 52.80 & 26.94 & 24.23 & 31.15\\
+\midrule
+6 & Full strength & Direct & 20.80 & 0.87 & 25.59 & 54.35 & 50.75 & 27.97 & 24.19 & 30.62\\
+  & \(\beta_j\), init. 0 & Weighted & 20.32 & 0.00 & 24.92 & 51.47 & 50.99 & 26.16 & 23.17 & 29.45\\
+  & \(\alpha_{\ell,j}\), init. 1 & Direct & 20.91 & 0.62 & 25.18 & 52.07 & 50.75 & 26.30 & 23.52 & 29.74\\
+  & \(\beta_j\), init. 1 & Direct & 20.74 & 1.13 & 25.47 & 53.86 & 50.04 & 27.10 & 23.61 & 30.20\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+With the weighted exit, Recursion-specific ReZero scores 0.00\% on LAMBADA at all three depths. The zero-shot scores are descriptive because the original 15 checkpoints lack matched scores at step 512.
 
 \clearpage
 \section{Pass interventions and sensitivity to the NLL tolerance}
