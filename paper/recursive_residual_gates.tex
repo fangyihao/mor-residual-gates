@@ -317,11 +317,11 @@ The gap widens most between \(K=4\) and \(K=6\). Token-choice MoR's NLL rises fr
 \clearpage
 \subsection{Isolating the contribution of the exit rule}
 \label{sec:exit_ablation}
-How much of the NLL gain in Table~\ref{tab:short} comes from changing the exit rule? We test two exit rules with both full-strength updates and zero-initialized Recursion-specific ReZero. The weighted exit adds the chosen state, scaled by its routing probability, to the router input. The direct exit sends the chosen state unchanged to the final layer (Eq.~\eqref{eq:exit}). We train the four combinations separately at \(K=3,4,6\), matching the seed, learning-rate schedule and input-token budget within each depth.
+How much of the NLL gain in Table~\ref{tab:short} comes from changing the exit rule? Token-choice MoR uses the weighted exit, which adds the chosen state, scaled by its routing probability, to the router input. Recursion-specific ReZero uses the direct exit, which passes the chosen state unchanged to the final layer (Eq.~\eqref{eq:exit}). At \(K=3,4,6\), we reuse both methods' checkpoints from Table~\ref{tab:short} and train each method with the other exit, matching the seed, learning-rate schedule and input-token budget.
 
 \begin{table}[!ht]
 \centering
-\caption{Held-out FineWeb NLL at step 512. \(D\) is the difference from the weighted exit for the same method and depth, computed before rounding. Bold marks the lower NLL in each pair.}
+\caption{Held-out FineWeb NLL at step 512. The first and last rows use the checkpoints from Table~\ref{tab:short}. Within each pair, \(D\) is the NLL difference from the weighted exit, computed before rounding. Bold marks the lower NLL.}
 \label{tab:exit_ablation}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}p{.40\linewidth}rrrrrr@{}}
@@ -330,11 +330,11 @@ How much of the NLL gain in Table~\ref{tab:short} comes from changing the exit r
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
 Method & NLL \(\downarrow\) & \(D\) & NLL \(\downarrow\) & \(D\) & NLL \(\downarrow\) & \(D\)\\
 \midrule
-Full strength (weighted exit) & \textbf{4.1215} & 0 & 4.2643 & 0 & 4.8375 & 0\\
-Full strength (direct exit) & 4.2990 & \(+0.1776\) & \textbf{4.1942} & \(-0.0700\) & \textbf{4.5245} & \(-0.3129\)\\
+Token-choice MoR & \textbf{4.1215} & 0 & 4.2643 & 0 & 4.8375 & 0\\
+Token-choice MoR (direct exit) & 4.2990 & \(+0.1776\) & \textbf{4.1942} & \(-0.0700\) & \textbf{4.5245} & \(-0.3129\)\\
 \midrule
 Recursion-specific ReZero (weighted exit) & 5.4807 & 0 & 5.8621 & 0 & 5.7020 & 0\\
-Recursion-specific ReZero (direct exit) & \textbf{4.0741} & \(-1.4066\) & \textbf{4.0079} & \(-1.8542\) & \textbf{4.0127} & \(-1.6893\)\\
+Recursion-specific ReZero & \textbf{4.0741} & \(-1.4066\) & \textbf{4.0079} & \(-1.8542\) & \textbf{4.0127} & \(-1.6893\)\\
 \bottomrule
 \end{tabular*}
 \end{table}
