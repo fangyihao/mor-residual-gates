@@ -222,7 +222,7 @@ Token-choice MoR applies each layer at full strength. Uniform scaling divides a 
 Each update uses 1,024 sequences of 2,048 tokens. We evaluate all 15 runs at step 512 (1,073,741,824 tokens) and both main runs again at step 14,161 (29,697,769,472 tokens). We account for differences in executed work separately (Appendix~\ref{app:work}). Short runs retain the original learning-rate schedule. We report paired differences for one seed (Appendix~\ref{app:evaluation}).
 
 \paragraph{Evaluation protocol.}
-The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. We evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We evaluate both full-budget checkpoints without in-context demonstrations, matching the zero-shot setting of the published MoR results \citep{bae2025mor}. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. Appendix~\ref{app:evaluation} describes the zero-shot protocol, scoring rules and sample counts.
+The primary endpoint is held-out FineWeb negative log-likelihood (NLL) in nats per predicted token. For Tables~\ref{tab:main} and~\ref{tab:short}, we evaluate all 17 local checkpoints on the same 500 packed sequences of 2,048 tokens each from the released test set \citep{finewebtest}. We evaluate both full-budget checkpoints without in-context demonstrations, matching the zero-shot setting of the published MoR results \citep{bae2025mor}. The six-family mean gives equal weight to LAMBADA, HellaSwag, PIQA, WinoGrande, ARC and MMLU. ARC averages Easy and Challenge. Appendix~\ref{app:evaluation} describes the zero-shot protocol, scoring rules and sample counts.
 
 \subsection{Language modeling and downstream performance}
 \label{sec:full}
@@ -319,7 +319,7 @@ The gap widens most between \(K=4\) and \(K=6\). Token-choice MoR's NLL rises fr
 \label{sec:analysis}
 A decision to continue has two consequences during training. The token receives another sequence of transformations, and its loss contributes to the gradients of the layers it visits. In turn, training the layers upstream of the router changes the features on which later routing decisions depend. Within a forward pass the route is already set. Across optimizer updates the routing distribution can change along with the representations.
 
-We track routing, representation shift and gradients over 43 early intervals (Figure~\ref{fig:early}) and follow both \(K=3\) ReZero runs to the full budget. We then disable selected updates to measure each pass's contribution to prediction and relate these findings to NLL across methods.
+We track routing, representation shift and gradients over 43 early intervals (Figure~\ref{fig:early}) and follow both \(K=3\) ReZero runs to the full budget. We then measure the cost of disabling selected updates, propose a test of update strength within each checkpoint and compare NLL across methods.
 
 \subsection{Recursive depth utilization versus update magnitude}
 \label{sec:utilization}
@@ -532,9 +532,49 @@ Weighting by reach raises both Pearson correlations across the 20 early pairs (T
 
 At \(K=6\), pass six of Recursion-specific ReZero has a larger angle than pass three (\(0.312^\circ\) versus \(0.261^\circ\)) and a larger relative update (0.565\% versus 0.520\%, Figure~\ref{fig:pass_importance}). Weighting by reach (16.8\% versus 66.6\%) reverses both rankings. Disabling pass three raises NLL by 0.00095 nats, while disabling pass six barely changes it (\(|C_6|<10^{-6}\) nats).
 
+\subsection{Sensitivity to recursive update strength}
+\label{sec:strength_sweep}
+Removing a pass's updates can raise NLL even if weakening them would lower it. The removal cost \(C_j\) compares the learned update with zero. To ask whether the model as a whole benefits from weaker or stronger updates, we vary their strength jointly within each frozen checkpoint.
+
+\subsubsection{Varying update strength at fixed routing}
+We multiply every extra-pass coefficient in Eq.~\eqref{eq:general_recursive_scaling} by the same \(\lambda\geq 0\). For \(j\geq 2\),
+\begin{equation}
+ Y_{\ell,j}(\lambda)=X_{\ell,j}(\lambda)+
+ \lambda\epsilon_{\ell,j}\bigl[F_\ell(X_{\ell,j}(\lambda))-X_{\ell,j}(\lambda)\bigr].
+ \label{eq:strength_intervention}
+\end{equation}
+The base coefficient \(\epsilon_{\ell,j}\) is one for Token-choice MoR and follows the fixed rule or learned gate for the other methods. We preserve the first pass and exit rule, recompute later states and verify that the same tokens reach each pass. At \(\lambda=1\) we recover the original model. At \(\lambda=0\) each extra layer acts as the identity.
+
+We focus on Token-choice MoR at \(K=6\), where the NLL gap to the learned gates is largest, and repeat the analysis for all other early checkpoints in Table~\ref{tab:short}. For each checkpoint, we select the multiplier \(c\) with the lowest NLL on a calibration grid. For an interior choice, we measure NLL \(L_{\rm test}(\lambda)\) on separate FineWeb sequences and define
+\begin{equation}
+ \begin{aligned}
+  P_- &= L_{\rm test}(0.8c)-L_{\rm test}(c), &
+  P_+ &= L_{\rm test}(1.2c)-L_{\rm test}(c),\\
+  P_{\rm orig} &= L_{\rm test}(1)-L_{\rm test}(c).
+ \end{aligned}
+ \label{eq:strength_penalties}
+\end{equation}
+If \(P_-\) and \(P_+\) are both significantly positive, moving the multiplier 20\% in either direction from \(c\) hurts prediction. We assess the original setting separately. A significantly positive \(P_{\rm orig}\) indicates excessive strength if \(c<1\) and insufficient strength if \(c>1\). At \(c=1\), \(P_{\rm orig}\) is zero by construction.
+
+\subsubsection{Testing for a U-shaped relationship with NLL}
+\label{sec:strength_shape}
+Changing \(\lambda\) also changes the inputs to later layers. We therefore remeasure relative magnitude and input--output angle at each setting. Let \(x(\lambda)\) denote either \(S_{\rm eval}(\lambda)\) or \(S_{\theta,\rm eval}(\lambda)\), the evaluation counterparts of Eqs.~\eqref{eq:strength} and~\eqref{eq:angle_strength}. We check whether \(x(0.8c)<x(c)<x(1.2c)\) for each measure.
+
+A single correlation can be near zero when NLL falls on one side of a minimum and rises on the other. Adapting the two-line approach of \citet{simonsohn2018two}, we regress the change in NLL on the measured \(x(\lambda)\) separately below and above \(c\). Calibration fixes the split in multiplier space before we examine the test data. For the two slopes \(b_-\) and \(b_+\), we test
+\begin{equation}
+ H_0:\ b_-\geq 0\ \text{or}\ b_+\leq 0
+ \qquad\text{against}\qquad
+ H_1:\ b_-<0\ \text{and}\ b_+>0 .
+ \label{eq:strength_shape}
+\end{equation}
+Both directional slope tests and both ordering checks must pass after correction for multiple testing. If the measured ranges are ordered, a slope reversal supports a U-shaped association over the sampled range. It leaves the precise location of any minimum open. Appendix~\ref{app:strength_sweep} gives the paired tests and a quadratic sensitivity check.
+
+\paragraph{Results pending.}
+Table~\ref{tab:strength_penalties} will report the held-out NLL differences. Table~\ref{tab:strength_shape} will show whether the slopes reverse for relative magnitude, input--output angle or both.
+
 \subsection{Connecting training dynamics to predictive performance}
 \label{sec:synthesis}
-At \(K=6\), the four scaling methods have similar exit frequencies and computational costs (Table~\ref{tab:synthesis}). Early gradient fluctuations show no consistent association with exit imbalance (Section~\ref{sec:grad}). Both ReZero variants have smaller \(S\) and \(S_\theta\) than either fixed rule and achieve lower NLL.
+Table~\ref{tab:synthesis} compares the five intact models at \(K=6\). The four scaling methods have similar exit frequencies and computational costs. Early gradient fluctuations show no consistent association with exit imbalance (Section~\ref{sec:grad}). Both ReZero variants have smaller \(S\) and \(S_\theta\) than either fixed rule and achieve lower NLL.
 
 \begin{table}[!ht]
 \centering
@@ -557,6 +597,8 @@ Recursion-specific ReZero & 3.500 & 0.71 & 0.31 & 20.70 & 4.0127\\
 
 Layer-and-recursion-specific ReZero has a larger angle than uniform scaling on pass two (Section~\ref{sec:local}), yet its mean angle per extra visit is smaller (\(0.58^\circ\) versus \(0.86^\circ\)). Recursion-specific ReZero has the smallest \(S\) and \(S_\theta\) (0.71\% and \(0.31^\circ\)), while Layer-and-recursion-specific ReZero achieves slightly lower NLL.
 
+Smaller updates do not consistently predict lower NLL across methods. Power-law scaling produces larger updates and angles than uniform scaling, yet achieves lower NLL (4.0864 versus 4.1452). These averages describe how separately trained models use their extra passes. They cannot tell us whether attenuating the updates of Token-choice MoR would improve its predictions. The strength sweep tests this directly by checking whether \(c<1\) and \(P_{\rm orig}>0\) on held-out data (Eq.~\eqref{eq:strength_penalties}).
+
 For \(j\geq3\), \(q_jr_j\) and \(q_j\theta_j\) have the same rank correlation with \(C_j\) (0.780, Table~\ref{tab:pass_importance}). Angle and magnitude are geometrically related (Eq.~\eqref{eq:angular_change}) and strongly correlated across the 20 early pairs (Pearson 0.975). These associations cannot isolate the effect of rotation. \(S\) and \(S_\theta\) obscure which passes matter. At \(K=6\), disabling pass two hurts prediction more than disabling passes four and five together at nearly identical retained depth.
 
 At \(K=3\), pass three gains importance at nearly constant reach (Section~\ref{sec:effective_depth}). Selective attenuation may thus limit local representation shift while preserving useful refinements.
@@ -569,7 +611,7 @@ The reported angles describe local changes in pooled samples. A token can experi
 
 Functional effective depth depends on the checkpoint, evaluation data, allowed interventions and NLL tolerance. We select and score each set of disabled passes on the same sequences, so the minima are descriptive. A small mean change can hide larger effects on particular tokens. The intervention measures reliance on learned updates at inference time. It leaves open whether a model trained without those passes would reach the same accuracy or how much time an implementation that bypasses them would save.
 
-The correlations in Section~\ref{sec:pass_importance} describe associations within the observed checkpoints. Passes within a checkpoint share weights and evaluation sequences. The four full-budget observations come from only two models, and reach alone has the highest Pearson correlation there. Testing whether reach improves prediction on unseen models requires additional independent training runs.
+The correlations in Section~\ref{sec:pass_importance} describe associations within the observed checkpoints. Passes within a checkpoint share weights and evaluation sequences. The four full-budget observations come from only two models, and reach alone has the highest Pearson correlation there. Testing whether reach improves prediction on unseen models requires additional independent training runs. The strength intervention changes magnitude and angle together, so it cannot attribute a change in NLL to either one alone.
 
 \subsection{Generalization across models and routing strategies}
 Our local comparisons use one seed per configuration and one model family. Only the two \(K=3\) gated runs continue to the full budget and receive downstream evaluation. The full-budget Token-choice MoR reference comes from a separate study. Larger models and repeated runs would test whether the observed ordering persists. Expert-choice routing raises a further question because a change to one pass can affect which tokens the next pass selects.
@@ -631,7 +673,7 @@ We trained all 15 local models on Huawei Ascend 910B1 neural processing units (N
 We use the released 34-layer layout at \(K=4\) and six passes through five shared middle layers at \(K=6\). The two outer layers always execute once. The \(K=3\) ablation checkpoints for the two learned methods belong to the same trajectories as the main results. The 15 training runs yield 17 distinct checkpoints. We also evaluate eight of these checkpoints with subsets of the learned gates disabled (Section~\ref{sec:effective_depth}).
 
 \subsection{Language modeling and downstream metrics}
-All local models use the same 500 packed FineWeb sequences for local NLL evaluation. We average negative log-likelihood over the scored next tokens. For downstream accuracy, each task family contributes one sixth of the reported mean. ARC contributes the mean of its Easy and Challenge scores.
+The model comparisons and pass-removal experiments use the same 500 packed FineWeb sequences. We reserve separate data for the strength sweep (Appendix~\ref{app:strength_sweep}). We average negative log-likelihood over the scored next tokens. For downstream accuracy, each task family contributes one sixth of the reported mean. ARC contributes the mean of its Easy and Challenge scores.
 The downstream harness uses the released task definitions for LAMBADA \citep{lambada}, HellaSwag \citep{hellaswag}, PIQA \citep{piqa}, WinoGrande \citep{winogrande}, ARC \citep{arc}, and MMLU \citep{mmlu} in its continuation formulation. The run manifest records shot counts, task versions and sample counts. HellaSwag, PIQA and the two ARC splits normalize candidate log-likelihood by target byte length. Other columns use the corresponding task accuracy. LD, HS, PQ and WG in Table~\ref{tab:main} abbreviate the first four task names. Each task-family score is expressed as a percentage before averaging.
 
 \subsection{Zero-shot protocol and normalization}
@@ -1023,6 +1065,124 @@ Tokens (B) & \(K\) & Gates & 0.001 & 0.005 & 0.010 & 0.020 & \(\Delta\mathrm{NLL
 We apply Eq.~\eqref{eq:effective_depth} to unrounded means. The 95\% intervals in Table~\ref{tab:depth_sensitivity} use the 2.5th and 97.5th percentiles of the mean NLL changes from 2,000 paired bootstrap resamples of the 500 sequences. They describe each fixed intervention within one checkpoint and exclude uncertainty from subset selection and training seeds. At \(K=6\), the mean increase of 0.000945 for Recursion-specific ReZero falls below 0.001, but its interval crosses that threshold.
 
 \clearpage
+\section{Statistical protocol for the recursive update strength sweep}
+\label{app:strength_sweep}
+\subsection{Calibration and held-out evaluation}
+We use the 15 checkpoints at step 512 from Table~\ref{tab:short}. We remove exact duplicate documents from the FineWeb test stream, skip the first 500 packed sequences and start each new block at a document boundary. Each block contains ten sequences of 2,048 tokens. We use 25 blocks for calibration and 50 disjoint blocks for testing. All checkpoints and multipliers use the same split. On each split we divide total negative log-likelihood by the number of scored next tokens.
+
+For each checkpoint, we minimize calibration NLL over
+\(\{0,0.125,\ldots,1.25\}\cup\{1.5,2\}\).
+Ties favor the multiplier closest to one, then the smaller value. If \(c=0\) or \(c=2\), we report calibration alone because the grid does not bracket a minimum. Otherwise we test the 13 settings \(\lambda=ac\) for \(a=0.4,0.5,\ldots,1.6\), adding the controls \(\lambda=0,1\) where absent. Only the 13 relative settings enter the curve fits. The control at one supplies the paired comparison with the original checkpoint on the new test sample.
+
+\subsection{Measuring the response within a checkpoint}
+For each test block and multiplier we pool all active token positions at each layer and pass before exit weighting. We take the median relative update and angle across layers on each extra pass, then average across passes in proportion to their token counts. The medians of these block summaries give \(S_{\rm eval}\) in percent and \(S_{\theta,\rm eval}\) in degrees. Table~\ref{tab:synthesis} instead summarizes training intervals.
+
+For each measure \(x\), we test whether both \(x(c)-x(0.8c)\) and \(x(1.2c)-x(c)\) are positive. We fit two least-squares lines with separate intercepts to \(L_{\rm test}(ac)-L_{\rm test}(c)\) as a function of \(x(ac)\), using six points with \(a<1\) and six with \(a>1\). We omit the center and report the corresponding Pearson correlations \(\rho_-\) and \(\rho_+\) as descriptive summaries. The split follows the intervention. If the measured ranges overlap, the slopes describe responses on the two multiplier ranges and need not define a single curve in \(x\).
+
+As a sensitivity check, we fit \(f(x)=a_0+a_1(x-\bar x)+a_2(x-\bar x)^2\) to all 13 points, where \(\bar x\) is their mean predictor value. Following \citet{lind2010with}, we test \(f'(x_{\min})<0\) and \(f'(x_{\max})>0\) at the observed extremes. We interpret \(\bar x-a_1/(2a_2)\) only for positive curvature and an interior vertex.
+
+\subsection{Paired inference and multiple comparisons}
+We draw 20,000 bootstrap samples of 50 whole test blocks with replacement~\citep{mackinnon2023cluster}. Each draw uses the same blocks at all multipliers and recomputes pooled NLL, both geometry measures, contrasts and fits. Pointwise 95\% intervals use the 2.5th and 97.5th percentiles. They condition on the trained checkpoint and selected \(c\). They exclude variation in training and calibration.
+
+We orient each statistic \(T\) so positive values favor the alternative, negating left slopes and left endpoint derivatives. Let \(T_b^*\) be the estimate on draw \(b\). We center the bootstrap distribution at the null boundary of zero~\citep{hall1991guidelines} and compute the one-sided \(p\)-value and the joint test as
+\begin{equation}
+ p(T)=\frac{1+\sum_{b=1}^{20{,}000}\mathbf{1}\{T_b^*-T\geq T\}}{20{,}001},
+ \qquad p_{\rm U}=\max\{p(-b_-),p(b_+)\}.
+ \label{eq:strength_bootstrap}
+\end{equation}
+The larger of the two one-sided \(p\)-values gives the intersection--union test in Eq.~\eqref{eq:strength_shape}~\citep{berger1982multiparameter}. We apply the same rule to the two endpoint derivatives to obtain \(p_{\rm quad}\). We omit a statistic if its observed value or any bootstrap estimate is undefined.
+
+Within each checkpoint, we apply the Bonferroni correction~\citep{bland1995multiple} to 11 directional tests, comprising three NLL contrasts, four ordering checks and four linear slopes. We compare \(\min(1,11p)\) with 0.05 for each test. A U-shape requires both adjusted slope tests and both adjusted ordering checks for the same measure to pass. We report \(p_{\rm U}\) and \(p_{\rm quad}\) unadjusted. The quadratic checks are secondary. We make no joint significance claim across checkpoints.
+
+\clearpage
+\subsection{Results by method and maximum recursion depth}
+\label{app:strength_results}
+\newcommand{\pendingresult}{\textcolor{black!75}{\textemdash}}
+\begin{table}[!ht]
+\centering
+\caption{Planned held-out FineWeb comparisons at step 512. Dashes mark pending results. For each interior calibration choice \(c\), the three paired penalties in Eq.~\eqref{eq:strength_penalties} will be reported in nats per predicted token with pointwise 95\% intervals. \(L_{\rm test}(1)\) is the original checkpoint's NLL on this split.}
+\label{tab:strength_penalties}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}clccccc@{}}
+\toprule
+\(K\) & Method & \(c\) & \(L_{\rm test}(1)\) & \(P_-\) & \(P_+\) & \(P_{\rm orig}\) \\
+\midrule
+3 & Token-choice MoR & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Uniform & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Power law & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\alpha_{\ell,j}\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\beta_j\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+\midrule
+4 & Token-choice MoR & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Uniform & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Power law & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\alpha_{\ell,j}\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\beta_j\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+\midrule
+6 & Token-choice MoR & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Uniform & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Power law & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\alpha_{\ell,j}\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\beta_j\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\begin{table}[!ht]
+\centering
+\caption{Planned tests for a U-shaped association with NLL. Slopes \(b_\pm\) are in nats per percentage point or degree. The \(\rho_\pm\) columns give Pearson correlations on the same two sides of \(c\). \emph{Order} records whether both ordering checks pass. The unadjusted \(p_{\rm U}\) and \(p_{\rm quad}\) test the two slopes and the two quadratic endpoint derivatives, respectively. Dashes mark pending results.}
+\label{tab:strength_shape}
+\footnotesize
+\renewcommand{\arraystretch}{1.13}
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}cl*{14}{c}@{}}
+\toprule
+ & & \multicolumn{7}{c}{Relative magnitude \(S_{\rm eval}\) (\%)} & \multicolumn{7}{c}{Input--output angle \(S_{\theta,\rm eval}\) (\(^{\circ}\))}\\
+\cmidrule(lr){3-9}\cmidrule(l){10-16}
+\(K\) & Method & Order & \(b_-\) & \(b_+\) & \(\rho_-\) & \(\rho_+\) & \(p_{\rm U}\) & \(p_{\rm quad}\) & Order & \(b_-\) & \(b_+\) & \(\rho_-\) & \(\rho_+\) & \(p_{\rm U}\) & \(p_{\rm quad}\)\\
+\midrule
+3 & Token-choice MoR & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Uniform & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Power law & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\alpha_{\ell,j}\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\beta_j\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+\midrule
+4 & Token-choice MoR & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Uniform & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Power law & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\alpha_{\ell,j}\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\beta_j\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+\midrule
+6 & Token-choice MoR & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Uniform & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & Power law & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\alpha_{\ell,j}\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+  & \(\beta_j\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult
+     & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\noindent
+In both tables, \(\alpha_{\ell,j}\) denotes Layer-and-recursion-specific ReZero and \(\beta_j\) denotes Recursion-specific ReZero. An asterisk will mark individual NLL contrasts and slopes that pass the within-checkpoint correction. We will label boundary choices and undefined estimates separately.
+
+\clearpage
+
 \renewcommand{\bibfont}{\fontsize{9.5}{11.4}\selectfont\interlinepenalty=10000}
 \providecommand{\doi}[1]{\href{https://doi.org/#1}{doi: \nolinkurl{#1}}}
 \setlength{\bibsep}{4pt plus 1pt minus 1pt}
