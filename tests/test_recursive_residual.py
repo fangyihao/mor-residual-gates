@@ -31,6 +31,8 @@ def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, shar
         del cfg.recursive.residual
     else:
         cfg.recursive.residual.mode = mode
+        if mode == "fixed":
+            cfg.recursive.residual.coefficient = 0.05
         if gate_init is not None:
             cfg.recursive.residual.gate_init = gate_init
     cfg.mor.enable = router is not None
@@ -73,7 +75,8 @@ def test_fixed_schedules(k):
     assert stage_scales("power", k, 0.0) == [0.0] * (k - 1)
 
 
-@pytest.mark.parametrize("args", [("bad", 2), ("power", 0), ("power", 3, -1), ("power", 3, 1, -1)])
+@pytest.mark.parametrize("args", [("bad", 2), ("power", 0), ("power", 3, -1), ("power", 3, 1, -1),
+                                  ("fixed", 3), ("fixed", 3, 1, 1, -0.1), ("fixed", 3, 1, 1, float("nan"))])
 def test_invalid_schedule(args):
     with pytest.raises(ValueError):
         stage_scales(*args)
@@ -106,19 +109,19 @@ def test_dense_layout_and_checkpoints(mode, sharing, tmp_path):
         assert len(gates(loaded.to("meta"))) == 2
 
 
-@pytest.mark.parametrize("mode", ["rezero", "rezero_stage"])
+@pytest.mark.parametrize("mode", ["rezero", "rezero_stage", "rezero_global", "fixed"])
 def test_k_one_has_no_gate(mode):
     model, _ = tiny_model(mode, router=None, sharing="cycle", k=1)
     assert not gates(model)
 
 
-@pytest.mark.parametrize("mode", ["full", "uniform", "power", "rezero"])
+@pytest.mark.parametrize("mode", ["full", "uniform", "power", "rezero", "fixed"])
 def test_whole_block_equation(mode):
     model, _ = tiny_model(mode, router=None, sharing="sequence")
     torch.manual_seed(543)
     x = torch.randn(2, 6, 16)
     positions = model.model.rotary_emb(x, torch.arange(6)[None])
-    scales = stage_scales(mode, 3)
+    scales = stage_scales(mode, 3, coefficient=0.05)
     for i in range(3):
         layer = model.model.layers[i]
         raw = deepcopy(layer)
@@ -278,7 +281,7 @@ def test_sparse_routes_match_fixed_ablations(router):
 
 
 @pytest.mark.parametrize("router", ["expert", "token", None])
-@pytest.mark.parametrize("mode", ["rezero", "rezero_stage", "full", "uniform", "power", None])
+@pytest.mark.parametrize("mode", ["rezero", "rezero_stage", "rezero_global", "fixed", "full", "uniform", "power", None])
 def test_checkpoint_replays_only_decoder_blocks_and_preserves_gradients(router, mode):
     reference, cfg = tiny_model(mode=mode, router=router)
     cfg.mor.z_loss = True
@@ -354,7 +357,7 @@ def test_unit_gates_start_at_full_strength(mode):
 @pytest.mark.parametrize("router", ["expert", "token"])
 @pytest.mark.parametrize("checkpointing", [False, True])
 @pytest.mark.parametrize("sharing", ["middle_cycle", "sequence"])
-@pytest.mark.parametrize("mode", ["rezero", "rezero_stage"])
+@pytest.mark.parametrize("mode", ["rezero", "rezero_stage", "rezero_global"])
 @pytest.mark.parametrize("gate_init", [None, 1.0])
 def test_gate_gradients_groups_and_reload(mode, router, checkpointing, sharing, gate_init, tmp_path):
     model, cfg = tiny_model(mode, router=router, sharing=sharing, gate_init=gate_init)
@@ -365,7 +368,7 @@ def test_gate_gradients_groups_and_reload(mode, router, checkpointing, sharing, 
     optimizer = trainer.create_optimizer()
     gate_group, = [group for group in optimizer.param_groups if group.get("name") == "recursive_gates"]
     assert gate_group["weight_decay"] == 0
-    assert len(gate_group["params"]) == (2 if mode == "rezero_stage" else 4)
+    assert len(gate_group["params"]) == {"rezero": 4, "rezero_stage": 2, "rezero_global": 1}[mode]
     assert {id(p) for p in gate_group["params"]} == {id(p) for p in gates(model)}
     initial = 0.0 if gate_init is None else gate_init
     assert all(p.ndim == 0 and p.item() == initial for p in gates(model))
@@ -385,13 +388,37 @@ def test_gate_gradients_groups_and_reload(mode, router, checkpointing, sharing, 
     torch.testing.assert_close(reloaded.eval()(ids).logits, model.eval()(ids).logits, atol=0, rtol=0)
 
 
+@pytest.mark.parametrize("k", [3, 4, 6])
+def test_global_and_fixed_with_token_choice(k):
+    shared, _ = tiny_model("rezero_global", router="token", k=k, exit_rule="direct")
+    fixed, _ = tiny_model("fixed", router="token", k=k, exit_rule="direct")
+    gate, = gates(shared)
+    assert gate.item() == 0.0
+    assert not gates(fixed)
+    for model, expected in [(shared, gate), (fixed, 0.05)]:
+        layers = [layer for layer in model.modules() if isinstance(layer, LlamaDecoderLayer)]
+        assert len(layers) == 2 * k + 2
+        for i, layer in enumerate(layers):
+            if i < 3 or i == len(layers) - 1:  # Outer layers and first pass
+                assert not hasattr(layer, "stage_gate") and not hasattr(layer, "recursive_gate")
+            elif model is shared:
+                assert layer.stage_gate["recursive_gate"] is expected
+            else:
+                assert layer.recursive_gate == expected
+    with torch.no_grad():
+        gate.fill_(0.05)
+        ids = torch.arange(24).view(3, 8)
+        torch.testing.assert_close(shared.eval()(ids).logits, fixed.eval()(ids).logits)
+
+
 @pytest.mark.parametrize("router", ["expert", "token"])
-def test_shared_gate_gradient_sums_physical_layer_gradients(router):
-    shared, _ = tiny_model("rezero_stage", router=router, sharing="sequence")
+@pytest.mark.parametrize("mode,values", [("rezero_stage", [-0.5, 1.25]), ("rezero_global", [-0.5])])
+def test_shared_gate_gradient_sums_physical_layer_gradients(router, mode, values):
+    shared, _ = tiny_model(mode, router=router, sharing="sequence")
     separate, _ = tiny_model("rezero", router=router, sharing="sequence")
     gradients = {}
     with torch.no_grad():
-        for gate, value in zip(gates(shared), [-0.5, 1.25], strict=True):
+        for gate, value in zip(gates(shared), values, strict=True):
             gate.fill_(value)
             gradients[gate] = []
         separate_params = dict(separate.named_parameters())
@@ -406,7 +433,7 @@ def test_shared_gate_gradient_sums_physical_layer_gradients(router):
     for output in outputs:
         (output.loss + output.sampling_loss + output.balancing_loss).backward()
     for gate, independent in gradients.items():
-        assert len(independent) == 2
+        assert len(independent) == (4 if mode == "rezero_global" else 2)
         reference = sum(p.grad for p in independent if p.grad is not None)
         torch.testing.assert_close(gate.grad, reference)
 
@@ -457,9 +484,9 @@ def test_executed_token_layers_per_training_interval(tmp_path, checkpointing):
     assert not (tmp_path / "training.log").exists()
 
 
-@pytest.mark.parametrize("detailed", [True, False])
-def test_token_choice_log_per_layer(tmp_path, detailed):
-    model, cfg = tiny_model(router="token", sharing="sequence")
+@pytest.mark.parametrize("mode,detailed", [("rezero", True), ("rezero", False), ("rezero_global", True), ("fixed", True)])
+def test_token_choice_log_per_layer(tmp_path, mode, detailed):
+    model, cfg = tiny_model(mode=mode, router="token", sharing="sequence")
     cfg.plot_states = detailed
     set_depth_router(model)
     # Two independent routers: layer 0 always chooses depth 3 during warmup.
@@ -476,6 +503,13 @@ def test_token_choice_log_per_layer(tmp_path, detailed):
     row, = [entry for entry in records if entry["event"] == "train"]
     assert row["step"] == 2
     assert "loss" in row
+    if mode == "rezero_global":
+        assert sum(key.startswith("gate/") for key in row) == 1
+        assert sum(key.startswith("gate_grad/") for key in row) == 1
+    if mode == "fixed":
+        assert not any(key.startswith("gate/") for key in row)
+        assert {key: row[key] for key in row if key.startswith("epsilon/")} == {
+            "epsilon/stage_2": 0.05, "epsilon/stage_3": 0.05}
     assert not (tmp_path / "training.log").exists()
     for layer, exits in enumerate(([0, 0, 32], [24, 4, 4])):
         for j, count in enumerate(exits, 1):

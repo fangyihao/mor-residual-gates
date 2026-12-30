@@ -68,7 +68,8 @@ class PlotState(TrainingLog):
         self.fixed = {}
         if residual:
             scales = stage_scales(residual.mode, cfg.recursive.num_recursion,
-                                  residual.get("lambda_r", 1.0), residual.get("zeta", 1.0))
+                                  residual.get("lambda_r", 1.0), residual.get("zeta", 1.0),
+                                  residual.get("coefficient"))
             self.fixed = {f"epsilon/stage_{j}": scale for j, scale in enumerate(scales, 2) if scale is not None}
         super().__init__({"run": cfg.get("name"), "method": cfg.get("paper_method") or
                           (residual or {}).get("mode", "original_mor"), "router_type": cfg.mor.type,

@@ -310,6 +310,9 @@ def test_npu_paper_matrix(launch, options, short_step, only):
     (["--exit-ablations", "--ablation-ks", "6"], [6], "exit"),
     (["--init-ablations"], [3, 4, 6], "init1_both"),
     (["--init-ablations", "--ablation-ks", "6"], [6], "init1_both"),
+    (["--global-ablations"], [3, 4, 6], "global"),
+    (["--global-ablations", "--ablation-ks", "4"], [4], "global"),
+    (["--global-ablations", "--ablation-ks", "3,6"], [3, 6], "global"),
 ])
 def test_npu_token_controls(launch, options, depths, panel):
     from omegaconf import OmegaConf
@@ -317,21 +320,25 @@ def test_npu_token_controls(launch, options, depths, panel):
     result, calls = launch("npu", ["--train-only", *options])
     assert result.returncode == 0, result.stderr
     names = []
-    controls = [("full", "direct"), ("rezero_stage", "weighted")]
-    if panel == "init1_both":
-        controls = [("rezero", "init1"), ("rezero_stage", "init1")]
-    expected = [(k, mode, suffix) for k in depths for mode, suffix in controls]
-    for (_, args, _), (k, mode, suffix) in zip(calls, expected, strict=True):
+    controls = {
+        "exit": [("full", "full_direct"), ("rezero_stage", "rezero_stage_weighted")],
+        "init1_both": [("rezero", "rezero_init1"), ("rezero_stage", "rezero_stage_init1")],
+        "global": [("rezero_global", "rezero_global"), ("fixed", "fixed_005")],
+    }
+    expected = [(k, mode, method) for k in depths for mode, method in controls[panel]]
+    for (_, args, _), (k, mode, method) in zip(calls, expected, strict=True):
         start = args.index("--config-name") + 1
         assert args[start] == ("paper_mor" if k == 3 else f"paper_mor_k{k}")
         with initialize_config_dir(config_dir=str(ROOT / "conf/pretrain"), version_base=None):
             cfg = compose(args[start], overrides=args[start + 1:])
         assert cfg.recursive.residual.mode == mode
-        assert cfg.mor.token.exit_rule == ("direct" if suffix == "init1" else suffix)
-        assert cfg.recursive.residual.get("gate_init") == (1.0 if suffix == "init1" else None)
+        assert cfg.recursive.num_recursion == k
+        assert cfg.mor.token.exit_rule == ("weighted" if method == "rezero_stage_weighted" else "direct")
+        assert cfg.recursive.residual.get("gate_init") == (1.0 if panel == "init1_both" else None)
+        assert cfg.recursive.residual.get("coefficient") == (0.05 if mode == "fixed" else None)
         assert cfg.num_train_steps == (14216 if k == 4 else 14161)
         assert cfg.stop_steps == cfg.ablation_checkpoint_step == 512
-        assert cfg.name == f"paper_mor_token_k{k}_{mode}_{suffix}_seed1234"
+        assert cfg.name == f"paper_mor_token_k{k}_{method}_seed1234"
         names.append(cfg.name)
         snapshot = launch.repo / "results/pretrain" / cfg.name / "ablation-step-512"
         snapshot.mkdir(parents=True)

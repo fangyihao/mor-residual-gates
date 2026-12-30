@@ -2,7 +2,7 @@
 
 Research code for *Beyond Recursion Depth: Understanding and Learning Update Strength in Token-Routed Recursive Transformers*, built on the [original MoR implementation by Bae et al.](https://github.com/raymin0223/mixture_of_recursions).
 
-Token-choice routing is the default for the main study and all ablations. The main study compares layer-specific and stage-shared ReZero gates at $K=3$. The short ablations compare both gate designs, two fixed schedules, and Token-choice MoR at $K=3,4,6$.
+Token-choice routing is the default for the main study and all ablations. The main study compares layer-specific and stage-shared ReZero gates at $K=3$. The standard short ablations compare both gate designs, two fixed schedules, and Token-choice MoR at $K=3,4,6$. A separate [global comparison](#compare-globally-shared-rezero-with-a-fixed-coefficient) tests one learned scalar against a constant 0.05 at the same depths.
 
 [LaTeX manuscript](paper/recursive_residual_gates.tex) · [Run the paper experiments](#compare-rezero-with-the-published-mor-result)
 
@@ -16,13 +16,15 @@ For each selected extra execution $j$, the whole attention-plus-MLP block return
 | --- | --- | --- |
 | **Proposed ReZero-style gates** | `rezero` | Learned $\alpha_{l,j}$, initialized to zero |
 | Stage-shared ReZero ablation | `rezero_stage` | Learned $\alpha_j$, shared across physical layers and initialized to zero |
+| Globally shared ReZero | `rezero_global` | One learned $\alpha$ per model, initialized to zero and shared across all layers and extra passes |
+| Fixed coefficient | `fixed` | The same `recursive.residual.coefficient` on every extra pass, set to $0.05$ in the global comparison |
 | Full-strength ablation | `full` | $1$ |
 | Uniform ablation | `uniform` | $\Lambda_R/(K-1)$ |
 | Normalized power-law ablation | `power` | $\Lambda_R j^{-\zeta}/\sum_{r=2}^{K} r^{-\zeta}$ |
 
 For example, with $K=3$, $\Lambda_R=1$ and $\zeta=1$, the extra-stage coefficients are $(0.5,0.5)$ for uniform and $(0.6,0.4)$ for power. `lambda_r` sets the sum of update coefficients across the available extra stages. The actual perturbation also depends on the block outputs and which stages a token reaches. Under token choice, each token selects its exit depth. The number reaching a stage can vary across batches and methods.
 
-The experiment preset uses `recursive.initialization=pretrained` to retain every source layer and tie its weights across executions. With $L$ source layers and sequence sharing, `rezero` learns $L(K-1)$ independent scalars. The `rezero_stage` ablation ties together all scalars at the same extra stage, giving $K-1$ trainable scalars in total. Gradients from every selected layer accumulate into the same stage parameter. Both modes use the same gate initialization, learning rate and zero weight decay. With the default direct exit, zero gates reproduce the source model's one-pass representation at initialization. All five modes use this exit by default. The original MoR presets use their published router-weighted scatter-add convention. Under direct exit, hard selection trains the router through its auxiliary objective. The default for `pretrain.py` is the pretrained `recursive_residual` preset, which uses token choice with its balancing loss. Set `mor.type=expert` for expert choice with the auxiliary sampling loss.
+The experiment preset uses `recursive.initialization=pretrained` to retain every source layer and tie its weights across executions. With $L$ source layers and sequence sharing, `rezero` learns $L(K-1)$ independent scalars. The `rezero_stage` ablation ties together all scalars at the same extra stage, giving $K-1$ trainable scalars in total. Gradients from every selected layer accumulate into the same stage parameter. All three learned modes use the same gate initialization, learning rate and zero weight decay. With the default direct exit, zero gates reproduce the source model's one-pass representation at initialization. All residual modes use this exit by default. The original MoR presets use their published router-weighted scatter-add convention. Under direct exit, hard selection trains the router through its auxiliary objective. The default for `pretrain.py` is the pretrained `recursive_residual` preset, which uses token choice with its balancing loss. Set `mor.type=expert` for expert choice with the auxiliary sampling loss.
 
 ### Running the recursive residual experiments
 
@@ -147,6 +149,22 @@ bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 --init-ablations
 ```
 
 Compare `rezero_stage_init1` with `rezero_stage` and `rezero_init1` with `rezero` at the same depth, seed and step. The command reuses matching completed runs and writes reports with the prefix `paper_mor_token_init1_both_`. Append `--eval-only` to rescore saved runs or `--evaluate-ablations` to include downstream tasks. For an individual training run, set `++recursive.residual.gate_init=1.0` and choose a distinct `name`. The default remains zero.
+
+#### Compare globally shared ReZero with a fixed coefficient
+
+Run two token-choice models per depth with direct exits. Both leave the first pass unchanged. `rezero_global` learns one unconstrained scalar shared across every layer and every extra pass in that run. `fixed_005` applies $0.05$ to each extra layer update at every depth. For example, at $K=6$ the five extra passes each use $0.05$.
+
+```bash
+# All six runs at K=3,4,6, followed by FineWeb evaluation
+bash scripts/run_npu.sh all 5,6 --global-ablations
+
+# Both methods at K=6 alone
+bash scripts/run_npu.sh all 5,6 --global-ablations --ablation-ks 6
+```
+
+Use `--ablation-ks 3,6` for a subset. The defaults are seed 1234 and 512 optimizer steps per run. Override them with `--seeds` and `--ablation-steps`. Repeat the command to resume, or append `--train-only`, `--eval-only` or `--evaluate-ablations` for training alone, saved-checkpoint evaluation or additional downstream scores.
+
+Each model has its own directory under `results/pretrain/`, such as `paper_mor_token_k6_rezero_global_seed1234` or `paper_mor_token_k6_fixed_005_seed1234`. In `training_metrics.jsonl`, look for one `gate/` value and its `gate_grad/` for the learned model, or `epsilon/stage_2` through `epsilon/stage_K` for the fixed model. The default report is `paper_mor_token_global_k3-k4-k6_fineweb_seed1234.step-512.json` with an adjacent `.ablations.csv`.
 
 #### How much does each recursion contribute?
 

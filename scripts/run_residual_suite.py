@@ -24,6 +24,11 @@ EXIT_ABLATIONS = {
     "full_direct": ("recursive.residual.mode=full", "++mor.token.exit_rule=direct"),
     "rezero_stage_weighted": ("recursive.residual.mode=rezero_stage", "++mor.token.exit_rule=weighted"),
 }
+GLOBAL_ABLATIONS = {
+    "rezero_global": ("recursive.residual.mode=rezero_global", "++mor.token.exit_rule=direct"),
+    "fixed_005": ("recursive.residual.mode=fixed", "++recursive.residual.coefficient=0.05",
+                  "++mor.token.exit_rule=direct"),
+}
 PAPER_PRESETS = {2: "paper_mor_k2", 3: "paper_mor", 4: "paper_mor_k4", 6: "paper_mor_k6"}
 DEFAULT_ABLATION_KS = (3, 4, 6)
 DEFAULT_SEEDS = (1234, 1235, 1236)
@@ -56,14 +61,16 @@ def training_target(cfg):
 
 
 def plan(config_name, overrides, seeds, ablation_steps=None, full_budget_control=None, ablations_only=False,
-         ablation_ks=None, exit_ablations=False, init_ablations=()):
+         ablation_ks=None, exit_ablations=False, init_ablations=(), global_ablations=False):
     paper = config_name == "paper_mor"
     controls = EXIT_ABLATIONS if exit_ablations else {
         f"{mode}_init1": (f"recursive.residual.mode={mode}", "++recursive.residual.gate_init=1.0",
                           "++mor.token.exit_rule=direct") for mode in init_ablations
     }
+    if global_ablations:
+        controls = GLOBAL_ABLATIONS
     if controls and not (paper and ablations_only and ablation_steps is not None):
-        raise ValueError("Exit and initialization controls require a short paper ablation suite")
+        raise ValueError("These controls require a short paper ablation suite")
     if ablation_ks is not None and (not paper or ablation_steps is None):
         raise ValueError("--ablation-ks requires a paper ablation suite")
     if not paper:
@@ -73,7 +80,7 @@ def plan(config_name, overrides, seeds, ablation_steps=None, full_budget_control
         main_config = compose(config_name, overrides=overrides)
         main_k = main_config.recursive.num_recursion
     if controls and (main_config.mor.type != "token" or not main_config.mor.enable):
-        raise ValueError("Exit and initialization controls require token-choice routing")
+        raise ValueError("These controls require token-choice routing")
     # The suite also accepts the usual mor.type override. Select its complete
     # released recipe (router losses, scores and checkpoint namespace).
     if any(a.partition("=")[0].lstrip("+") == "mor.type" for a in overrides):
@@ -115,8 +122,9 @@ def plan_depth(config_name, overrides, seeds, ablation_steps, full_budget_contro
         raise ValueError("--ablations-only requires --paper-comparison and --ablation-steps")
     if paper and full_budget_control is not None:
         raise ValueError("The paper comparison selects both ReZero variants for the full budget.")
-    if paper and keys.intersection({"paper_method", "recursive.residual", "recursive.residual.gate_init", "mor.token.exit_rule"}):
-        raise ValueError("The paper comparison sets the method, gate initialization and exit rule per run.")
+    if paper and keys.intersection({"paper_method", "recursive.residual", "recursive.residual.gate_init",
+                                    "recursive.residual.coefficient", "mor.token.exit_rule"}):
+        raise ValueError("The paper comparison sets the method, coefficient, gate initialization and exit rule per run.")
     if full_budget_control is not None and ablation_steps is None:
         raise ValueError("--full-budget-control requires --ablation-steps")
     long_modes = set(PAPER_METHODS) if paper else {"rezero", full_budget_control or "rezero_stage"}
@@ -233,6 +241,8 @@ def main():
                           help="run only full/direct and recursion-specific ReZero/weighted (K=3,4,6, seed 1234, 512 steps)")
     controls.add_argument("--init-ablations", action="store_const", const=PAPER_METHODS, default=(),
                           help="start both ReZero variants at one (K=3,4,6, seed 1234, 512 steps)")
+    controls.add_argument("--global-ablations", action="store_true",
+                          help="compare globally shared ReZero and fixed 0.05 (K=3,4,6, seed 1234, 512 steps)")
     parser.add_argument("--full-budget-control", choices=(*MODES[1:], "none"),
                         help="control to continue alongside rezero (default rezero_stage in a shorter suite)")
     parser.add_argument("--auto-resume", action=argparse.BooleanOptionalAction, default=None,
@@ -244,7 +254,14 @@ def main():
     parser.add_argument("--output-file", type=Path, help="loss JSON (the matched-step results when using --ablation-steps)")
     parser.add_argument("overrides", nargs="*", help="shared Hydra training overrides")
     args = parser.parse_intermixed_args()
-    if args.exit_ablations or args.init_ablations:
+    panel = None
+    if args.exit_ablations:
+        panel = "exit"
+    elif args.init_ablations:
+        panel = "init1_both"
+    elif args.global_ablations:
+        panel = "global"
+    if panel:
         args.paper_comparison = args.ablations_only = True
     if args.ablations_only and args.ablation_steps is None:
         args.ablation_steps = 512
@@ -286,7 +303,8 @@ def main():
                 raise ValueError("Specify --auto-resume or the Hydra auto_resume override only once")
             overrides.append("auto_resume=" + str(args.auto_resume).lower())
         runs = plan(config, overrides, args.seeds, args.ablation_steps, args.full_budget_control, args.ablations_only,
-                    args.ablation_ks, exit_ablations=args.exit_ablations, init_ablations=args.init_ablations)
+                    args.ablation_ks, exit_ablations=args.exit_ablations, init_ablations=args.init_ablations,
+                    global_ablations=args.global_ablations)
         seed_label = seed_tag(run.seed for run in runs)
         if args.author_checkpoint:
             from scripts.paper_comparison import RELEASED_CONFIGS, recipe_changes
@@ -316,8 +334,7 @@ def main():
         prefix = "paper_mor" if args.paper_comparison else "residual_suite"
         if runs[0].config.mor.type == "token":
             prefix += "_token"
-        if args.exit_ablations or args.init_ablations:
-            panel = "exit" if args.exit_ablations else "init1_both"
+        if panel:
             prefix += f"_{panel}_" + "-".join(f"k{k}" for k in sorted({r.config.recursive.num_recursion for r in runs}))
         base_output = ROOT / (args.output_file or f"{prefix}_fineweb_{seed_label}.json")
         output = base_output
