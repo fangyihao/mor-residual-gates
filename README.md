@@ -4,7 +4,7 @@ Research code for *Beyond Recursion Depth: Understanding and Learning Update Str
 
 Token-choice routing is the default for the main study and all ablations. The main study compares layer-specific and stage-shared ReZero gates at $K=3$. The standard short ablations compare both gate designs, two fixed schedules, and Token-choice MoR at $K=3,4,6$. A separate [global comparison](#compare-globally-shared-rezero-with-a-fixed-coefficient) tests one learned scalar against a constant 0.01 at the same depths.
 
-[LaTeX manuscript](paper/recursive_residual_gates.tex) · [Run the paper experiments](#compare-rezero-with-the-published-mor-result)
+[LaTeX manuscript](paper/acl_latex.tex) · [Run the paper experiments](#compare-rezero-with-the-published-mor-result)
 
 ## Learnable ReZero-style recursive residual gates
 
@@ -70,7 +70,7 @@ Run the CPU regression suite with `python -m pytest -q tests/test_recursive_resi
 
 ### Compare ReZero with the published MoR result
 
-The [LaTeX manuscript](paper/recursive_residual_gates.tex) reports the two full-budget runs and all 15 short ablations for seed 1234. The appendices plot exit frequencies, signed gates at K=6, blockwise residual magnitudes and the loss spike near step 9,660. The local zero-shot settings match the released defaults. The original runs may have used overrides. See [Reproduce the paper](#reproduce-the-paper) for the exact training, evaluation, plotting and build commands.
+The [LaTeX manuscript](paper/acl_latex.tex) reports the two full-budget runs and all 15 short ablations for seed 1234. The appendices plot exit frequencies, signed gates at K=6, blockwise residual magnitudes and the loss spike near step 9,660. The local zero-shot settings match the released defaults. The original runs may have used overrides. See [Reproduce the paper](#reproduce-the-paper) for the exact training, evaluation, plotting and build commands.
 
 Use `--paper-comparison` for the main experiment. It inherits the authors’ released SmolLM-360M configuration for the **Table 3 fixed-FLOPs, Token / Cache / Middle-Cycle / K=3** row. The published MoR model has 118M non-embedding parameters and scores **2.9163 FineWeb NLL** and **40.0%** mean downstream accuracy after approximately 30B tokens at $16.5 \times 10^{18}$ training FLOPs. The released recipe trains from scratch on FineWeb-Edu for 14,161 optimizer steps, with 1,024 sequences of 2,048 tokens per global batch (29,697,769,472 input tokens). The pretrained sequence-sharing experiment above addresses the separate question of preserving a pretrained first pass. [Paper, Table 3 and Appendix D](https://papers.nips.cc/paper_files/paper/2025/file/8b08bbf8b420faa6eeb4020720582ec7-Paper-Conference.pdf) · [Released training configuration](https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/conf/pretrain/250720_pretrain_smollm-360m_rec3_middle_cycle_random_lr3e-3_mor_token_softmax_bal_loss_coeff_0.1_linear_zloss_1e-5.yaml)
 
@@ -226,10 +226,10 @@ bash scripts/run_npu.sh all 0,1,2,3,4,5,6,7 \
 
 The short-run CSV reports paired FineWeb NLL differences. The full-budget report includes the downstream evaluation protocol. Downstream evaluation of short checkpoints is optional and described below.
 
-**Build the manuscript.** The repository includes all ten vector figures, so compiling the paper requires only a LaTeX installation with `latexmk`.
+**Build the manuscript.** Run the following from the repository root to produce the anonymous ACL review PDF. Use `paper/acl_final.tex` for the named version. See the [build instructions](paper/README.md#build-the-manuscript) for both versions and their required files.
 
 ```bash
-latexmk -cd -pdf paper/recursive_residual_gates.tex
+latexmk -cd -pdf paper/acl_latex.tex
 ```
 
 **Reproduce the paper results.** The [original experiment logs](paper/logs/) include all 15 training runs, the FineWeb and downstream evaluation results, and eight gate-intervention reports for seed 1234. See the [reproduction commands](paper/README.md#reproduce-figures-and-statistics) to regenerate all ten figures and the reported statistics from these archives.
@@ -239,7 +239,7 @@ To analyze your own training logs, create an archive from the default results di
 ```bash
 (cd results && zip ../training-logs.zip pretrain/paper_mor_token_k{3,4,6}_*_seed1234/training_metrics.jsonl)
 python paper/plot_gate_results.py training-logs.zip
-latexmk -cd -pdf paper/recursive_residual_gates.tex
+latexmk -cd -pdf paper/acl_latex.tex
 ```
 
 #### Evaluate downstream tasks on ablation checkpoints
