@@ -594,29 +594,29 @@ Larger updates tend to be more costly to remove from a trained model (Section~\r
 
 \begin{table}[!ht]
 \centering
-\caption{Direct exits at \(K=6\). We report medians of \(\bar d\), \(S\) and \(S_\theta\) over 43 intervals. Mean gate averages the signed coefficients \(\epsilon_{\ell,j}\) at step 512 equally across five layers and passes two through six. Full strength corresponds to one. N/A marks unavailable measurements and dashes mark pending results.}
+\caption{Direct exits at \(K=6\). We weight the signed and absolute coefficients at step 512 by pass reach to obtain \(\bar\epsilon\) and \(\overline{|\epsilon|}\), respectively (Eq.~\eqref{eq:weighted_gates}). We report medians of \(\bar d\), \(S\) and \(S_\theta\) over 43 intervals. N/A marks unavailable measurements and dashes mark pending results.}
 \label{tab:synthesis}
 \small
-\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
-Method & Mean depth \(\bar d\) & \(S\) (\%) & \(S_\theta\) (\(^{\circ}\)) & Mean gate & FineWeb NLL \(\downarrow\)\\
+Method & Mean depth \(\bar d\) & \(\bar\epsilon\) & \(\overline{|\epsilon|}\) & \(S\) (\%) & \(S_\theta\) (\(^{\circ}\)) & FineWeb NLL \(\downarrow\)\\
 \midrule
-Token-choice MoR (direct exit) & N/A & N/A & N/A & 1.0000 & 4.5245\\
-Uniform & 3.497 & 2.07 & 0.86 & 0.2000 & 4.1452\\
-Power law & 3.500 & 2.27 & 0.96 & 0.2000 & 4.0864\\
-Layer-and-recursion-specific ReZero & 3.502 & 1.31 & 0.58 & 0.0397 & \textbf{4.0113}\\
-Recursion-specific ReZero & 3.500 & 0.71 & 0.31 & 0.0892 & 4.0127\\
+Token-choice MoR (direct exit) & N/A & 1.0000 & 1.0000 & N/A & N/A & 4.5245\\
+Uniform & 3.497 & 0.2000 & 0.2000 & 2.07 & 0.86 & 4.1452\\
+Power law & 3.500 & 0.2359 & 0.2359 & 2.27 & 0.96 & 4.0864\\
+Layer-and-recursion-specific ReZero & 3.502 & 0.0757 & 0.1681 & 1.31 & 0.58 & \textbf{4.0113}\\
+Recursion-specific ReZero & 3.500 & 0.1496 & 0.1546 & 0.71 & 0.31 & 4.0127\\
 \midrule
-Fixed coefficient \(0.05\) & \pendingresult & \pendingresult & \pendingresult & 0.0500 & \pendingresult\\
-Globally shared ReZero & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+Fixed coefficient \(0.05\) & \pendingresult & 0.0500 & 0.0500 & \pendingresult & \pendingresult & \pendingresult\\
+Globally shared ReZero & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
 \bottomrule
 \end{tabular*}
 \end{table}
 
-With direct exits, Layer-and-recursion-specific ReZero and Recursion-specific ReZero lower NLL by 0.5132 and 0.5118 nats relative to Token-choice MoR (Table~\ref{tab:synthesis}). The four scaling methods in Table~\ref{tab:short} average about 3.50 passes per token. Uniform and power-law scaling have the same mean gate (0.2000), yet shifting more strength to earlier passes lowers NLL from 4.1452 to 4.0864.
+With direct exits, Layer-and-recursion-specific ReZero and Recursion-specific ReZero lower NLL by 0.5132 and 0.5118 nats relative to Token-choice MoR (Table~\ref{tab:synthesis}). Uniform and power-law scaling assign the same total coefficient mass to the five extra passes. Power-law scaling favors earlier passes, which more tokens reach. This raises the weighted mean from 0.2000 to 0.2359.
 
-Positive and negative gates can cancel (Figure~\ref{fig:deep}). Compared with Recursion-specific ReZero, Layer-and-recursion-specific ReZero has a smaller signed mean (0.0397 versus 0.0892) but a larger mean absolute gate (0.1171 versus 0.1043) and larger \(S\) and \(S_\theta\).
+The two ReZero variants have similar mean absolute coefficients (0.1681 and 0.1546), but their signed means differ substantially (0.0757 and 0.1496). Negative gates (Figure~\ref{fig:deep}) account for 27.5\% of the reach-weighted absolute coefficient mass in Layer-and-recursion-specific ReZero and 1.6\% in Recursion-specific ReZero.
 
 \paragraph{How much refinement is useful?}
 Weak updates may leave a prediction unchanged, while strong updates may disrupt useful features. If both effects matter, NLL could be lowest at an intermediate strength. We test this hypothesis by training separate models with \(\epsilon_{\ell,j}=a\) at every layer and every extra pass. At each \(K\), the new \(a=0.05\) control applies 5\% of each proposed update. We reuse uniform scaling for the middle value \(a=u_K=1/(K-1)\) and Token-choice MoR with the direct exit for \(a=1\) (Tables~\ref{tab:short} and~\ref{tab:exit_ablation}). All three preserve the first pass and use the direct exit. The router and shared layers can adapt to each coefficient throughout training.
@@ -650,8 +650,10 @@ A U-shaped pattern over these three settings requires \(D_{\rm low}>0\) and \(D_
 \paragraph{Does a learned gate approach the best fixed coefficient?}
 \emph{Globally shared ReZero} learns one signed scalar \(\gamma\) per model, with \(\epsilon_{\ell,j}=\gamma\) for every layer and \(j\geq2\). It starts at zero, accumulates gradients from all extra visits and receives no weight decay. We compare its final value \(\gamma_{512}\) with the best tested fixed coefficient and report the NLL difference separately (Appendix~\ref{app:strength_stats}, Table~\ref{tab:fixed_stats}). Two models can end with similar coefficients yet differ in NLL because their shared layers adapted to different updates during training. Comparing this single gate with Recursion-specific ReZero further tests the value of learning a separate strength for each extra pass.
 
-\paragraph{From coefficients to representation changes.}
-The same coefficient can produce different changes because the raw update depends on the layer and its input (Eq.~\eqref{eq:scale}). We therefore ask whether NLL first falls and then rises with measured \(S\) or \(S_\theta\). At each depth we compare the four direct-exit methods in Table~\ref{tab:short} with the two new controls. For each measure, we estimate slopes below and above its median across these six runs and check whether a quadratic fit has an interior minimum (Appendix~\ref{app:strength_geometry}, Tables~\ref{tab:geometry_runs} and~\ref{tab:geometry_shape}).
+\paragraph{Do intermediate strengths predict lower NLL across methods?}
+Our primary coefficient measure is \(\overline{|\epsilon|}\), the reach-weighted mean absolute coefficient. Taking absolute values before averaging prevents coefficients of opposite signs from cancelling. We repeat the analysis with \(\bar\epsilon\) to assess how retaining the sign changes the association with NLL. A negative gate reverses the current proposal and need not undo an earlier update.
+
+The same coefficient can produce different updates because the raw proposal depends on the layer and its input (Eq.~\eqref{eq:scale}). We therefore examine \(S\) and \(S_\theta\) separately. At each depth, we ask whether NLL falls at lower values of each predictor and rises at higher values. We also check for an interior minimum in a quadratic fit (Appendix~\ref{app:strength_geometry}, Tables~\ref{tab:geometry_runs} and~\ref{tab:geometry_shape}).
 
 For passes \(j\geq3\), \(q_jr_j\) and \(q_j\theta_j\) have the same rank correlation with \(C_j\) (0.780, Table~\ref{tab:pass_importance}). Averaging over passes can hide which refinements matter most. At \(K=6\), disabling pass two hurts prediction more than disabling passes four and five together at nearly identical retained depth. At \(K=3\), pass three gains importance over training while its reach stays close to one third (Section~\ref{sec:effective_depth}). Together, these observations suggest that a model can limit average representation shift while retaining individual refinements that improve prediction.
 
@@ -1226,59 +1228,76 @@ We use the signed scalar recorded after step 512. A small \(d_{\rm gate}\) means
 \end{table}
 
 \clearpage
-\subsection{Update magnitude and angle across training runs}
+\subsection{Reach-weighted coefficients and representation changes}
 \label{app:strength_geometry}
-A fixed coefficient determines the fraction of a proposal applied at a layer. The measured change also depends on the proposal, the input state and which tokens reach the layer. To examine the changes that the models actually make, we relate step-512 NLL to each of \(S\) and \(S_\theta\) separately. We use one observation per training run, taking the median of each measure over the same 43 reporting intervals as in Section~\ref{sec:utilization}. We analyze each depth separately because the number of layers per pass changes with \(K\).
+We weight each step-512 coefficient by the fraction \(q_j\) of tokens reaching its pass during updates 511--512. For \(B\) shared layers and \(\sum_{j=2}^K q_j>0\), the means over extra visits are
+\begin{equation}
+ \bar\epsilon =
+ \frac{\sum_{j=2}^{K}q_j\sum_{\ell=1}^{B}\epsilon_{\ell,j}}
+      {B\sum_{j=2}^{K}q_j},
+ \qquad
+ \overline{|\epsilon|} =
+ \frac{\sum_{j=2}^{K}q_j\sum_{\ell=1}^{B}|\epsilon_{\ell,j}|}
+      {B\sum_{j=2}^{K}q_j}.
+ \label{eq:weighted_gates}
+\end{equation}
+A shared gate counts once per layer that uses it. A constant \(a\) gives \(a\) and \(|a|\) regardless of reach. For Globally shared ReZero, \(a=\gamma_{512}\) at this step. When \(\overline{|\epsilon|}>0\), negative gates contribute a fraction \((1-\bar\epsilon/\overline{|\epsilon|})/2\) of the weighted absolute coefficient mass.
 
 \begin{table}[!ht]
 \centering
-\caption{Inputs to the comparison across update rules. All six methods use the direct exit. \(S\) is expressed as a percentage of input RMS and \(S_\theta\) in degrees. NLLs come from Tables~\ref{tab:short} and~\ref{tab:global}. Dashes mark pending runs.}
+\caption{Direct-exit comparisons at step 512. Table~\ref{tab:synthesis} gives the corresponding \(K=6\) values. \(S\) (\%) and \(S_\theta\) (degrees) are medians over 43 intervals. N/A marks unavailable measurements and dashes mark pending results.}
 \label{tab:geometry_runs}
-\small
-\setlength{\tabcolsep}{2pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrrr@{}}
+\footnotesize
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l*{10}{r}@{}}
 \toprule
- & \multicolumn{3}{c}{\(K=3\)} & \multicolumn{3}{c}{\(K=4\)} & \multicolumn{3}{c}{\(K=6\)}\\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
-Method & \(S\) & \(S_\theta\) & NLL \(\downarrow\) & \(S\) & \(S_\theta\) & NLL \(\downarrow\) & \(S\) & \(S_\theta\) & NLL \(\downarrow\)\\
+ & \multicolumn{5}{c}{\(K=3\)} & \multicolumn{5}{c}{\(K=4\)}\\
+\cmidrule(lr){2-6}\cmidrule(l){7-11}
+Method & \(\bar\epsilon\) & \(\overline{|\epsilon|}\) & \(S\) & \(S_\theta\) & NLL \(\downarrow\) & \(\bar\epsilon\) & \(\overline{|\epsilon|}\) & \(S\) & \(S_\theta\) & NLL \(\downarrow\)\\
 \midrule
-Uniform & 3.05 & 1.48 & 4.2584 & 2.19 & 0.96 & 4.1557 & 2.07 & 0.86 & 4.1452\\
-Power law & 3.46 & 1.65 & 4.2165 & 2.43 & 1.06 & 4.1289 & 2.27 & 0.96 & 4.0864\\
-Layer-and-recursion-specific ReZero & 0.47 & 0.25 & 4.0526 & 0.61 & 0.31 & 4.0140 & 1.31 & 0.58 & 4.0113\\
-Recursion-specific ReZero & 0.51 & 0.28 & 4.0741 & 0.53 & 0.26 & 4.0079 & 0.71 & 0.31 & 4.0127\\
+Token-choice MoR (direct exit) & 1.0000 & 1.0000 & N/A & N/A & 4.2990 & 1.0000 & 1.0000 & N/A & N/A & 4.1942\\
+Uniform & 0.5000 & 0.5000 & 3.05 & 1.48 & 4.2584 & 0.3333 & 0.3333 & 2.19 & 0.96 & 4.1557\\
+Power law & 0.5349 & 0.5349 & 3.46 & 1.65 & 4.2165 & 0.3716 & 0.3716 & 2.43 & 1.06 & 4.1289\\
+Layer-and-recursion-specific ReZero & 0.0620 & 0.1320 & 0.47 & 0.25 & 4.0526 & 0.0845 & 0.1483 & 0.61 & 0.31 & 4.0140\\
+Recursion-specific ReZero & 0.1644 & 0.1644 & 0.51 & 0.28 & 4.0741 & 0.1835 & 0.1856 & 0.53 & 0.26 & 4.0079\\
 \midrule
-Fixed coefficient \(0.05\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-Globally shared ReZero & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+Fixed coefficient \(0.05\) & 0.0500 & 0.0500 & \pendingresult & \pendingresult & \pendingresult & 0.0500 & 0.0500 & \pendingresult & \pendingresult & \pendingresult\\
+Globally shared ReZero & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
 \bottomrule
 \end{tabular*}
 \end{table}
 
 \paragraph{Slopes on either side of the median.}
-A single correlation can obscure a reversal in direction. Following the sign-change criterion of \citet{simonsohn2018two}, we summarize the lower and upper parts of the observed range with separate slopes. For \(x=S\) or \(S_\theta\), we sort the six runs by unrounded \(x\) and fit a line with an intercept to the three smallest values and another to the three largest. The split uses no NLL information. For either group \(G\), with means \(\bar x_G\) and \(\bar L_G\) and run-level NLL \(L_i\), the slope is
-\[
- b_G=\frac{\sum_{i\in G}(x_i-\bar x_G)(L_i-\bar L_G)}
-               {\sum_{i\in G}(x_i-\bar x_G)^2}.
-\]
-We look for \(b_-<0\) in the lower group and \(b_+>0\) in the upper group. We leave the comparison undefined if the middle two values tie or either group has no variation in \(x\).
+At each \(K\), we will use seven runs for the coefficient means and six for \(S\) and \(S_\theta\), which are unavailable for the full-strength baseline. Each run contributes one point per available predictor \(x\).
+
+We regress NLL on the three lowest and three highest unrounded \(x\) values separately, fitting each line by least squares with an intercept. We check for \(b_-<0\) below the median and \(b_+>0\) above it~\citep{simonsohn2018two}. We omit the slope comparison if a tie crosses a group boundary or either group has constant \(x\).
 
 \paragraph{Quadratic check.}
-As a separate check, we fit \(f(x)=c_0+c_1(x-\bar x)+c_2(x-\bar x)^2\) to all six points, where \(\bar x\) is the overall mean at this depth. A convex curve can be monotone over the observed range. We therefore check \(f'(x_{\min})<0<f'(x_{\max})\)~\citep{lind2010with}. When both conditions hold, we report the fitted minimum \(x^\star=\bar x-c_1/(2c_2)\). We treat both descriptions as exploratory. Three runs per side provide little information about curvature, and each method changes how updates are distributed across passes.
+We fit \(f(x)=c_0+c_1 x+c_2 x^2\) to all six or seven observations. We report \(x^\star=-c_1/(2c_2)\) only if \(f'(x_{\min})<0<f'(x_{\max})\)~\citep{lind2010with}. These exploratory fits cannot identify an optimal fixed coefficient because gates and routing evolve together.
 
 \begin{table}[!ht]
 \centering
-\caption{Planned summaries of the association between measured update strength and FineWeb NLL. Slopes are in nats per percentage point for \(S\) and nats per degree for \(S_\theta\). Dashes mark pending estimates. We will mark absent interior minima or undefined fits as n/a.}
+\caption{U-shape analysis of FineWeb NLL. Slopes are in nats per unit of \(x\). Dashes mark pending estimates.}
 \label{tab:geometry_shape}
-\small
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ccrrrrr@{}}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ccrrrrrr@{}}
 \toprule
-\(K\) & Measure \(x\) & \(b_-\) & \(b_+\) & \(f'(x_{\min})\) & \(f'(x_{\max})\) & \(x^\star\)\\
+\(K\) & Predictor \(x\) & Planned runs & \(b_-\) & \(b_+\) & \(f'(x_{\min})\) & \(f'(x_{\max})\) & \(x^\star\)\\
 \midrule
-3 & \(S\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-  & \(S_\theta\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-4 & \(S\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-  & \(S_\theta\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-6 & \(S\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-  & \(S_\theta\) & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+3 & \(\overline{|\epsilon|}\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+ & \(\bar\epsilon\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+ & \(S\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+ & \(S_\theta\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+\midrule
+4 & \(\overline{|\epsilon|}\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+ & \(\bar\epsilon\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+ & \(S\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+ & \(S_\theta\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+\midrule
+6 & \(\overline{|\epsilon|}\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+ & \(\bar\epsilon\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+ & \(S\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+ & \(S_\theta\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
 \bottomrule
 \end{tabular*}
 \end{table}
