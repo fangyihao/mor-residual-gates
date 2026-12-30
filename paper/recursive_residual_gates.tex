@@ -217,7 +217,7 @@ Maximum \(K\) & Virtual depth & Body layers \(B\) & Gates \( \alpha_{\ell,j} \) 
 \end{table}
 
 \paragraph{Baselines and controls.}
-Token-choice MoR applies each layer at full strength. Uniform scaling divides a unit coefficient mass equally among the \(K-1\) extra passes. Normalized power-law scaling assigns weights proportional to \(1/j\) over those passes (Appendix~\ref{app:fixed_recursive_scaling}). In Table~\ref{tab:short}, the four scaling methods use the direct exit and Token-choice MoR uses the weighted exit (Appendix~\ref{app:routing}). Sections~\ref{sec:exit_ablation} and~\ref{sec:init_ablation} add six controls each to isolate exit rules and gate initialization. Section~\ref{sec:synthesis} proposes six further runs comparing a fixed coefficient of \(0.05\) with Globally shared ReZero at the same three depths.
+Token-choice MoR applies each layer at full strength. Uniform scaling divides a unit coefficient mass equally among the \(K-1\) extra passes. Normalized power-law scaling assigns weights proportional to \(1/j\) over those passes (Appendix~\ref{app:fixed_recursive_scaling}). In Table~\ref{tab:short}, the four scaling methods use the direct exit and Token-choice MoR uses the weighted exit (Appendix~\ref{app:routing}). Sections~\ref{sec:exit_ablation} and~\ref{sec:init_ablation} add six controls each to isolate exit rules and gate initialization. Section~\ref{sec:synthesis} proposes six further runs comparing a fixed coefficient of \(0.01\) with Globally shared ReZero at the same three depths.
 
 \paragraph{Training budgets.}
 Each update uses 1,024 sequences of 2,048 tokens. We evaluate the 15 runs in Table~\ref{tab:short} and 12 additional controls at step 512 (1,073,741,824 tokens) and both main runs again at step 14,161 (29,697,769,472 tokens). We account for differences in executed work separately (Appendix~\ref{app:work}). Short runs retain the original learning-rate schedule. We report paired differences for one seed (Appendix~\ref{app:evaluation}).
@@ -608,7 +608,7 @@ Power law & 3.500 & 0.2359 & 0.2359 & 2.27 & 0.96 & 4.0864\\
 Layer-and-recursion-specific ReZero & 3.502 & 0.0757 & 0.1681 & 1.31 & 0.58 & \textbf{4.0113}\\
 Recursion-specific ReZero & 3.500 & 0.1496 & 0.1546 & 0.71 & 0.31 & 4.0127\\
 \midrule
-Fixed coefficient \(0.05\) & \pendingresult & 0.0500 & 0.0500 & \pendingresult & \pendingresult & \pendingresult\\
+Fixed coefficient \(0.01\) & \pendingresult & 0.0100 & 0.0100 & \pendingresult & \pendingresult & \pendingresult\\
 Globally shared ReZero & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
 \bottomrule
 \end{tabular*}
@@ -619,7 +619,7 @@ With direct exits, Layer-and-recursion-specific ReZero and Recursion-specific Re
 The two ReZero variants have similar mean absolute coefficients (0.1681 and 0.1546), but their signed means differ substantially (0.0757 and 0.1496). Negative gates (Figure~\ref{fig:deep}) account for 27.5\% of the reach-weighted absolute coefficient mass in Layer-and-recursion-specific ReZero and 1.6\% in Recursion-specific ReZero.
 
 \paragraph{How much refinement is useful?}
-Weak updates may leave a prediction unchanged, while strong updates may disrupt useful features. If both effects matter, NLL could be lowest at an intermediate strength. We test this hypothesis by training separate models with \(\epsilon_{\ell,j}=a\) at every layer and every extra pass. At each \(K\), the new \(a=0.05\) control applies 5\% of each proposed update. We reuse uniform scaling for the middle value \(a=u_K=1/(K-1)\) and Token-choice MoR with the direct exit for \(a=1\) (Tables~\ref{tab:short} and~\ref{tab:exit_ablation}). All three preserve the first pass and use the direct exit. The router and shared layers can adapt to each coefficient throughout training.
+Weak updates may leave a prediction unchanged, while strong updates may disrupt useful features. If both effects matter, NLL could be lowest at an intermediate strength. We test this hypothesis by training separate models with \(\epsilon_{\ell,j}=a\) at every layer and every extra pass. At each \(K\), the new \(a=0.01\) control applies 1\% of each proposed update. We reuse uniform scaling for the middle value \(a=u_K=1/(K-1)\) and Token-choice MoR with the direct exit for \(a=1\) (Tables~\ref{tab:short} and~\ref{tab:exit_ablation}). All three preserve the first pass and use the direct exit. The router and shared layers can adapt to each coefficient throughout training.
 
 \begin{table}[!ht]
 \centering
@@ -630,7 +630,7 @@ Weak updates may leave a prediction unchanged, while strong updates may disrupt 
 \toprule
 & & \multicolumn{3}{c}{Fixed throughout training} & \multicolumn{2}{c}{Globally shared ReZero}\\
 \cmidrule(lr){3-5}\cmidrule(l){6-7}
-\(K\) & \(u_K\) & \(L_K(0.05)\downarrow\) & \(L_K(u_K)\downarrow\) & \(L_K(1)\downarrow\) & \(\gamma_{512}\) & NLL \(\downarrow\)\\
+\(K\) & \(u_K\) & \(L_K(0.01)\downarrow\) & \(L_K(u_K)\downarrow\) & \(L_K(1)\downarrow\) & \(\gamma_{512}\) & NLL \(\downarrow\)\\
 \midrule
 3 & \(1/2\) & \pendingresult & 4.2584 & 4.2990 & \pendingresult & \pendingresult\\
 4 & \(1/3\) & \pendingresult & 4.1557 & 4.1942 & \pendingresult & \pendingresult\\
@@ -639,9 +639,9 @@ Weak updates may leave a prediction unchanged, while strong updates may disrupt 
 \end{tabular*}
 \end{table}
 
-The middle coefficient gives lower NLL than full strength at all three depths (Table~\ref{tab:global}). At \(K=6\), reducing \(a\) from \(1\) to \(0.2\) lowers NLL from 4.5245 to 4.1452. The new control tests whether a further decrease to \(0.05\) raises NLL. For each \(K\), we define two contrasts
+The middle coefficient gives lower NLL than full strength at all three depths (Table~\ref{tab:global}). At \(K=6\), reducing \(a\) from \(1\) to \(0.2\) lowers NLL from 4.5245 to 4.1452. The new control tests whether a further decrease to \(0.01\) raises NLL. For each \(K\), we define two contrasts
 \begin{equation}
- D_{\rm low}=L_K(0.05)-L_K(u_K),\qquad
+ D_{\rm low}=L_K(0.01)-L_K(u_K),\qquad
  D_{\rm high}=L_K(1)-L_K(u_K).
  \label{eq:fixed_contrasts}
 \end{equation}
@@ -1186,7 +1186,7 @@ We apply Eq.~\eqref{eq:effective_depth} to unrounded means. The 95\% intervals i
 \subsection{Comparing three fixed coefficients}
 At each \(K\), we compare three models, each trained with a different constant \(a\) on all extra visits (Table~\ref{tab:global}). We keep the exit rule, training data order, optimizer settings and input-token budget fixed. Routes can differ as the models learn. We exclude the weighted-exit baseline because changing the exit also changes prediction (Section~\ref{sec:exit_ablation}).
 
-The two contrasts in Eq.~\eqref{eq:fixed_contrasts} compare each endpoint with the same middle setting. A positive \(D_{\rm low}\) means that NLL falls as \(a\) increases from \(0.05\) to \(u_K\). A positive \(D_{\rm high}\) means that NLL rises as \(a\) increases from \(u_K\) to \(1\). We test the following pair of hypotheses~\citep{lind2010with,berger1982multiparameter}
+The two contrasts in Eq.~\eqref{eq:fixed_contrasts} compare each endpoint with the same middle setting. A positive \(D_{\rm low}\) means that NLL falls as \(a\) increases from \(0.01\) to \(u_K\). A positive \(D_{\rm high}\) means that NLL rises as \(a\) increases from \(u_K\) to \(1\). We test the following pair of hypotheses~\citep{lind2010with,berger1982multiparameter}
 \begin{equation}
  H_0:\ D_{\rm low}\leq 0\ \text{or}\ D_{\rm high}\leq 0
  \qquad\text{versus}\qquad
@@ -1204,10 +1204,10 @@ For either contrast \(D\), let \(\widehat D\) denote the observed difference and
 The intersection--union test uses the larger of the two one-sided \(p\)-values~\citep{berger1982multiparameter}. We adjust across the three depths by reporting \(p_{\rm adj}=\min\{1,3\max(p_{\rm low},p_{\rm high})\}\)~\citep{bland1995multiple}. We require \(p_{\rm adj}<0.05\) and positive estimates for both contrasts. Because the middle and upper losses were already available when we designed the comparison, we treat this analysis as exploratory.
 
 \subsection{Agreement between learned and fixed coefficients}
-Globally shared ReZero learns its scalar from training gradients without access to the fixed models' evaluation scores. At each depth, let \(\mathcal A_K^\star\) contain the values of \(a\in\{0.05,u_K,1\}\) with the lowest \(L_K(a)\). Let \(L_K^{\rm global}\) denote the NLL of Globally shared ReZero. We report
+Globally shared ReZero learns its scalar from training gradients without access to the fixed models' evaluation scores. At each depth, let \(\mathcal A_K^\star\) contain the values of \(a\in\{0.01,u_K,1\}\) with the lowest \(L_K(a)\). Let \(L_K^{\rm global}\) denote the NLL of Globally shared ReZero. We report
 \[
  d_{\rm gate}=\min_{a\in\mathcal A_K^\star}|\gamma_{512}-a|,
- \qquad D_{\rm gate}=L_K^{\rm global}-\min_{a\in\{0.05,u_K,1\}}L_K(a).
+ \qquad D_{\rm gate}=L_K^{\rm global}-\min_{a\in\{0.01,u_K,1\}}L_K(a).
 \]
 We use the signed scalar recorded after step 512. A small \(d_{\rm gate}\) means the gate ends close to a best fixed value. A negative \(D_{\rm gate}\) favors learning the coefficient. These comparisons are descriptive because we select and report the best fixed setting on the same test sequences.
 
@@ -1261,7 +1261,7 @@ Power law & 0.5349 & 0.5349 & 3.46 & 1.65 & 4.2165 & 0.3716 & 0.3716 & 2.43 & 1.
 Layer-and-recursion-specific ReZero & 0.0620 & 0.1320 & 0.47 & 0.25 & 4.0526 & 0.0845 & 0.1483 & 0.61 & 0.31 & 4.0140\\
 Recursion-specific ReZero & 0.1644 & 0.1644 & 0.51 & 0.28 & 4.0741 & 0.1835 & 0.1856 & 0.53 & 0.26 & 4.0079\\
 \midrule
-Fixed coefficient \(0.05\) & 0.0500 & 0.0500 & \pendingresult & \pendingresult & \pendingresult & 0.0500 & 0.0500 & \pendingresult & \pendingresult & \pendingresult\\
+Fixed coefficient \(0.01\) & 0.0100 & 0.0100 & \pendingresult & \pendingresult & \pendingresult & 0.0100 & 0.0100 & \pendingresult & \pendingresult & \pendingresult\\
 Globally shared ReZero & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
 \bottomrule
 \end{tabular*}

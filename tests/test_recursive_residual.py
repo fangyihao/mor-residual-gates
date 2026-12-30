@@ -32,7 +32,7 @@ def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, shar
     else:
         cfg.recursive.residual.mode = mode
         if mode == "fixed":
-            cfg.recursive.residual.coefficient = 0.05
+            cfg.recursive.residual.coefficient = 0.01
         if gate_init is not None:
             cfg.recursive.residual.gate_init = gate_init
     cfg.mor.enable = router is not None
@@ -121,7 +121,7 @@ def test_whole_block_equation(mode):
     torch.manual_seed(543)
     x = torch.randn(2, 6, 16)
     positions = model.model.rotary_emb(x, torch.arange(6)[None])
-    scales = stage_scales(mode, 3, coefficient=0.05)
+    scales = stage_scales(mode, 3, coefficient=0.01)
     for i in range(3):
         layer = model.model.layers[i]
         raw = deepcopy(layer)
@@ -395,7 +395,7 @@ def test_global_and_fixed_with_token_choice(k):
     gate, = gates(shared)
     assert gate.item() == 0.0
     assert not gates(fixed)
-    for model, expected in [(shared, gate), (fixed, 0.05)]:
+    for model, expected in [(shared, gate), (fixed, 0.01)]:
         layers = [layer for layer in model.modules() if isinstance(layer, LlamaDecoderLayer)]
         assert len(layers) == 2 * k + 2
         for i, layer in enumerate(layers):
@@ -406,7 +406,7 @@ def test_global_and_fixed_with_token_choice(k):
             else:
                 assert layer.recursive_gate == expected
     with torch.no_grad():
-        gate.fill_(0.05)
+        gate.fill_(0.01)
         ids = torch.arange(24).view(3, 8)
         torch.testing.assert_close(shared.eval()(ids).logits, fixed.eval()(ids).logits)
 
@@ -509,7 +509,7 @@ def test_token_choice_log_per_layer(tmp_path, mode, detailed):
     if mode == "fixed":
         assert not any(key.startswith("gate/") for key in row)
         assert {key: row[key] for key in row if key.startswith("epsilon/")} == {
-            "epsilon/stage_2": 0.05, "epsilon/stage_3": 0.05}
+            "epsilon/stage_2": 0.01, "epsilon/stage_3": 0.01}
     assert not (tmp_path / "training.log").exists()
     for layer, exits in enumerate(([0, 0, 32], [24, 4, 4])):
         for j, count in enumerate(exits, 1):

@@ -26,7 +26,7 @@ EXIT_ABLATIONS = {
 }
 GLOBAL_ABLATIONS = {
     "rezero_global": ("recursive.residual.mode=rezero_global", "++mor.token.exit_rule=direct"),
-    "fixed_005": ("recursive.residual.mode=fixed", "++recursive.residual.coefficient=0.05",
+    "fixed_001": ("recursive.residual.mode=fixed", "++recursive.residual.coefficient=0.01",
                   "++mor.token.exit_rule=direct"),
 }
 PAPER_PRESETS = {2: "paper_mor_k2", 3: "paper_mor", 4: "paper_mor_k4", 6: "paper_mor_k6"}
@@ -242,7 +242,7 @@ def main():
     controls.add_argument("--init-ablations", action="store_const", const=PAPER_METHODS, default=(),
                           help="start both ReZero variants at one (K=3,4,6, seed 1234, 512 steps)")
     controls.add_argument("--global-ablations", action="store_true",
-                          help="compare globally shared ReZero and fixed 0.05 (K=3,4,6, seed 1234, 512 steps)")
+                          help="compare globally shared ReZero and fixed 0.01 (K=3,4,6, seed 1234, 512 steps)")
     parser.add_argument("--full-budget-control", choices=(*MODES[1:], "none"),
                         help="control to continue alongside rezero (default rezero_stage in a shorter suite)")
     parser.add_argument("--auto-resume", action=argparse.BooleanOptionalAction, default=None,
@@ -260,7 +260,7 @@ def main():
     elif args.init_ablations:
         panel = "init1_both"
     elif args.global_ablations:
-        panel = "global"
+        panel = "global_fixed_001"
     if panel:
         args.paper_comparison = args.ablations_only = True
     if args.ablations_only and args.ablation_steps is None:
