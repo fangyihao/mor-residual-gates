@@ -1,10 +1,10 @@
 # MoR Residual Gates
 
-Research code for *Beyond Recursion Depth: Understanding and Learning Update Strength in Token-Routed Recursive Transformers*, built on the [original MoR implementation by Bae et al.](https://github.com/raymin0223/mixture_of_recursions).
+Research code for [*Beyond Recursion Depth: Understanding and Learning Update Strength in Token-Routed Recursive Transformers*](https://arxiv.org/pdf/2612.32628), built on the [original MoR implementation by Bae et al.](https://github.com/raymin0223/mixture_of_recursions).
 
 Token-choice routing is the default for the main study and all ablations. The main study compares layer-specific and stage-shared ReZero gates at $K=3$. The standard short ablations compare both gate designs, two fixed schedules, and Token-choice MoR at $K=3,4,6$. A separate [global comparison](#compare-globally-shared-rezero-with-a-fixed-coefficient) tests one learned scalar against a constant 0.01 at the same depths.
 
-[LaTeX manuscript](paper/acl_latex.tex) · [Run the paper experiments](#compare-rezero-with-the-published-mor-result)
+[arXiv:2612.32628](https://arxiv.org/abs/2612.32628) · [BibTeX](#citation) · [LaTeX manuscript](paper/acl_latex.tex) · [Run the paper experiments](#compare-rezero-with-the-published-mor-result)
 
 ## Learnable ReZero-style recursive residual gates
 
@@ -436,6 +436,22 @@ export NODE_RANK=0  # use 1 on the second host
 bash scripts/run_npu.sh train 0,1,2,3,4,5,6,7 name=ascend_rezero_16npu
 ```
 
+## Citation
+
+If you use the recursive residual gates or the experiments in this repository, please cite [our paper](https://arxiv.org/abs/2612.32628).
+
+```bibtex
+@misc{fang2026beyondrecursiondepth,
+  title         = {{Beyond Recursion Depth: Understanding and Learning Update Strength in Token-Routed Recursive Transformers}},
+  author        = {Yihao Fang and Boxing Chen},
+  year          = {2026},
+  eprint        = {2612.32628},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2612.32628}
+}
+```
+
 ## Original Mixture-of-Recursions paper (NeurIPS 2025)
 
 <a href="https://arxiv.org/abs/2507.10524"><img src="https://img.shields.io/badge/Paper-arXiv:2507.10524-Green"></a>
@@ -638,7 +654,7 @@ Additionally, you can find a script to explore the routing behavior of the exper
 
 ## 🙏 BibTeX
 
-If you find our work useful, please cite it as:
+If you use the original Mixture-of-Recursions architecture, please also cite Bae et al. (2025).
 
 ```
 @misc{bae2025mixtureofrecursionslearningdynamicrecursive,
