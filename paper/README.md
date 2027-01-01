@@ -17,11 +17,11 @@ The fixed 0.01 and globally shared gate runs are planned. Their unmeasured resul
 
 ## Reproduce figures and statistics
 
-The scripts read seed 1234 from the [experiment logs](logs/) to reproduce the figures and statistics below without model checkpoints or retraining. The training logs for the later exit-rule and initialization controls are outside this collection.
+The scripts read seed 1234 from the [experiment logs](logs/) to reproduce the figures and statistics below without model checkpoints or retraining.
 
 | Directory | Contents |
 | --- | --- |
-| [Training logs](logs/pretrain/) | 45 runs across seeds 1234, 2345 and 3456. Each seed has 15 runs through step 512, including two that continue through step 14,161. |
+| [Training logs](logs/pretrain/) | 81 runs across seeds 1234, 2345 and 3456. Each seed has 15 main and ablation runs, six exit-rule controls and six initialization controls. All reach step 512, and two runs per seed continue through step 14,161. |
 | [Evaluation results](logs/eval/) | 38 files covering FineWeb and downstream evaluation at steps 512 and 14,161 for seeds 1234, 2345 and 3456, plus step-512 exit-rule and initialization controls for seed 1234. |
 | [Gate interventions](logs/gate_skips/) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
 
