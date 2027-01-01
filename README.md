@@ -232,13 +232,12 @@ The short-run CSV reports paired FineWeb NLL differences. The full-budget report
 latexmk -cd -pdf paper/acl_latex.tex
 ```
 
-**Reproduce the paper results.** The [original experiment logs](paper/logs/) include all 15 training runs, the FineWeb and downstream evaluation results, and eight gate-intervention reports for seed 1234. See the [reproduction commands](paper/README.md#reproduce-figures-and-statistics) to regenerate all ten figures and the reported statistics from these archives.
+**Reproduce the paper results.** The analysis scripts read the [seed-1234 logs](paper/logs/) directly, including both parts of the largest training log. Run them without arguments to use the 15 training runs, FineWeb and downstream results, and eight gate-intervention reports in this repository. See the [reproduction commands](paper/README.md#reproduce-figures-and-statistics) for all ten figures and the reported statistics.
 
-To analyze your own training logs, create an archive from the default results directory. Include the step-512 records for all 15 runs and both complete trajectories through step 14,161.
+To plot your own seed-1234 training runs, pass the results directory. Include the step-512 records for all 15 runs and both complete trajectories through step 14,161.
 
 ```bash
-(cd results && zip ../training-logs.zip pretrain/paper_mor_token_k{3,4,6}_*_seed1234/training_metrics.jsonl)
-python paper/plot_gate_results.py training-logs.zip
+python paper/plot_gate_results.py results/
 latexmk -cd -pdf paper/acl_latex.tex
 ```
 

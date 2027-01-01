@@ -4,39 +4,41 @@ from itertools import combinations
 import json
 from math import isclose
 from pathlib import Path
-from zipfile import ZipFile
 
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+
+from experiment_logs import INTERVENTIONS
 
 GATES = {"rezero": "Layer-and-recursion-specific ReZero", "rezero_stage": "Recursion-specific ReZero"}
 BUDGETS = [(512, 3), (512, 4), (512, 6), (14161, 3)]
 TOLERANCES = (0.001, 0.005, 0.010, 0.020)
 
 
-def load_reports(archive):
+def load_reports(directory):
     reports = {}
     fingerprints = set()
-    with ZipFile(archive) as z:
-        for path in z.namelist():
-            if not path.endswith(("_seed1234.step-512.all.n500.json", "_seed1234.step-14161.all.n500.json")):
-                continue
-            data = json.loads(z.read(path))
-            key = data["step"], data["k"], data["method"]
-            if key in reports or (data["seed"], data["packed_sequences"], data["sequence_length"]) != (1234, 500, 2048):
-                raise ValueError(f"Unexpected report: {path}")
-            fingerprints.add(data["input_ids_sha256"])
-            rows = {tuple(r["skipped"]): r for r in data["results"]}
-            k = data["k"]
-            expected = {m for n in range(k) for m in combinations(range(2, k + 1), n)}
-            if set(rows) != expected or len(data["results"]) != len(expected):
-                raise ValueError(f"Missing or repeated intervention: {path}")
-            for mask, row in rows.items():
-                depth = sum(q for j, q in enumerate(data["reach"], 1) if j not in mask)
-                change = row["nll"] - rows[()]["nll"]
-                if not (isclose(depth, row["retained_depth"]) and isclose(change, row["delta_nll"], abs_tol=1e-10)):
-                    raise ValueError(f"Inconsistent depth or NLL: {path}, {mask}")
-            reports[key] = rows
+    if (directory / "gate_skips").is_dir():
+        directory = directory / "gate_skips"
+    for path in sorted(directory.glob("*_seed1234.step-*.all.n500.json")):
+        if not path.name.endswith(("_seed1234.step-512.all.n500.json", "_seed1234.step-14161.all.n500.json")):
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        key = data["step"], data["k"], data["method"]
+        if key in reports or (data["seed"], data["packed_sequences"], data["sequence_length"]) != (1234, 500, 2048):
+            raise ValueError(f"Unexpected report: {path}")
+        fingerprints.add(data["input_ids_sha256"])
+        rows = {tuple(r["skipped"]): r for r in data["results"]}
+        k = data["k"]
+        expected = {m for n in range(k) for m in combinations(range(2, k + 1), n)}
+        if set(rows) != expected or len(data["results"]) != len(expected):
+            raise ValueError(f"Missing or repeated intervention: {path}")
+        for mask, row in rows.items():
+            depth = sum(q for j, q in enumerate(data["reach"], 1) if j not in mask)
+            change = row["nll"] - rows[()]["nll"]
+            if not (isclose(depth, row["retained_depth"]) and isclose(change, row["delta_nll"], abs_tol=1e-10)):
+                raise ValueError(f"Inconsistent depth or NLL: {path}, {mask}")
+        reports[key] = rows
     if len(fingerprints) != 1 or set(reports) != {(s, k, m) for s, k in BUDGETS for m in GATES}:
         raise ValueError("Expected the eight paper checkpoints on the same packed sequences")
     return reports
@@ -87,8 +89,9 @@ def plot(reports, path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=Path)
+    parser.add_argument("interventions", type=Path, nargs="?", default=INTERVENTIONS,
+                        help="Gate intervention results directory")
     args = parser.parse_args()
-    reports = load_reports(args.archive)
+    reports = load_reports(args.interventions)
     summarize(reports)
     plot(reports, Path(__file__).parent / "figures" / "effective_depth.pdf")

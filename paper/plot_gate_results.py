@@ -1,22 +1,20 @@
-"""Rebuild all manuscript figures from the training_metrics.jsonl ZIP (seed 1234)."""
+"""Rebuild the training figures from the seed-1234 run directories."""
 import argparse
-import json
 from pathlib import Path
-from zipfile import ZipFile
 
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
+from experiment_logs import TRAINING, training_rows
 
-def trajectory(archive, method):
-    name = f"pretrain/paper_mor_token_k3_{method}_seed1234/training_metrics.jsonl"
-    with archive.open(name) as stream:
-        rows = [r for r in map(json.loads, stream) if "lm_loss" in r]
+
+def trajectory(runs, method):
+    rows = runs[3, method]
     steps = [r["step"] for r in rows]
     tokens = np.cumsum([r["input_tokens"] for r in rows])
-    if steps != sorted(set(steps)) or steps[-1] != 14161 or tokens[-1] != 29697769472:
-        raise ValueError(f"Expected the complete, ordered full-budget trajectory in {name}")
+    if not steps or steps != sorted(set(steps)) or steps[-1] != 14161 or tokens[-1] != 29697769472:
+        raise ValueError(f"Expected the complete, ordered full-budget trajectory for {method}, K=3")
     return tokens / 1e9, rows
 
 
@@ -25,7 +23,7 @@ def gate(row, stage, block=None):
     return row[key + ("0.stage_gate" if block is None else str(block)) + ".recursive_gate"]
 
 
-def ablations(archive, dest):
+def ablations(runs, dest):
     """Compare logged LM losses at the same update and depth, after warmup."""
     styles = [("uniform", "Uniform", "#58636e", ":"),
               ("power", "Power law", "#0c7167", "-."),
@@ -35,10 +33,7 @@ def ablations(archive, dest):
     fig.subplots_adjust(left=.105, right=.972, top=.68, bottom=.21, wspace=.29)
     for k, ax in zip((3, 4, 6), axes):
         def losses(method):
-            name = f"pretrain/paper_mor_token_k{k}_{method}_seed1234/training_metrics.jsonl"
-            with archive.open(name) as stream:
-                return {r["step"]: r["lm_loss"] for r in map(json.loads, stream)
-                        if "lm_loss" in r and 100 <= r["step"] <= 512}
+            return {r["step"]: r["lm_loss"] for r in runs[k, method] if 100 <= r["step"] <= 512}
 
         baseline = losses("original_mor")
         steps = sorted(baseline)
@@ -65,16 +60,13 @@ METHODS = {"original_mor": "Token-choice MoR", "uniform": "Uniform", "power": "P
            "rezero": "Layer-and-recursion-specific ReZero", "rezero_stage": "Recursion-specific ReZero"}
 
 
-def short_endpoints(archive):
+def short_endpoints(runs):
     rows = {}
     for k in (3, 4, 6):
         for method in METHODS:
-            name = f"pretrain/paper_mor_token_k{k}_{method}_seed1234/training_metrics.jsonl"
-            with archive.open(name) as stream:
-                row = next((r for r in map(json.loads, stream)
-                            if r["step"] == 512 and "lm_loss" in r), None)
+            row = next((r for r in runs[k, method] if r["step"] == 512), None)
             if row is None or row["input_tokens"] != 2 * 2097152:
-                raise ValueError(f"Expected the interval ending at step 512 in {name}")
+                raise ValueError(f"Expected the interval ending at step 512 for {method}, K={k}")
             rows[k, method] = row
     return rows
 
@@ -213,16 +205,14 @@ def full_diagnostics(rows):
     print("Final pass medians (raw, applied, relative %, degrees):", stats[-1].T.round(5))
 
 
-def routing_updates(archive, dest):
+def routing_updates(runs, dest):
     """Summarize the same 43 reporting intervals as the early loss curves."""
     profiles = {}
     for k in (3, 4, 6):
         for method in METHODS:
-            name = f"pretrain/paper_mor_token_k{k}_{method}_seed1234/training_metrics.jsonl"
-            with archive.open(name) as stream:
-                rows = [r for r in map(json.loads, stream) if "lm_loss" in r and 100 <= r["step"] <= 512]
+            rows = [r for r in runs[k, method] if 100 <= r["step"] <= 512]
             if [r["step"] for r in rows] != list(range(100, 511, 10)) + [512]:
-                raise ValueError(f"Unexpected reporting intervals in {name}")
+                raise ValueError(f"Unexpected reporting intervals for {method}, K={k}")
             branches = [f"router/model.layers.1/depth_{j}" for j in range(1, k + 1)]
             f = np.array([[r[b + "/exit_fraction"] for b in branches] for r in rows])
             q = np.array([[r[b + "/reach_fraction"] for b in branches] for r in rows])
@@ -233,7 +223,7 @@ def routing_updates(archive, dest):
             # Compute the median over reports separately for each metric.
             stats = np.array([layer_summary(r) for r in rows])
             if not np.isfinite(stats).all():
-                raise ValueError(f"Missing layer measurements in {name}")
+                raise ValueError(f"Missing layer measurements for {method}, K={k}")
             medians = np.median(stats, axis=0)
             reach = 100 * np.median(q, axis=0)
             for j, (raw, applied, relative, angle) in enumerate(medians.T, start=1):
@@ -284,11 +274,12 @@ def routing_updates(archive, dest):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("logs", type=Path)
+    parser.add_argument("logs", type=Path, nargs="?", default=TRAINING, help="Training results directory")
     args = parser.parse_args()
-    with ZipFile(args.logs) as archive:
-        x, layer = trajectory(archive, "rezero")
-        y, shared = trajectory(archive, "rezero_stage")
+    runs = {(k, method): list(training_rows(args.logs, method, k))
+            for k in (3, 4, 6) for method in METHODS}
+    x, layer = trajectory(runs, "rezero")
+    y, shared = trajectory(runs, "rezero_stage")
 
     plt.rcParams.update({"font.size": 9, "pdf.fonttype": 42, "axes.spines.top": False,
                          "axes.spines.right": False, "axes.labelcolor": "#243443",
@@ -340,10 +331,9 @@ def main():
     dest = Path(__file__).resolve().parent / "figures" / "gate_dynamics.pdf"
     dest.parent.mkdir(exist_ok=True)
     save(fig, dest)
-    with ZipFile(args.logs) as archive:
-        ablations(archive, dest.with_name("early_training.pdf"))
-        short = short_endpoints(archive)
-        routing_updates(archive, dest.with_name("routing_updates.pdf"))
+    ablations(runs, dest.with_name("early_training.pdf"))
+    short = short_endpoints(runs)
+    routing_updates(runs, dest.with_name("routing_updates.pdf"))
     full_diagnostics(layer)
     full_diagnostics(shared)
     exit_map(short, dest.with_name("exit_depths.pdf"))

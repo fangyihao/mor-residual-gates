@@ -1,7 +1,6 @@
 """Relate single-pass gate interventions to relative updates and input–output angles."""
 import argparse
 from pathlib import Path
-from zipfile import ZipFile
 
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
@@ -9,6 +8,7 @@ import numpy as np
 from scipy.stats import pearsonr, spearmanr
 
 from analyze_recursions import EARLY, read_rows, routing
+from experiment_logs import INTERVENTIONS, TRAINING
 from plot_effective_depth import BUDGETS, GATES, load_reports
 from plot_gate_results import layer_summary, save
 
@@ -17,38 +17,37 @@ def observations(training, interventions):
     """One row per extra pass. Updates are percentages, angles degrees, and reach a fraction."""
     reports = load_reports(interventions)
     values = []
-    with ZipFile(training) as archive:
-        for method in GATES:
-            for k in sorted({k for _, k in BUDGETS}):
-                logs = read_rows(archive, method, k)
-                reach = routing(logs)[0]
-                steps = [r["step"] for r in logs]
-                for step, depth in BUDGETS:
-                    if depth != k:
-                        continue
-                    i = steps.index(step)
-                    masks = reports[step, k, method]
-                    # Appendix E samples the first microbatch of the report.
-                    # Pair reach with both layer medians from the same interval.
-                    r, theta = layer_summary(logs[i])[2:]
-                    q = reach[i]
-                    if not np.isfinite([r, theta]).all() or not np.all((q >= 0) & (q <= 1 + 1e-10)):
-                        raise ValueError(f"Incomplete interval for {method}, K={k}, step={step}")
-                    if step == EARLY[-1]:
-                        # (intervals, measures, passes). Weight within each interval first.
-                        history = np.array([layer_summary(row)[2:] for row in logs[:i + 1]])
-                        mr, mt = np.median(history, axis=0)
-                        mqr, mqt = np.median(reach[:i + 1, None, :] * history, axis=0)
-                    else:
-                        mr = mqr = mt = mqt = np.full(k, np.nan)
-                    for j in range(2, k + 1):
-                        single = masks[(j,)]
-                        cost = single["nll"] - masks[()]["nll"]
-                        q_eval = masks[()]["retained_depth"] - single["retained_depth"]
-                        idx = j - 1
-                        values.append((step, method, k, j, cost, q[idx], r[idx], q[idx] * r[idx],
-                                       theta[idx], q[idx] * theta[idx], q_eval * r[idx], q_eval * theta[idx],
-                                       mr[idx], mqr[idx], mt[idx], mqt[idx]))
+    for method in GATES:
+        for k in sorted({k for _, k in BUDGETS}):
+            logs = read_rows(training, method, k)
+            reach = routing(logs)[0]
+            steps = [r["step"] for r in logs]
+            for step, depth in BUDGETS:
+                if depth != k:
+                    continue
+                i = steps.index(step)
+                masks = reports[step, k, method]
+                # Appendix E samples the first microbatch of the report.
+                # Pair reach with both layer medians from the same interval.
+                r, theta = layer_summary(logs[i])[2:]
+                q = reach[i]
+                if not np.isfinite([r, theta]).all() or not np.all((q >= 0) & (q <= 1 + 1e-10)):
+                    raise ValueError(f"Incomplete interval for {method}, K={k}, step={step}")
+                if step == EARLY[-1]:
+                    # (intervals, measures, passes). Weight within each interval first.
+                    history = np.array([layer_summary(row)[2:] for row in logs[:i + 1]])
+                    mr, mt = np.median(history, axis=0)
+                    mqr, mqt = np.median(reach[:i + 1, None, :] * history, axis=0)
+                else:
+                    mr = mqr = mt = mqt = np.full(k, np.nan)
+                for j in range(2, k + 1):
+                    single = masks[(j,)]
+                    cost = single["nll"] - masks[()]["nll"]
+                    q_eval = masks[()]["retained_depth"] - single["retained_depth"]
+                    idx = j - 1
+                    values.append((step, method, k, j, cost, q[idx], r[idx], q[idx] * r[idx],
+                                   theta[idx], q[idx] * theta[idx], q_eval * r[idx], q_eval * theta[idx],
+                                   mr[idx], mqr[idx], mt[idx], mqt[idx]))
     return np.rec.fromrecords(values, names=(
         "step,method,k,j,cost,q,r,qr,theta,qtheta,eval_qr,eval_qtheta,"
         "median_r,median_qr,median_theta,median_qtheta"))
@@ -112,8 +111,9 @@ def plot(data, path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("training", type=Path)
-    parser.add_argument("interventions", type=Path)
+    parser.add_argument("training", type=Path, nargs="?", default=TRAINING, help="Training results directory")
+    parser.add_argument("interventions", type=Path, nargs="?", default=INTERVENTIONS,
+                        help="Gate intervention results directory")
     args = parser.parse_args()
     data = observations(args.training, args.interventions)
     summarize(data)

@@ -17,24 +17,24 @@ The fixed 0.01 and globally shared gate runs are planned. Their unmeasured resul
 
 ## Reproduce figures and statistics
 
-The [logs directory](logs/) contains the seed-1234 results as individual files and ZIP archives. The scripts read the ZIP archives directly. They reproduce the figures and the statistics listed below without model checkpoints or retraining. The original archives omit the training logs of the later exit-rule and initialization controls.
+The scripts read the [seed-1234 logs](logs/) directly. You can reproduce the figures and statistics below without model checkpoints or retraining. The training logs for the later exit-rule and initialization controls are outside this collection.
 
-| Browse files | Download | Contents |
-| --- | --- | --- |
-| [Training logs](logs/mor-residual-gates-train-seed1234/pretrain/) | [ZIP](logs/mor-residual-gates-train-seed1234.zip) | 15 training logs under `pretrain/<run>/`. All runs include step 512. The two full runs continue through step 14,161. |
-| [Evaluation results](logs/mor-residual-gates-eval-seed1234/) | [ZIP](logs/mor-residual-gates-eval-seed1234.zip) | Nine evaluation files covering early and full-budget FineWeb scores, evaluation metadata and full-budget downstream results. |
-| [Gate interventions](logs/mor-residual-gates-skips-seed1234/gate_skips/) | [ZIP](logs/mor-residual-gates-skips-seed1234.zip) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
+| Directory | Contents |
+| --- | --- |
+| [Training logs](logs/mor-residual-gates-train-seed1234/pretrain/) | 15 runs under `pretrain/<run>/`. All include step 512. The two full runs continue through step 14,161. |
+| [Evaluation results](logs/mor-residual-gates-eval-seed1234/) | Nine files with the prefix `paper_mor_token_fineweb_seed1234` covering early and full-budget FineWeb scores, evaluation metadata and full-budget downstream results. |
+| [Gate interventions](logs/mor-residual-gates-skips-seed1234/gate_skips/) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
 
-The extracted [layer-and-recursion-specific ReZero log at K=3](logs/mor-residual-gates-train-seed1234/pretrain/paper_mor_token_k3_rezero_seed1234/) has two parts, split after step 7,000. To recover the original file, run `cat training_metrics.part-*.jsonl > training_metrics.jsonl` in that run's directory. The training ZIP contains the complete file, so the scripts below need no preparation.
+For [Layer-and-recursion-specific ReZero at K=3](logs/mor-residual-gates-train-seed1234/pretrain/paper_mor_token_k3_rezero_seed1234/), the scripts read `training_metrics.part-01.jsonl` through step 7,000 and then `training_metrics.part-02.jsonl` through step 14,161. No manual merge is needed. If a run has a complete `training_metrics.jsonl`, the scripts use that file alone.
 
 Run the following commands from the `paper/` directory.
 
 ```bash
 python -m pip install numpy matplotlib scipy
-python plot_gate_results.py logs/mor-residual-gates-train-seed1234.zip
-python analyze_recursions.py logs/mor-residual-gates-train-seed1234.zip logs/mor-residual-gates-eval-seed1234.zip
-python plot_effective_depth.py logs/mor-residual-gates-skips-seed1234.zip
-python plot_pass_importance.py logs/mor-residual-gates-train-seed1234.zip logs/mor-residual-gates-skips-seed1234.zip
+python plot_gate_results.py
+python analyze_recursions.py
+python plot_effective_depth.py
+python plot_pass_importance.py
 ```
 
 - `plot_gate_results.py` generates Figures 1, 2, 4–6, 8 and 9. For Table 11 in Appendix F.3, it prints one line per method, maximum depth K and pass j, including the ungated first pass (65 lines). Each line reports raw and applied RMS, relative update magnitude (%), input–output angle (degrees) and the fraction of tokens reaching the pass (%). The script computes ratios and angles from each layer's pooled RMS values, takes medians across layers within each report, then takes medians over the 43 reports. Reach is the median of the 43 reported fractions.
@@ -47,8 +47,13 @@ python plot_pass_importance.py logs/mor-residual-gates-train-seed1234.zip logs/m
 
 The scripts write PDFs in `figures/` and print the statistics used in the manuscript. They leave the logs, training code and LaTeX source unchanged.
 
-To archive your own seed-1234 intervention reports, run this command from the repository root.
+### Use your own seed-1234 results
+
+To override the input directories, run these commands from the repository root. They assume training logs under `results/pretrain/`, intervention reports under `results/gate_skips/`, and the two files `paper_mor_token_fineweb_seed1234.step-512.json` and `paper_mor_token_fineweb_seed1234.step-512.data.json` in the current directory.
 
 ```bash
-zip -j mor-residual-gates-skips-seed1234.zip results/gate_skips/paper_mor_token_k*_rezero*_seed1234.step-{512,14161}.all.n500.json
+python paper/plot_gate_results.py results/
+python paper/analyze_recursions.py results/ .
+python paper/plot_effective_depth.py results/gate_skips/
+python paper/plot_pass_importance.py results/ results/gate_skips/
 ```

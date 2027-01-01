@@ -2,12 +2,12 @@
 import argparse
 import json
 from pathlib import Path
-from zipfile import ZipFile
 
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.stats import spearmanr
 
+from experiment_logs import EVALUATION, TRAINING, training_rows
 from plot_gate_results import METHODS, layer_summary, save
 
 EARLY = list(range(100, 511, 10)) + [512]
@@ -15,10 +15,9 @@ DEPTHS = (3, 4, 6)
 LEARNED = ("rezero", "rezero_stage")
 
 
-def read_rows(archive, method, k):
+def read_rows(training, method, k):
     name = f"paper_mor_token_k{k}_{method}_seed1234"
-    with archive.open(f"pretrain/{name}/training_metrics.jsonl") as stream:
-        rows = [r for r in map(json.loads, stream) if "lm_loss" in r and r["step"] >= 100]
+    rows = [r for r in training_rows(training, method, k) if r["step"] >= 100]
     steps = [r["step"] for r in rows]
     if steps != sorted(set(steps)) or steps[:len(EARLY)] != EARLY:
         raise ValueError(f"Missing or repeated intervals in {name}")
@@ -122,14 +121,9 @@ def gradient_figure(full, output):
 
 
 def predictions(results, early):
-    def unique(suffix):
-        matches = [n for n in results.namelist() if n.endswith(suffix)]
-        if len(matches) != 1:
-            raise ValueError(f"Expected one evaluation file ending in {suffix}")
-        return json.loads(results.read(matches[0]))
-
-    scores = unique(".step-512.json")
-    meta = unique(".step-512.data.json")
+    stem = "paper_mor_token_fineweb_seed1234.step-512"
+    scores = json.loads((results / f"{stem}.json").read_text(encoding="utf-8"))
+    meta = json.loads((results / f"{stem}.data.json").read_text(encoding="utf-8"))
     reference = None
     for method in METHODS:
         nll, losses = [], []
@@ -153,21 +147,19 @@ def predictions(results, early):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("logs", type=Path)
-    parser.add_argument("evaluation", type=Path)
+    parser.add_argument("logs", type=Path, nargs="?", default=TRAINING, help="Training results directory")
+    parser.add_argument("evaluation", type=Path, nargs="?", default=EVALUATION, help="FineWeb results directory")
     args = parser.parse_args()
     early, full = {}, {}
     print("K method & depth & S (%) & U (%) & S_theta (deg) & U_theta (deg) & I & G & G95 & rho_G & rho_delta")
-    with ZipFile(args.logs) as archive:
-        for k in DEPTHS:
-            for method in METHODS:
-                rows = read_rows(archive, method, k)
-                early[method, k] = rows[:len(EARLY)]
-                print(k, METHODS[method], "&", fmt_early(summarize_early(early[method, k])))
-                if k == 3 and method in LEARNED:
-                    full[method] = rows[len(EARLY):]
-    with ZipFile(args.evaluation) as archive:
-        predictions(archive, early)
+    for k in DEPTHS:
+        for method in METHODS:
+            rows = read_rows(args.logs, method, k)
+            early[method, k] = rows[:len(EARLY)]
+            print(k, METHODS[method], "&", fmt_early(summarize_early(early[method, k])))
+            if k == 3 and method in LEARNED:
+                full[method] = rows[len(EARLY):]
+    predictions(args.evaluation, early)
     dest = Path(__file__).resolve().parent / "figures" / "imbalance_gradients.pdf"
     dest.parent.mkdir(exist_ok=True)
     plt.rcParams["pdf.fonttype"] = 42
