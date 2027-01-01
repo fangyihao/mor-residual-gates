@@ -4,9 +4,9 @@ from pathlib import Path
 
 
 LOGS = Path(__file__).resolve().parent / "logs"
-TRAINING = LOGS / "mor-residual-gates-train-seed1234"
-EVALUATION = LOGS / "mor-residual-gates-eval-seed1234"
-INTERVENTIONS = LOGS / "mor-residual-gates-skips-seed1234"
+TRAINING = LOGS / "pretrain"
+EVALUATION = LOGS / "eval"
+INTERVENTIONS = LOGS / "gate_skips"
 
 
 def training_rows(root, method, k):
