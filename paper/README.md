@@ -22,7 +22,7 @@ The scripts read the [seed-1234 logs](logs/) directly. You can reproduce the fig
 | Directory | Contents |
 | --- | --- |
 | [Training logs](logs/pretrain/) | 15 runs under `pretrain/<run>/`. All include step 512. The two full runs continue through step 14,161. |
-| [Evaluation results](logs/eval/) | Nine files with the prefix `paper_mor_token_fineweb_seed1234` covering early and full-budget FineWeb scores, evaluation metadata and full-budget downstream results. |
+| [Evaluation results](logs/eval/) | 38 files covering FineWeb and downstream evaluation at steps 512 and 14,161 for seeds 1234, 2345 and 3456, plus step-512 exit-rule and initialization controls for seed 1234. |
 | [Gate interventions](logs/gate_skips/) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
 
 For [Layer-and-recursion-specific ReZero at K=3](logs/pretrain/paper_mor_token_k3_rezero_seed1234/), the scripts read `training_metrics.part-01.jsonl` through step 7,000 and then `training_metrics.part-02.jsonl` through step 14,161. No manual merge is needed. If a run has a complete `training_metrics.jsonl`, the scripts use that file alone.

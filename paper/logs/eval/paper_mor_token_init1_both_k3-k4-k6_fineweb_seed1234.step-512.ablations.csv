@@ -1,0 +1,7 @@
+k,seed,method,step,input_tokens,executed_token_layers,fineweb_nll,nll_minus_native,run
+3,1234,rezero_init1,512,1073741824,24801936898,4.36506787109375,,paper_mor_token_k3_rezero_init1_seed1234
+3,1234,rezero_stage_init1,512,1073741824,24810323928,4.15498046875,,paper_mor_token_k3_rezero_stage_init1_seed1234
+4,1234,rezero_init1,512,1073741824,24795000400,4.28937451171875,,paper_mor_token_k4_rezero_init1_seed1234
+4,1234,rezero_stage_init1,512,1073741824,25182233528,4.29105908203125,,paper_mor_token_k4_rezero_stage_init1_seed1234
+6,1234,rezero_init1,512,1073741824,22452709398,4.58231005859375,,paper_mor_token_k6_rezero_init1_seed1234
+6,1234,rezero_stage_init1,512,1073741824,22267015253,4.4283427734375,,paper_mor_token_k6_rezero_stage_init1_seed1234

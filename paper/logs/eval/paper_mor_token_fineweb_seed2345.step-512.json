@@ -1,0 +1,17 @@
+{
+    "paper_mor_token_k3_rezero_seed2345": 3.979255859375,
+    "paper_mor_token_k3_rezero_stage_seed2345": 3.999668701171875,
+    "paper_mor_token_k3_uniform_seed2345": 4.10625634765625,
+    "paper_mor_token_k3_power_seed2345": 4.11109716796875,
+    "paper_mor_token_k3_original_mor_seed2345": 4.07794580078125,
+    "paper_mor_token_k4_rezero_seed2345": 4.0137490234375,
+    "paper_mor_token_k4_rezero_stage_seed2345": 4.0014326171875,
+    "paper_mor_token_k4_uniform_seed2345": 4.08792529296875,
+    "paper_mor_token_k4_power_seed2345": 4.0983134765625,
+    "paper_mor_token_k4_original_mor_seed2345": 4.25930908203125,
+    "paper_mor_token_k6_rezero_seed2345": 4.017652099609375,
+    "paper_mor_token_k6_rezero_stage_seed2345": 4.020357177734375,
+    "paper_mor_token_k6_uniform_seed2345": 4.06288330078125,
+    "paper_mor_token_k6_power_seed2345": 4.0418603515625,
+    "paper_mor_token_k6_original_mor_seed2345": 4.6364609375
+}

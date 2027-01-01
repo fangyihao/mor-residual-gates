@@ -1,0 +1,802 @@
+{
+  "paper_mor_token_k3_rezero_seed3456": {
+    "metrics": {
+      "LD": 28.50766543760916,
+      "HS": 35.86934873531169,
+      "PQ": 65.23394994559304,
+      "WG": 51.53906866614049,
+      "ARC-E": 50.841750841750844,
+      "ARC-C": 27.047781569965874,
+      "MMLU": 27.30380287708304,
+      "ARC": 38.94476620585836,
+      "Avg": 41.233100311265964
+    },
+    "n_shot": {
+      "arc_challenge": 0,
+      "arc_easy": 0,
+      "hellaswag": 0,
+      "lambada_openai": 0,
+      "mmlu_continuation_abstract_algebra": 0,
+      "mmlu_continuation_anatomy": 0,
+      "mmlu_continuation_astronomy": 0,
+      "mmlu_continuation_business_ethics": 0,
+      "mmlu_continuation_clinical_knowledge": 0,
+      "mmlu_continuation_college_biology": 0,
+      "mmlu_continuation_college_chemistry": 0,
+      "mmlu_continuation_college_computer_science": 0,
+      "mmlu_continuation_college_mathematics": 0,
+      "mmlu_continuation_college_medicine": 0,
+      "mmlu_continuation_college_physics": 0,
+      "mmlu_continuation_computer_security": 0,
+      "mmlu_continuation_conceptual_physics": 0,
+      "mmlu_continuation_econometrics": 0,
+      "mmlu_continuation_electrical_engineering": 0,
+      "mmlu_continuation_elementary_mathematics": 0,
+      "mmlu_continuation_formal_logic": 0,
+      "mmlu_continuation_global_facts": 0,
+      "mmlu_continuation_high_school_biology": 0,
+      "mmlu_continuation_high_school_chemistry": 0,
+      "mmlu_continuation_high_school_computer_science": 0,
+      "mmlu_continuation_high_school_european_history": 0,
+      "mmlu_continuation_high_school_geography": 0,
+      "mmlu_continuation_high_school_government_and_politics": 0,
+      "mmlu_continuation_high_school_macroeconomics": 0,
+      "mmlu_continuation_high_school_mathematics": 0,
+      "mmlu_continuation_high_school_microeconomics": 0,
+      "mmlu_continuation_high_school_physics": 0,
+      "mmlu_continuation_high_school_psychology": 0,
+      "mmlu_continuation_high_school_statistics": 0,
+      "mmlu_continuation_high_school_us_history": 0,
+      "mmlu_continuation_high_school_world_history": 0,
+      "mmlu_continuation_human_aging": 0,
+      "mmlu_continuation_human_sexuality": 0,
+      "mmlu_continuation_international_law": 0,
+      "mmlu_continuation_jurisprudence": 0,
+      "mmlu_continuation_logical_fallacies": 0,
+      "mmlu_continuation_machine_learning": 0,
+      "mmlu_continuation_management": 0,
+      "mmlu_continuation_marketing": 0,
+      "mmlu_continuation_medical_genetics": 0,
+      "mmlu_continuation_miscellaneous": 0,
+      "mmlu_continuation_moral_disputes": 0,
+      "mmlu_continuation_moral_scenarios": 0,
+      "mmlu_continuation_nutrition": 0,
+      "mmlu_continuation_philosophy": 0,
+      "mmlu_continuation_prehistory": 0,
+      "mmlu_continuation_professional_accounting": 0,
+      "mmlu_continuation_professional_law": 0,
+      "mmlu_continuation_professional_medicine": 0,
+      "mmlu_continuation_professional_psychology": 0,
+      "mmlu_continuation_public_relations": 0,
+      "mmlu_continuation_security_studies": 0,
+      "mmlu_continuation_sociology": 0,
+      "mmlu_continuation_us_foreign_policy": 0,
+      "mmlu_continuation_virology": 0,
+      "mmlu_continuation_world_religions": 0,
+      "piqa": 0,
+      "winogrande": 0
+    },
+    "n_samples": {
+      "mmlu_continuation_astronomy": {
+        "original": 152,
+        "effective": 152
+      },
+      "mmlu_continuation_electrical_engineering": {
+        "original": 145,
+        "effective": 145
+      },
+      "mmlu_continuation_high_school_physics": {
+        "original": 151,
+        "effective": 151
+      },
+      "mmlu_continuation_machine_learning": {
+        "original": 112,
+        "effective": 112
+      },
+      "mmlu_continuation_college_biology": {
+        "original": 144,
+        "effective": 144
+      },
+      "mmlu_continuation_abstract_algebra": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_computer_security": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_high_school_biology": {
+        "original": 310,
+        "effective": 310
+      },
+      "mmlu_continuation_high_school_chemistry": {
+        "original": 203,
+        "effective": 203
+      },
+      "mmlu_continuation_college_computer_science": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_college_chemistry": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_conceptual_physics": {
+        "original": 235,
+        "effective": 235
+      },
+      "mmlu_continuation_college_physics": {
+        "original": 102,
+        "effective": 102
+      },
+      "mmlu_continuation_college_mathematics": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_high_school_computer_science": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_anatomy": {
+        "original": 135,
+        "effective": 135
+      },
+      "mmlu_continuation_high_school_mathematics": {
+        "original": 270,
+        "effective": 270
+      },
+      "mmlu_continuation_elementary_mathematics": {
+        "original": 378,
+        "effective": 378
+      },
+      "mmlu_continuation_high_school_statistics": {
+        "original": 216,
+        "effective": 216
+      },
+      "mmlu_continuation_business_ethics": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_college_medicine": {
+        "original": 173,
+        "effective": 173
+      },
+      "mmlu_continuation_marketing": {
+        "original": 234,
+        "effective": 234
+      },
+      "mmlu_continuation_professional_accounting": {
+        "original": 282,
+        "effective": 282
+      },
+      "mmlu_continuation_global_facts": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_miscellaneous": {
+        "original": 783,
+        "effective": 783
+      },
+      "mmlu_continuation_clinical_knowledge": {
+        "original": 265,
+        "effective": 265
+      },
+      "mmlu_continuation_virology": {
+        "original": 166,
+        "effective": 166
+      },
+      "mmlu_continuation_nutrition": {
+        "original": 306,
+        "effective": 306
+      },
+      "mmlu_continuation_management": {
+        "original": 103,
+        "effective": 103
+      },
+      "mmlu_continuation_medical_genetics": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_professional_medicine": {
+        "original": 272,
+        "effective": 272
+      },
+      "mmlu_continuation_human_aging": {
+        "original": 223,
+        "effective": 223
+      },
+      "mmlu_continuation_econometrics": {
+        "original": 114,
+        "effective": 114
+      },
+      "mmlu_continuation_high_school_government_and_politics": {
+        "original": 193,
+        "effective": 193
+      },
+      "mmlu_continuation_security_studies": {
+        "original": 245,
+        "effective": 245
+      },
+      "mmlu_continuation_sociology": {
+        "original": 201,
+        "effective": 201
+      },
+      "mmlu_continuation_us_foreign_policy": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_public_relations": {
+        "original": 110,
+        "effective": 110
+      },
+      "mmlu_continuation_professional_psychology": {
+        "original": 612,
+        "effective": 612
+      },
+      "mmlu_continuation_high_school_psychology": {
+        "original": 545,
+        "effective": 545
+      },
+      "mmlu_continuation_human_sexuality": {
+        "original": 131,
+        "effective": 131
+      },
+      "mmlu_continuation_high_school_microeconomics": {
+        "original": 238,
+        "effective": 238
+      },
+      "mmlu_continuation_high_school_macroeconomics": {
+        "original": 390,
+        "effective": 390
+      },
+      "mmlu_continuation_high_school_geography": {
+        "original": 198,
+        "effective": 198
+      },
+      "mmlu_continuation_high_school_world_history": {
+        "original": 237,
+        "effective": 237
+      },
+      "mmlu_continuation_international_law": {
+        "original": 121,
+        "effective": 121
+      },
+      "mmlu_continuation_moral_disputes": {
+        "original": 346,
+        "effective": 346
+      },
+      "mmlu_continuation_high_school_us_history": {
+        "original": 204,
+        "effective": 204
+      },
+      "mmlu_continuation_world_religions": {
+        "original": 171,
+        "effective": 171
+      },
+      "mmlu_continuation_high_school_european_history": {
+        "original": 165,
+        "effective": 165
+      },
+      "mmlu_continuation_professional_law": {
+        "original": 1534,
+        "effective": 1534
+      },
+      "mmlu_continuation_jurisprudence": {
+        "original": 108,
+        "effective": 108
+      },
+      "mmlu_continuation_formal_logic": {
+        "original": 126,
+        "effective": 126
+      },
+      "mmlu_continuation_philosophy": {
+        "original": 311,
+        "effective": 311
+      },
+      "mmlu_continuation_moral_scenarios": {
+        "original": 895,
+        "effective": 895
+      },
+      "mmlu_continuation_logical_fallacies": {
+        "original": 163,
+        "effective": 163
+      },
+      "mmlu_continuation_prehistory": {
+        "original": 324,
+        "effective": 324
+      },
+      "winogrande": {
+        "original": 1267,
+        "effective": 1267
+      },
+      "lambada_openai": {
+        "original": 5153,
+        "effective": 5153
+      },
+      "hellaswag": {
+        "original": 10042,
+        "effective": 10042
+      },
+      "piqa": {
+        "original": 1838,
+        "effective": 1838
+      },
+      "arc_easy": {
+        "original": 2376,
+        "effective": 2376
+      },
+      "arc_challenge": {
+        "original": 1172,
+        "effective": 1172
+      }
+    },
+    "task_versions": {
+      "arc_challenge": 1.0,
+      "arc_easy": 1.0,
+      "hellaswag": 1.0,
+      "lambada_openai": 1.0,
+      "mmlu_continuation": 2,
+      "mmlu_continuation_abstract_algebra": 1.0,
+      "mmlu_continuation_anatomy": 1.0,
+      "mmlu_continuation_astronomy": 1.0,
+      "mmlu_continuation_business_ethics": 1.0,
+      "mmlu_continuation_clinical_knowledge": 1.0,
+      "mmlu_continuation_college_biology": 1.0,
+      "mmlu_continuation_college_chemistry": 1.0,
+      "mmlu_continuation_college_computer_science": 1.0,
+      "mmlu_continuation_college_mathematics": 1.0,
+      "mmlu_continuation_college_medicine": 1.0,
+      "mmlu_continuation_college_physics": 1.0,
+      "mmlu_continuation_computer_security": 1.0,
+      "mmlu_continuation_conceptual_physics": 1.0,
+      "mmlu_continuation_econometrics": 1.0,
+      "mmlu_continuation_electrical_engineering": 1.0,
+      "mmlu_continuation_elementary_mathematics": 1.0,
+      "mmlu_continuation_formal_logic": 1.0,
+      "mmlu_continuation_global_facts": 1.0,
+      "mmlu_continuation_high_school_biology": 1.0,
+      "mmlu_continuation_high_school_chemistry": 1.0,
+      "mmlu_continuation_high_school_computer_science": 1.0,
+      "mmlu_continuation_high_school_european_history": 1.0,
+      "mmlu_continuation_high_school_geography": 1.0,
+      "mmlu_continuation_high_school_government_and_politics": 1.0,
+      "mmlu_continuation_high_school_macroeconomics": 1.0,
+      "mmlu_continuation_high_school_mathematics": 1.0,
+      "mmlu_continuation_high_school_microeconomics": 1.0,
+      "mmlu_continuation_high_school_physics": 1.0,
+      "mmlu_continuation_high_school_psychology": 1.0,
+      "mmlu_continuation_high_school_statistics": 1.0,
+      "mmlu_continuation_high_school_us_history": 1.0,
+      "mmlu_continuation_high_school_world_history": 1.0,
+      "mmlu_continuation_human_aging": 1.0,
+      "mmlu_continuation_human_sexuality": 1.0,
+      "mmlu_continuation_international_law": 1.0,
+      "mmlu_continuation_jurisprudence": 1.0,
+      "mmlu_continuation_logical_fallacies": 1.0,
+      "mmlu_continuation_machine_learning": 1.0,
+      "mmlu_continuation_management": 1.0,
+      "mmlu_continuation_marketing": 1.0,
+      "mmlu_continuation_medical_genetics": 1.0,
+      "mmlu_continuation_miscellaneous": 1.0,
+      "mmlu_continuation_moral_disputes": 1.0,
+      "mmlu_continuation_moral_scenarios": 1.0,
+      "mmlu_continuation_nutrition": 1.0,
+      "mmlu_continuation_philosophy": 1.0,
+      "mmlu_continuation_prehistory": 1.0,
+      "mmlu_continuation_professional_accounting": 1.0,
+      "mmlu_continuation_professional_law": 1.0,
+      "mmlu_continuation_professional_medicine": 1.0,
+      "mmlu_continuation_professional_psychology": 1.0,
+      "mmlu_continuation_public_relations": 1.0,
+      "mmlu_continuation_security_studies": 1.0,
+      "mmlu_continuation_sociology": 1.0,
+      "mmlu_continuation_us_foreign_policy": 1.0,
+      "mmlu_continuation_virology": 1.0,
+      "mmlu_continuation_world_religions": 1.0,
+      "piqa": 1.0,
+      "winogrande": 1.0
+    },
+    "batch_size": 32,
+    "normalized_choice_unit": "UTF-8 bytes"
+  },
+  "paper_mor_token_k3_rezero_stage_seed3456": {
+    "metrics": {
+      "LD": 28.818164176208033,
+      "HS": 36.128261302529374,
+      "PQ": 63.54733405875952,
+      "WG": 50.67087608524072,
+      "ARC-E": 51.388888888888886,
+      "ARC-C": 28.071672354948806,
+      "MMLU": 27.325167355077625,
+      "ARC": 39.730280621918844,
+      "Avg": 41.03668059995569
+    },
+    "n_shot": {
+      "arc_challenge": 0,
+      "arc_easy": 0,
+      "hellaswag": 0,
+      "lambada_openai": 0,
+      "mmlu_continuation_abstract_algebra": 0,
+      "mmlu_continuation_anatomy": 0,
+      "mmlu_continuation_astronomy": 0,
+      "mmlu_continuation_business_ethics": 0,
+      "mmlu_continuation_clinical_knowledge": 0,
+      "mmlu_continuation_college_biology": 0,
+      "mmlu_continuation_college_chemistry": 0,
+      "mmlu_continuation_college_computer_science": 0,
+      "mmlu_continuation_college_mathematics": 0,
+      "mmlu_continuation_college_medicine": 0,
+      "mmlu_continuation_college_physics": 0,
+      "mmlu_continuation_computer_security": 0,
+      "mmlu_continuation_conceptual_physics": 0,
+      "mmlu_continuation_econometrics": 0,
+      "mmlu_continuation_electrical_engineering": 0,
+      "mmlu_continuation_elementary_mathematics": 0,
+      "mmlu_continuation_formal_logic": 0,
+      "mmlu_continuation_global_facts": 0,
+      "mmlu_continuation_high_school_biology": 0,
+      "mmlu_continuation_high_school_chemistry": 0,
+      "mmlu_continuation_high_school_computer_science": 0,
+      "mmlu_continuation_high_school_european_history": 0,
+      "mmlu_continuation_high_school_geography": 0,
+      "mmlu_continuation_high_school_government_and_politics": 0,
+      "mmlu_continuation_high_school_macroeconomics": 0,
+      "mmlu_continuation_high_school_mathematics": 0,
+      "mmlu_continuation_high_school_microeconomics": 0,
+      "mmlu_continuation_high_school_physics": 0,
+      "mmlu_continuation_high_school_psychology": 0,
+      "mmlu_continuation_high_school_statistics": 0,
+      "mmlu_continuation_high_school_us_history": 0,
+      "mmlu_continuation_high_school_world_history": 0,
+      "mmlu_continuation_human_aging": 0,
+      "mmlu_continuation_human_sexuality": 0,
+      "mmlu_continuation_international_law": 0,
+      "mmlu_continuation_jurisprudence": 0,
+      "mmlu_continuation_logical_fallacies": 0,
+      "mmlu_continuation_machine_learning": 0,
+      "mmlu_continuation_management": 0,
+      "mmlu_continuation_marketing": 0,
+      "mmlu_continuation_medical_genetics": 0,
+      "mmlu_continuation_miscellaneous": 0,
+      "mmlu_continuation_moral_disputes": 0,
+      "mmlu_continuation_moral_scenarios": 0,
+      "mmlu_continuation_nutrition": 0,
+      "mmlu_continuation_philosophy": 0,
+      "mmlu_continuation_prehistory": 0,
+      "mmlu_continuation_professional_accounting": 0,
+      "mmlu_continuation_professional_law": 0,
+      "mmlu_continuation_professional_medicine": 0,
+      "mmlu_continuation_professional_psychology": 0,
+      "mmlu_continuation_public_relations": 0,
+      "mmlu_continuation_security_studies": 0,
+      "mmlu_continuation_sociology": 0,
+      "mmlu_continuation_us_foreign_policy": 0,
+      "mmlu_continuation_virology": 0,
+      "mmlu_continuation_world_religions": 0,
+      "piqa": 0,
+      "winogrande": 0
+    },
+    "n_samples": {
+      "mmlu_continuation_astronomy": {
+        "original": 152,
+        "effective": 152
+      },
+      "mmlu_continuation_electrical_engineering": {
+        "original": 145,
+        "effective": 145
+      },
+      "mmlu_continuation_high_school_physics": {
+        "original": 151,
+        "effective": 151
+      },
+      "mmlu_continuation_machine_learning": {
+        "original": 112,
+        "effective": 112
+      },
+      "mmlu_continuation_college_biology": {
+        "original": 144,
+        "effective": 144
+      },
+      "mmlu_continuation_abstract_algebra": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_computer_security": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_high_school_biology": {
+        "original": 310,
+        "effective": 310
+      },
+      "mmlu_continuation_high_school_chemistry": {
+        "original": 203,
+        "effective": 203
+      },
+      "mmlu_continuation_college_computer_science": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_college_chemistry": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_conceptual_physics": {
+        "original": 235,
+        "effective": 235
+      },
+      "mmlu_continuation_college_physics": {
+        "original": 102,
+        "effective": 102
+      },
+      "mmlu_continuation_college_mathematics": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_high_school_computer_science": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_anatomy": {
+        "original": 135,
+        "effective": 135
+      },
+      "mmlu_continuation_high_school_mathematics": {
+        "original": 270,
+        "effective": 270
+      },
+      "mmlu_continuation_elementary_mathematics": {
+        "original": 378,
+        "effective": 378
+      },
+      "mmlu_continuation_high_school_statistics": {
+        "original": 216,
+        "effective": 216
+      },
+      "mmlu_continuation_business_ethics": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_college_medicine": {
+        "original": 173,
+        "effective": 173
+      },
+      "mmlu_continuation_marketing": {
+        "original": 234,
+        "effective": 234
+      },
+      "mmlu_continuation_professional_accounting": {
+        "original": 282,
+        "effective": 282
+      },
+      "mmlu_continuation_global_facts": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_miscellaneous": {
+        "original": 783,
+        "effective": 783
+      },
+      "mmlu_continuation_clinical_knowledge": {
+        "original": 265,
+        "effective": 265
+      },
+      "mmlu_continuation_virology": {
+        "original": 166,
+        "effective": 166
+      },
+      "mmlu_continuation_nutrition": {
+        "original": 306,
+        "effective": 306
+      },
+      "mmlu_continuation_management": {
+        "original": 103,
+        "effective": 103
+      },
+      "mmlu_continuation_medical_genetics": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_professional_medicine": {
+        "original": 272,
+        "effective": 272
+      },
+      "mmlu_continuation_human_aging": {
+        "original": 223,
+        "effective": 223
+      },
+      "mmlu_continuation_econometrics": {
+        "original": 114,
+        "effective": 114
+      },
+      "mmlu_continuation_high_school_government_and_politics": {
+        "original": 193,
+        "effective": 193
+      },
+      "mmlu_continuation_security_studies": {
+        "original": 245,
+        "effective": 245
+      },
+      "mmlu_continuation_sociology": {
+        "original": 201,
+        "effective": 201
+      },
+      "mmlu_continuation_us_foreign_policy": {
+        "original": 100,
+        "effective": 100
+      },
+      "mmlu_continuation_public_relations": {
+        "original": 110,
+        "effective": 110
+      },
+      "mmlu_continuation_professional_psychology": {
+        "original": 612,
+        "effective": 612
+      },
+      "mmlu_continuation_high_school_psychology": {
+        "original": 545,
+        "effective": 545
+      },
+      "mmlu_continuation_human_sexuality": {
+        "original": 131,
+        "effective": 131
+      },
+      "mmlu_continuation_high_school_microeconomics": {
+        "original": 238,
+        "effective": 238
+      },
+      "mmlu_continuation_high_school_macroeconomics": {
+        "original": 390,
+        "effective": 390
+      },
+      "mmlu_continuation_high_school_geography": {
+        "original": 198,
+        "effective": 198
+      },
+      "mmlu_continuation_high_school_world_history": {
+        "original": 237,
+        "effective": 237
+      },
+      "mmlu_continuation_international_law": {
+        "original": 121,
+        "effective": 121
+      },
+      "mmlu_continuation_moral_disputes": {
+        "original": 346,
+        "effective": 346
+      },
+      "mmlu_continuation_high_school_us_history": {
+        "original": 204,
+        "effective": 204
+      },
+      "mmlu_continuation_world_religions": {
+        "original": 171,
+        "effective": 171
+      },
+      "mmlu_continuation_high_school_european_history": {
+        "original": 165,
+        "effective": 165
+      },
+      "mmlu_continuation_professional_law": {
+        "original": 1534,
+        "effective": 1534
+      },
+      "mmlu_continuation_jurisprudence": {
+        "original": 108,
+        "effective": 108
+      },
+      "mmlu_continuation_formal_logic": {
+        "original": 126,
+        "effective": 126
+      },
+      "mmlu_continuation_philosophy": {
+        "original": 311,
+        "effective": 311
+      },
+      "mmlu_continuation_moral_scenarios": {
+        "original": 895,
+        "effective": 895
+      },
+      "mmlu_continuation_logical_fallacies": {
+        "original": 163,
+        "effective": 163
+      },
+      "mmlu_continuation_prehistory": {
+        "original": 324,
+        "effective": 324
+      },
+      "winogrande": {
+        "original": 1267,
+        "effective": 1267
+      },
+      "lambada_openai": {
+        "original": 5153,
+        "effective": 5153
+      },
+      "hellaswag": {
+        "original": 10042,
+        "effective": 10042
+      },
+      "piqa": {
+        "original": 1838,
+        "effective": 1838
+      },
+      "arc_easy": {
+        "original": 2376,
+        "effective": 2376
+      },
+      "arc_challenge": {
+        "original": 1172,
+        "effective": 1172
+      }
+    },
+    "task_versions": {
+      "arc_challenge": 1.0,
+      "arc_easy": 1.0,
+      "hellaswag": 1.0,
+      "lambada_openai": 1.0,
+      "mmlu_continuation": 2,
+      "mmlu_continuation_abstract_algebra": 1.0,
+      "mmlu_continuation_anatomy": 1.0,
+      "mmlu_continuation_astronomy": 1.0,
+      "mmlu_continuation_business_ethics": 1.0,
+      "mmlu_continuation_clinical_knowledge": 1.0,
+      "mmlu_continuation_college_biology": 1.0,
+      "mmlu_continuation_college_chemistry": 1.0,
+      "mmlu_continuation_college_computer_science": 1.0,
+      "mmlu_continuation_college_mathematics": 1.0,
+      "mmlu_continuation_college_medicine": 1.0,
+      "mmlu_continuation_college_physics": 1.0,
+      "mmlu_continuation_computer_security": 1.0,
+      "mmlu_continuation_conceptual_physics": 1.0,
+      "mmlu_continuation_econometrics": 1.0,
+      "mmlu_continuation_electrical_engineering": 1.0,
+      "mmlu_continuation_elementary_mathematics": 1.0,
+      "mmlu_continuation_formal_logic": 1.0,
+      "mmlu_continuation_global_facts": 1.0,
+      "mmlu_continuation_high_school_biology": 1.0,
+      "mmlu_continuation_high_school_chemistry": 1.0,
+      "mmlu_continuation_high_school_computer_science": 1.0,
+      "mmlu_continuation_high_school_european_history": 1.0,
+      "mmlu_continuation_high_school_geography": 1.0,
+      "mmlu_continuation_high_school_government_and_politics": 1.0,
+      "mmlu_continuation_high_school_macroeconomics": 1.0,
+      "mmlu_continuation_high_school_mathematics": 1.0,
+      "mmlu_continuation_high_school_microeconomics": 1.0,
+      "mmlu_continuation_high_school_physics": 1.0,
+      "mmlu_continuation_high_school_psychology": 1.0,
+      "mmlu_continuation_high_school_statistics": 1.0,
+      "mmlu_continuation_high_school_us_history": 1.0,
+      "mmlu_continuation_high_school_world_history": 1.0,
+      "mmlu_continuation_human_aging": 1.0,
+      "mmlu_continuation_human_sexuality": 1.0,
+      "mmlu_continuation_international_law": 1.0,
+      "mmlu_continuation_jurisprudence": 1.0,
+      "mmlu_continuation_logical_fallacies": 1.0,
+      "mmlu_continuation_machine_learning": 1.0,
+      "mmlu_continuation_management": 1.0,
+      "mmlu_continuation_marketing": 1.0,
+      "mmlu_continuation_medical_genetics": 1.0,
+      "mmlu_continuation_miscellaneous": 1.0,
+      "mmlu_continuation_moral_disputes": 1.0,
+      "mmlu_continuation_moral_scenarios": 1.0,
+      "mmlu_continuation_nutrition": 1.0,
+      "mmlu_continuation_philosophy": 1.0,
+      "mmlu_continuation_prehistory": 1.0,
+      "mmlu_continuation_professional_accounting": 1.0,
+      "mmlu_continuation_professional_law": 1.0,
+      "mmlu_continuation_professional_medicine": 1.0,
+      "mmlu_continuation_professional_psychology": 1.0,
+      "mmlu_continuation_public_relations": 1.0,
+      "mmlu_continuation_security_studies": 1.0,
+      "mmlu_continuation_sociology": 1.0,
+      "mmlu_continuation_us_foreign_policy": 1.0,
+      "mmlu_continuation_virology": 1.0,
+      "mmlu_continuation_world_religions": 1.0,
+      "piqa": 1.0,
+      "winogrande": 1.0
+    },
+    "batch_size": 32,
+    "normalized_choice_unit": "UTF-8 bytes"
+  }
+}
