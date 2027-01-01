@@ -1,0 +1,107 @@
+{
+  "reach": [
+    1.0,
+    0.6662333984375,
+    0.3357021484375
+  ],
+  "routed_depth": 2.001935546875,
+  "results": [
+    {
+      "skipped": [],
+      "nll": 2.867895224094391,
+      "delta_nll": 0.0,
+      "delta_nll_ci95": [
+        0.0,
+        0.0
+      ],
+      "retained_depth": 2.001935546875
+    },
+    {
+      "skipped": [
+        2
+      ],
+      "nll": 3.0162111546993255,
+      "delta_nll": 0.14831593060493464,
+      "delta_nll_ci95": [
+        0.14203609976768494,
+        0.15473349679112436
+      ],
+      "retained_depth": 1.3357021484375
+    },
+    {
+      "skipped": [
+        3
+      ],
+      "nll": 2.887931042432785,
+      "delta_nll": 0.020035818338393963,
+      "delta_nll_ci95": [
+        0.018371717220544814,
+        0.021813355261087415
+      ],
+      "retained_depth": 1.6662333984375
+    },
+    {
+      "skipped": [
+        2,
+        3
+      ],
+      "nll": 3.0738870935440064,
+      "delta_nll": 0.20599186944961545,
+      "delta_nll_ci95": [
+        0.19769488067030905,
+        0.21476360488533972
+      ],
+      "retained_depth": 1.0
+    }
+  ],
+  "effective_depth_by_tolerance": {
+    "0.001": {
+      "skipped": [],
+      "nll": 2.867895224094391,
+      "delta_nll": 0.0,
+      "delta_nll_ci95": [
+        0.0,
+        0.0
+      ],
+      "retained_depth": 2.001935546875
+    },
+    "0.005": {
+      "skipped": [],
+      "nll": 2.867895224094391,
+      "delta_nll": 0.0,
+      "delta_nll_ci95": [
+        0.0,
+        0.0
+      ],
+      "retained_depth": 2.001935546875
+    },
+    "0.01": {
+      "skipped": [],
+      "nll": 2.867895224094391,
+      "delta_nll": 0.0,
+      "delta_nll_ci95": [
+        0.0,
+        0.0
+      ],
+      "retained_depth": 2.001935546875
+    },
+    "0.02": {
+      "skipped": [],
+      "nll": 2.867895224094391,
+      "delta_nll": 0.0,
+      "delta_nll_ci95": [
+        0.0,
+        0.0
+      ],
+      "retained_depth": 2.001935546875
+    }
+  },
+  "run": "paper_mor_token_k3_rezero_seed1234",
+  "seed": 1234,
+  "method": "rezero",
+  "k": 3,
+  "step": 14161,
+  "packed_sequences": 500,
+  "sequence_length": 2048,
+  "input_ids_sha256": "1557bc9580ad33bd07a18e70e5e1a0d73b1baf782143819be6593a9bb2bd83b9"
+}

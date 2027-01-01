@@ -17,13 +17,15 @@ The fixed 0.01 and globally shared gate runs are planned. Their unmeasured resul
 
 ## Reproduce figures and statistics
 
-The [logs directory](logs/) contains the three original seed-1234 archives. The scripts read them directly. They reproduce the figures and the statistics listed below without model checkpoints or retraining. The original archives omit the training logs of the later exit-rule and initialization controls.
+The [logs directory](logs/) contains the seed-1234 results as individual files and ZIP archives. The scripts read the ZIP archives directly. They reproduce the figures and the statistics listed below without model checkpoints or retraining. The original archives omit the training logs of the later exit-rule and initialization controls.
 
-| Archive | Contents |
-| --- | --- |
-| [mor-residual-gates-train-seed1234.zip](logs/mor-residual-gates-train-seed1234.zip) | 15 training logs under `pretrain/<run>/training_metrics.jsonl`. All runs include step 512. The two full runs continue through step 14,161. |
-| [mor-residual-gates-eval-seed1234.zip](logs/mor-residual-gates-eval-seed1234.zip) | Nine evaluation files covering early and full-budget FineWeb scores, evaluation metadata and full-budget downstream results. |
-| [mor-residual-gates-skips-seed1234.zip](logs/mor-residual-gates-skips-seed1234.zip) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
+| Browse files | Download | Contents |
+| --- | --- | --- |
+| [Training logs](logs/mor-residual-gates-train-seed1234/pretrain/) | [ZIP](logs/mor-residual-gates-train-seed1234.zip) | 15 training logs under `pretrain/<run>/`. All runs include step 512. The two full runs continue through step 14,161. |
+| [Evaluation results](logs/mor-residual-gates-eval-seed1234/) | [ZIP](logs/mor-residual-gates-eval-seed1234.zip) | Nine evaluation files covering early and full-budget FineWeb scores, evaluation metadata and full-budget downstream results. |
+| [Gate interventions](logs/mor-residual-gates-skips-seed1234/gate_skips/) | [ZIP](logs/mor-residual-gates-skips-seed1234.zip) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
+
+The extracted [layer-and-recursion-specific ReZero log at K=3](logs/mor-residual-gates-train-seed1234/pretrain/paper_mor_token_k3_rezero_seed1234/) has two parts, split after step 7,000. To recover the original file, run `cat training_metrics.part-*.jsonl > training_metrics.jsonl` in that run's directory. The training ZIP contains the complete file, so the scripts below need no preparation.
 
 Run the following commands from the `paper/` directory.
 

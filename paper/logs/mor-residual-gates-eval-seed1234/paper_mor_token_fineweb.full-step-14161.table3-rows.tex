@@ -1,0 +1,7 @@
+% Bae et al., NeurIPS 2025, Table 3. Append inside the original 16-column tabular.
+% Paired training seeds 1234.
+% Local FineWeb evaluation: 500 packed sequences. Local harness shot counts: [0]. See the paper JSON for per-task settings.
+% Caption note: new rows are local seed means. * Local forward-only estimate. Two FLOPs per multiply-accumulate for Q/K/V/O, the three MLP projections, causal QK and AV, linear routers and the vocabulary projection. Excludes elementwise operations (including gates), backward passes and checkpoint recomputation.
+% Cite the published rows separately and report the local scoring protocol.
+Layer-specific ReZero & Token & Cache & M-Cyc & 3 & 118M & 18.3$^{*}$ & 29.70B & 2.8679 & 28.0 & 35.3 & 65.9 & 50.5 & 38.8 & 27.2 & 41.0 \\
+Stage-shared ReZero & Token & Cache & M-Cyc & 3 & 118M & 18.2$^{*}$ & 29.70B & 2.8615 & 27.8 & 35.2 & 65.3 & 52.2 & 39.6 & 27.2 & 41.2 \\
