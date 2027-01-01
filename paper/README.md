@@ -17,15 +17,15 @@ The fixed 0.01 and globally shared gate runs are planned. Their unmeasured resul
 
 ## Reproduce figures and statistics
 
-The scripts read the [seed-1234 logs](logs/) directly. You can reproduce the figures and statistics below without model checkpoints or retraining. The training logs for the later exit-rule and initialization controls are outside this collection.
+The scripts read seed 1234 from the [experiment logs](logs/) to reproduce the figures and statistics below without model checkpoints or retraining. The training logs for the later exit-rule and initialization controls are outside this collection.
 
 | Directory | Contents |
 | --- | --- |
-| [Training logs](logs/pretrain/) | 15 runs under `pretrain/<run>/`. All include step 512. The two full runs continue through step 14,161. |
+| [Training logs](logs/pretrain/) | 45 runs across seeds 1234, 2345 and 3456. Each seed has 15 runs through step 512, including two that continue through step 14,161. |
 | [Evaluation results](logs/eval/) | 38 files covering FineWeb and downstream evaluation at steps 512 and 14,161 for seeds 1234, 2345 and 3456, plus step-512 exit-rule and initialization controls for seed 1234. |
 | [Gate interventions](logs/gate_skips/) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
 
-For [Layer-and-recursion-specific ReZero at K=3](logs/pretrain/paper_mor_token_k3_rezero_seed1234/), the scripts read `training_metrics.part-01.jsonl` through step 7,000 and then `training_metrics.part-02.jsonl` through step 14,161. No manual merge is needed. If a run has a complete `training_metrics.jsonl`, the scripts use that file alone.
+For [Layer-and-recursion-specific ReZero at K=3](logs/pretrain/paper_mor_token_k3_rezero_seed1234/), each seed has two files. `training_metrics.part-01.jsonl` covers steps through 7,000 and `training_metrics.part-02.jsonl` continues through step 14,161. The scripts read both parts in order. If a run has a complete `training_metrics.jsonl`, the scripts use that file alone.
 
 Run the following commands from the `paper/` directory.
 
