@@ -1,0 +1,13 @@
+k,seed,method,step,input_tokens,executed_token_layers,fineweb_nll,nll_minus_native,run
+3,2345,full_direct,512,1073741824,24674986998,4.18508203125,,paper_mor_token_k3_full_direct_seed2345
+3,2345,rezero_stage_weighted,512,1073741824,25515165078,4.8998662109375,,paper_mor_token_k3_rezero_stage_weighted_seed2345
+3,3456,full_direct,512,1073741824,24817315388,4.6395859375,,paper_mor_token_k3_full_direct_seed3456
+3,3456,rezero_stage_weighted,512,1073741824,25311001108,4.795095703125,,paper_mor_token_k3_rezero_stage_weighted_seed3456
+4,2345,full_direct,512,1073741824,25009860152,4.30429296875,,paper_mor_token_k4_full_direct_seed2345
+4,2345,rezero_stage_weighted,512,1073741824,31649865552,7.60925341796875,,paper_mor_token_k4_rezero_stage_weighted_seed2345
+4,3456,full_direct,512,1073741824,24736812000,4.30051220703125,,paper_mor_token_k4_full_direct_seed3456
+4,3456,rezero_stage_weighted,512,1073741824,25001962664,5.116509765625,,paper_mor_token_k4_rezero_stage_weighted_seed3456
+6,2345,full_direct,512,1073741824,22053630318,4.3935634765625,,paper_mor_token_k6_full_direct_seed2345
+6,2345,rezero_stage_weighted,512,1073741824,23024754283,5.4484072265625,,paper_mor_token_k6_rezero_stage_weighted_seed2345
+6,3456,full_direct,512,1073741824,22492747368,4.501134765625,,paper_mor_token_k6_full_direct_seed3456
+6,3456,rezero_stage_weighted,512,1073741824,22060161313,4.93996484375,,paper_mor_token_k6_rezero_stage_weighted_seed3456

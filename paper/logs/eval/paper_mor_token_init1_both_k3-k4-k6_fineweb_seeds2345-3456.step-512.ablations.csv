@@ -1,0 +1,13 @@
+k,seed,method,step,input_tokens,executed_token_layers,fineweb_nll,nll_minus_native,run
+3,2345,rezero_init1,512,1073741824,24954987708,4.15722900390625,,paper_mor_token_k3_rezero_init1_seed2345
+3,2345,rezero_stage_init1,512,1073741824,24746397918,4.204837890625,,paper_mor_token_k3_rezero_stage_init1_seed2345
+3,3456,rezero_init1,512,1073741824,24699570678,4.3336279296875,,paper_mor_token_k3_rezero_init1_seed3456
+3,3456,rezero_stage_init1,512,1073741824,24736278128,4.38280419921875,,paper_mor_token_k3_rezero_stage_init1_seed3456
+4,2345,rezero_init1,512,1073741824,25180643128,4.182419921875,,paper_mor_token_k4_rezero_init1_seed2345
+4,2345,rezero_stage_init1,512,1073741824,24806730616,4.1496572265625,,paper_mor_token_k4_rezero_stage_init1_seed2345
+4,3456,rezero_init1,512,1073741824,25195906360,4.2372236328125,,paper_mor_token_k4_rezero_init1_seed3456
+4,3456,rezero_stage_init1,512,1073741824,24930541656,4.333189453125,,paper_mor_token_k4_rezero_stage_init1_seed3456
+6,2345,rezero_init1,512,1073741824,22289221003,4.555984375,,paper_mor_token_k6_rezero_init1_seed2345
+6,2345,rezero_stage_init1,512,1073741824,22025956018,4.2800927734375,,paper_mor_token_k6_rezero_stage_init1_seed2345
+6,3456,rezero_init1,512,1073741824,22813446138,4.64315234375,,paper_mor_token_k6_rezero_init1_seed3456
+6,3456,rezero_stage_init1,512,1073741824,22251630953,4.35948828125,,paper_mor_token_k6_rezero_stage_init1_seed3456
