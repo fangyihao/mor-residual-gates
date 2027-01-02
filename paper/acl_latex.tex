@@ -35,7 +35,6 @@
 \usepackage{graphicx}
 
 \usepackage{amsmath,amssymb,booktabs,array}
-\newcommand{\pendingresult}{\textemdash}
 \newcommand{\rms}{\operatorname{RMS}}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 
@@ -48,7 +47,7 @@
 \maketitle
 
 \begin{abstract}
-Token-routed recursive Transformers vary how often each token traverses shared layers. How much should each pass change a token's representation? In token-choice Mixture-of-Recursions (MoR), load balancing can favor deeper routes even when full updates disrupt useful features. To limit representation shift and ease potential competition between load balancing and prediction, we propose two ReZero-style gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and extra pass. Recursion-specific ReZero shares one scalar across layers on each extra pass. After 1.07 billion tokens, both outperform Token-choice MoR, uniform scaling and normalized power-law scaling on FineWeb negative log-likelihood (NLL) at maximum depths of three, four and six. Both reduce relative updates on all extra passes and pooled input--output angles in nine of ten comparisons. At depth three, disabling third-pass updates changes early NLL by less than 0.0002 nats. After 29.70 billion tokens, it costs 0.0200 and 0.0067 nats. With gates intact, NLLs reach 2.8679 and 2.8615 and mean zero-shot accuracies reach 41.0 and 41.2 percent, compared with 2.9163 and 40.0 percent for published Token-choice MoR.
+Token-routed recursive Transformers vary how often each token traverses shared layers. How much should each pass change a token's representation? In token-choice Mixture-of-Recursions (MoR), load balancing can favor deeper routes even when full updates disrupt useful features. To limit representation shift and ease potential competition between load balancing and prediction, we propose two ReZero-style gates that decouple update magnitude from recursion depth. Both preserve the first pass and initialize later passes to the identity. Layer-and-recursion-specific ReZero learns one scalar per layer and extra pass. Recursion-specific ReZero shares one scalar across layers on each extra pass. After 1.07 billion tokens, both achieve lower mean FineWeb negative log-likelihood (NLL) across three seeds than Token-choice MoR, uniform scaling and normalized power-law scaling at maximum depths of three, four and six. At depth six, relative updates fall from 2.11\% under power-law scaling to 0.85\% and 0.83\%. A fixed coefficient of 0.01 also outperforms 0.20 on every seed. After 29.70 billion tokens at depth three, our variants average 2.8579 and 2.8569 NLL and 41.1\% and 41.2\% zero-shot accuracy, compared with 2.9163 and 40.0\% for published Token-choice MoR.
 \end{abstract}
 
 \section{Introduction}
@@ -61,7 +60,7 @@ Load balancing gives tokens another reason to continue. MoR encourages similar n
 
 To limit representation shift and ease this potential conflict, we \emph{decouple update magnitude from recursion depth}. Inspired by ReZero \citep{rezero}, we preserve the first pass and initialize later updates to zero. We learn one scalar per layer and extra pass or share it across layers within each pass. We compare both variants with Token-choice MoR, uniform scaling inspired by Loop-\(\mu\)P \citep{loopmup} and normalized power-law scaling motivated by LayerNorm Scaling \citep{lnscaling}.
 
-After 1.07 billion tokens, both variants achieve lower negative log-likelihood (NLL) than all three baselines at maximum depths \(K=3,4,6\). On pass three at \(K=3\), the median update relative to layer input falls from 3.17\% for MoR to 0.40\% and 0.08\% for the two variants (Table~\ref{tab:passes}, Appendix~\ref{app:early_passes}). Yet the cost of disabling this pass grows with training even as its reach stays near one third. At 29.70 billion tokens the two variants exceed the published MoR mean zero-shot accuracy by 1.0 and 1.2 percentage points.
+After 1.07 billion tokens, both variants lower mean negative log-likelihood (NLL) across three seeds relative to all three baselines at maximum depths \(K=3,4,6\). For the seed used in the pass-removal study, the median update relative to input on pass three at \(K=3\) falls from 3.17\% for MoR to 0.40\% and 0.08\% for the two variants (Table~\ref{tab:passes}, Appendix~\ref{app:early_passes}). Yet the cost of disabling this pass grows with training even as its reach stays near one third. At 29.70 billion tokens the two variants exceed the published MoR mean zero-shot accuracy by 1.1 and 1.2 percentage points.
 
 \section{Related work}
 \label{sec:related}
@@ -131,11 +130,11 @@ Model & Params & Tokens & Work & NLL \(\downarrow\) & LD & HS & PQ & WG & ARC & 
 Vanilla & 315 & 20 & 16.5 & 2.7824 & 32.0 & 37.8 & 65.6 & 50.5 & 39.6 & 28.0 & 42.3\\
 Token-choice MoR & 118 & 30 & 16.5 & 2.9163 & 27.6 & 34.1 & 63.8 & 50.6 & 37.4 & 26.8 & 40.0\\
 \midrule
-Layer-and-recursion-specific ReZero & 118 & 30 & 18.3 & 2.8679 & \textbf{28.0} & \textbf{35.3} & \textbf{65.9} & 50.5 & 38.8 & \textbf{27.2} & 41.0\\
-Recursion-specific ReZero & 118 & 30 & 18.2 & \textbf{2.8615} & 27.8 & 35.2 & 65.3 & \textbf{52.2} & \textbf{39.6} & \textbf{27.2} & \textbf{41.2}\\
+Layer-and-recursion-specific ReZero & 118 & 30 & 18.2 & 2.8579 & 28.2 & \textbf{35.8} & \textbf{65.5} & 51.1 & 39.1 & \textbf{27.3} & 41.1\\
+Recursion-specific ReZero & 118 & 30 & 18.2 & \textbf{2.8569} & \textbf{28.3} & \textbf{35.8} & 64.8 & \textbf{51.6} & \textbf{39.6} & 27.2 & \textbf{41.2}\\
 \bottomrule
 \end{tabular*}
-\caption{Published models \citep[Table~3]{bae2025mor} and our \(K=3\) runs. We report non-embedding parameters in millions and tokens in billions. Work (\(10^{18}\) FLOPs) uses the published convention above the divider and local forward estimates below. Bold marks the best NLL and zero-shot accuracies (\%) among the three 118M token-choice models, including rounded ties. Vanilla has more parameters and no recursion. Means use unrounded local scores.}
+\caption{Published models \citep[Table~3]{bae2025mor} and our three-seed means at \(K=3\). We report non-embedding parameters in millions and tokens in billions. Work (\(10^{18}\) FLOPs) uses the published convention above the divider and local forward estimates below. Bold marks the best NLL and zero-shot accuracies (\%) among the three 118M token-choice models, including rounded ties. Vanilla has more parameters and no recursion. Means use unrounded local scores.}
 \label{tab:main}
 \end{table*}
 
@@ -180,15 +179,15 @@ Contributions can reinforce or cancel one another even at initialization. Layer-
 \section{Experimental evaluation}
 \label{sec:evaluation}
 \subsection{Experimental setup}
-We train from scratch on deduplicated FineWeb-Edu from the SmolLM corpus \citep{fineweb,smolcorpus} using the SmolLM-360M configuration \citep{smolconfig}. Our two main runs match the \(K=3\) sharing and caching settings of \citet[Table~3]{bae2025mor}. Our ablations compare both gates with three baselines and isolate the effects of the exit rule and gate initialization. Each update processes 1,024 sequences of 2,048 tokens. We evaluate 27 runs at step 512 (1.07 billion tokens) and continue the two \(K=3\) gated models to step 14,161 (29.70 billion tokens). The two early \(K=3\) gated checkpoints come from the main training trajectories. Short runs retain the full learning-rate schedule. We use one seed per configuration (Appendix~\ref{app:evaluation}).
+We train from scratch on deduplicated FineWeb-Edu from the SmolLM corpus \citep{fineweb,smolcorpus} using the SmolLM-360M configuration \citep{smolconfig}. At \(K=3\) we match the sharing and caching settings of \citet[Table~3]{bae2025mor}. Each update processes 1,024 sequences of 2,048 tokens. We compare five methods at three depths across three seeds at step 512 (1.07 billion tokens). Both proposed variants at \(K=3\) continue to step 14,161 (29.70 billion tokens) for each seed. Short runs retain the full learning-rate schedule.
 
-We measure NLL in nats per predicted token on the same 500 packed FineWeb test sequences of length 2,048 \citep{finewebtest}. On the two full runs and 12 additional controls we average zero-shot accuracy equally across LAMBADA (LD), HellaSwag (HS), PIQA (PQ), WinoGrande (WG), ARC and MMLU. ARC averages Easy and Challenge (Appendix~\ref{app:evaluation}).
+We measure NLL in nats per predicted token on the same 500 packed FineWeb test sequences of length 2,048 \citep{finewebtest}. We average zero-shot accuracy equally across LAMBADA (LD), HellaSwag (HS), PIQA (PQ), WinoGrande (WG), ARC and MMLU. ARC averages Easy and Challenge (Appendix~\ref{app:evaluation}).
 
 \subsection{Language modeling and downstream performance}
 \label{sec:full}
-Sharing gates across layers reduces FineWeb NLL from 2.8679 to 2.8615 and raises mean accuracy from 40.96\% to 41.22\% (Table~\ref{tab:main}). It also reduces the number of trainable scalars added to Token-choice MoR from 20 to 2.
+Sharing gates across layers reduces the number of trainable scalars added to Token-choice MoR from 20 to 2. For layer-specific and shared gates, respectively, mean NLL is \(2.8579\pm0.0101\) and \(2.8569\pm0.0044\), and mean accuracy is \(41.15\pm0.16\%\) and \(41.23\pm0.20\%\) (mean \(\pm\) sample standard deviation across seeds, Table~\ref{tab:main}). The ranking varies by seed for both metrics.
 
-Relative to the published Token-choice MoR result, the two gates lower NLL by 0.0484 and 0.0548 nats. Both remain above Vanilla's NLL. The studies use different compute accounting and may use different test sequences. Layer-and-recursion-specific ReZero leads on four task families, including MMLU (27.21\% versus 27.16\%). Recursion-specific ReZero gains 1.74 points on WinoGrande and 0.79 on ARC. Both gated models assign about a third of tokens to each exit in the final interval.
+The two variants improve on published Token-choice MoR by 0.0584 and 0.0594 nats. Both remain above Vanilla's NLL. The studies use different compute accounting and may use different test sequences.
 
 \begin{table*}[!t]
 \centering
@@ -200,23 +199,23 @@ Relative to the published Token-choice MoR result, the two gates lower NLL by 0.
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
 Method & NLL \(\downarrow\) & \(D\) & NLL \(\downarrow\) & \(D\) & NLL \(\downarrow\) & \(D\)\\
 \midrule
-Token-choice MoR & 4.1215 & 0 & 4.2643 & 0 & 4.8375 & 0\\
-Uniform & 4.2584 & \(+0.1369\) & 4.1557 & \(-0.1086\) & 4.1452 & \(-0.6922\)\\
-Power law & 4.2165 & \(+0.0951\) & 4.1289 & \(-0.1354\) & 4.0864 & \(-0.7511\)\\
-Layer-and-recursion-specific ReZero & \textbf{4.0526} & \(-0.0689\) & 4.0140 & \(-0.2503\) & \textbf{4.0113} & \(-0.8261\)\\
-Recursion-specific ReZero & 4.0741 & \(-0.0473\) & \textbf{4.0079} & \(-0.2564\) & 4.0127 & \(-0.8247\)\\
+Token-choice MoR & 4.0923 & 0 & 4.2447 & 0 & 4.8601 & 0\\
+Uniform & 4.1804 & \(+0.0881\) & 4.1173 & \(-0.1273\) & 4.1145 & \(-0.7456\)\\
+Power law & 4.1484 & \(+0.0561\) & 4.1202 & \(-0.1245\) & 4.1023 & \(-0.7577\)\\
+Layer-and-recursion-specific ReZero & \textbf{4.0388} & \(-0.0534\) & \textbf{4.0116} & \(-0.2331\) & \textbf{4.0209} & \(-0.8392\)\\
+Recursion-specific ReZero & 4.0494 & \(-0.0429\) & 4.0121 & \(-0.2326\) & 4.0340 & \(-0.8261\)\\
 \bottomrule
 \end{tabular*}
-\caption{Held-out FineWeb NLL at step 512 (1.074B input tokens). \(D\) is the method's NLL minus the local Token-choice MoR NLL at the same depth. Negative values favor the method. Differences use unrounded losses. Bold marks the lowest NLL at each depth.}
+\caption{Mean held-out FineWeb NLL across three seeds at step 512 (1.074B input tokens). \(D\) averages the paired differences from Token-choice MoR at the same depth and seed before rounding. Negative values favor the method. Bold marks the lowest mean NLL at each depth.}
 \label{tab:short}
 \end{table*}
 \subsection{Early-training ablation studies}
 \label{sec:short}
 
-At each depth we compare the gates against full-strength Token-choice MoR and two fixed baselines. Uniform scaling assigns \(1/(K-1)\) to every extra pass. Power-law scaling assigns coefficients proportional to \(1/j\), normalized to sum to one (Appendix~\ref{app:fixed_recursive_scaling}). Both learned variants beat all three baselines at each \(K\) (Table~\ref{tab:short}). At \(K=3\), the layer-specific variant leads the shared variant by 0.0216 nats early, but trails by 0.0064 at the full budget.
+Uniform scaling assigns \(1/(K-1)\) to every extra pass. Power-law scaling uses coefficients proportional to \(1/j\), normalized to sum to one (Appendix~\ref{app:fixed_recursive_scaling}). Both ReZero variants beat both fixed rules in all nine depth--seed comparisons (Table~\ref{tab:short}). Recursion-specific ReZero beats Token-choice MoR in all nine, and Layer-and-recursion-specific ReZero in eight. The exception is \(K=3\) with seed 3456, where the latter trails by 0.0073 nats.
 
 \paragraph{Increasing NLL gains with recursion depth.}
-From \(K=3\) to \(K=6\), gains over MoR grow from 0.0689 to 0.8261 nats for layer-specific gates and from 0.0473 to 0.8247 for shared gates. Between \(K=4\) and 6, MoR's NLL rises from 4.2643 to 4.8375 while both gated models stay near 4.01. Comparisons are within depth because \(B\) changes (Table~\ref{tab:geometry}). At \(K=6\) the gates and power-law scaling execute 20.61--20.70 token-layers per input token versus 16.86 for MoR (Appendix~\ref{app:work}).
+From \(K=3\) to \(K=6\), mean gains over MoR grow from 0.0534 to 0.8392 nats for layer-specific gates and from 0.0429 to 0.8261 for shared gates. Between \(K=4\) and 6, MoR's mean NLL rises from 4.2447 to 4.8601 while both gated models stay below 4.04. We compare methods within depth because \(B\) changes (Table~\ref{tab:geometry}). Routing and padding also affect executed work (Appendix~\ref{app:work}).
 
 \begin{table*}[!t]
 \centering
@@ -235,14 +234,14 @@ Recursion-specific ReZero (weighted exit) & 5.4807 & 0 & 5.8621 & 0 & 5.7020 & 0
 Recursion-specific ReZero & \textbf{4.0741} & \(-1.4066\) & \textbf{4.0079} & \(-1.8542\) & \textbf{4.0127} & \(-1.6893\)\\
 \bottomrule
 \end{tabular*}
-\caption{Held-out FineWeb NLL at step 512. The first and last rows use the checkpoints from Table~\ref{tab:short}. Within each pair, \(D\) is the NLL difference from the weighted exit, computed before rounding. Bold marks the lower NLL.}
+\caption{Held-out FineWeb NLL at step 512 for seed 1234. The first and last rows also contribute to the means in Table~\ref{tab:short}. Within each pair, \(D\) is the NLL difference from the weighted exit, computed before rounding. Bold marks the lower NLL.}
 \label{tab:exit_ablation}
 \end{table*}
 
 \subsection{Isolating the contribution of the exit rule}
 \label{sec:exit_ablation}
 
-Token-choice MoR adds the selected state weighted by its routing probability to the router input. All four scaling methods send the selected state directly to the final layer (Eq.~\eqref{eq:exit}). We cross both exit rules with full strength and Recursion-specific ReZero, matching the seed, schedule and input tokens (Table~\ref{tab:exit_ablation}).
+Token-choice MoR adds the selected state weighted by its routing probability to the router input. The four scaling methods in Table~\ref{tab:short} send the selected state directly to the final layer (Eq.~\eqref{eq:exit}). We cross both exit rules with full strength and Recursion-specific ReZero, matching the schedule and input tokens for seed 1234 (Table~\ref{tab:exit_ablation}).
 
 At \(K=3,4,6\), adding the gates lowers NLL by 0.2249, 0.1864 and 0.5118 nats under the direct exit and raises it by 1.3592, 1.5978 and 0.8645 under the weighted exit. How we attribute the 0.8247-nat gain at \(K=6\) therefore depends on the order of the changes. Switching the exit first lowers NLL from 4.8375 to 4.5245, and adding the gates brings it to 4.0127. Adding the gates first raises NLL to 5.7020, after which switching the exit lowers it by 1.6893 nats.
 
@@ -263,7 +262,7 @@ Recursion-specific ReZero (init.\ 1) & 4.1550 & 0 & 4.2911 & 0 & 4.4283 & 0\\
 Recursion-specific ReZero & \textbf{4.0741} & \(-0.0808\) & \textbf{4.0079} & \(-0.2832\) & \textbf{4.0127} & \(-0.4156\)\\
 \bottomrule
 \end{tabular*}
-\caption{Held-out FineWeb NLL at step 512. \(D\) is the difference from unit initialization for the same method and depth, computed before rounding. Bold marks the lower NLL in each pair.}
+\caption{Held-out FineWeb NLL at step 512 for seed 1234. \(D\) is the difference from unit initialization for the same method and depth, computed before rounding. Bold marks the lower NLL in each pair.}
 \label{tab:init_ablation}
 \end{table*}
 
@@ -274,7 +273,7 @@ With direct exits, we initialize each gate at zero or one and train it in both c
 
 \section{Mechanistic analysis}
 \label{sec:analysis}
-The router selects which tokens contribute to the gradient of each layer and gate. With direct exits, the balancing and logit penalties train the router, while language modeling changes the representations it receives (Appendix~\ref{app:routing}). A token keeps its route throughout a forward pass. Across updates, changes to these features can alter later routing decisions. We track the 15 runs in Table~\ref{tab:short} over 43 intervals ending at steps \(100,110,\ldots,510,512\) and follow both main runs to the full budget.
+The router selects which tokens contribute to the gradient of each layer and gate. With direct exits, the balancing and logit penalties train the router, while language modeling changes the representations it receives (Appendix~\ref{app:routing}). A token keeps its route throughout a forward pass. Across updates, changes to these features can alter later routing decisions. We summarize 43 intervals ending at steps \(100,110,\ldots,510,512\). Sections~\ref{sec:utilization} and~\ref{sec:synthesis} compare all three seeds. Sections~\ref{sec:local}--\ref{sec:pass_importance} follow seed 1234 to match the pass interventions.
 
 \begin{table*}[!t]
 \centering
@@ -287,14 +286,14 @@ The router selects which tokens contribute to the gradient of each layer and gat
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
 Method & \(\bar d\) & \(S\) & \(U\) & \(\bar d\) & \(S\) & \(U\) & \(\bar d\) & \(S\) & \(U\)\\
 \midrule
-Token-choice MoR & 1.685 & 3.71 & 2.62 & 1.789 & 4.26 & 3.54 & 2.448 & 5.18 & 7.59\\
-Uniform & 2.000 & 3.05 & 3.05 & 2.500 & 2.19 & 3.26 & 3.497 & 2.07 & 5.16\\
-Power law & 1.999 & 3.46 & 3.45 & 2.499 & 2.43 & 3.66 & 3.500 & 2.27 & 5.67\\
-Layer-and-recursion-specific ReZero & 2.001 & 0.47 & 0.48 & 2.499 & 0.61 & 0.92 & 3.502 & 1.31 & 3.28\\
-Recursion-specific ReZero & 2.000 & 0.51 & 0.51 & 2.502 & 0.53 & 0.80 & 3.500 & 0.71 & 1.76\\
+Token-choice MoR & 1.655 & 4.27 & 2.82 & 1.857 & 4.83 & 4.39 & 2.521 & 4.55 & 6.89\\
+Uniform & 1.999 & 2.83 & 2.83 & 2.500 & 2.33 & 3.48 & 3.499 & 2.00 & 5.00\\
+Power law & 2.000 & 3.08 & 3.08 & 2.499 & 2.55 & 3.82 & 3.500 & 2.11 & 5.26\\
+Layer-and-recursion-specific ReZero & 2.001 & 0.42 & 0.42 & 2.500 & 0.62 & 0.94 & 3.499 & 0.85 & 2.13\\
+Recursion-specific ReZero & 2.000 & 0.48 & 0.48 & 2.500 & 0.50 & 0.75 & 3.500 & 0.83 & 2.08\\
 \bottomrule
 \end{tabular*}
-\caption{Medians over 43 intervals. We compute \(S\) and \(U\) as percentages of local input RMS before taking medians, so the median of \(U\) can differ from the product of the medians of \(S\) and \(\bar d-1\).}
+\caption{Depth and relative updates at 1.07B tokens. We take the median over 43 intervals per run, then average across three seeds. We compute \(S\) and \(U\) as percentages of local input RMS within each interval before aggregation, so the summary for \(U\) can differ from the product of those for \(S\) and \(\bar d-1\).}
 \label{tab:strength}
 \end{table*}
 
@@ -320,9 +319,9 @@ Let \(q_j\) be the fraction of tokens reaching pass \(j\) in a reporting interva
 
 Only \(\bar d\) includes the first pass. Per-visit means require \(\bar d>1\). \(U\) and \(S\) weight local magnitudes by reach. Neither measures net displacement (Eq.~\eqref{eq:pass_shift}), since opposing updates contribute even when they cancel.
 
-Both ReZero variants have lower \(S\) and \(U\) than all three baselines at each \(K\) (Table~\ref{tab:strength}). At \(K=6\), the four scaling methods average about 3.50 passes per token, yet median \(S\) falls from 2.27\% for power-law scaling to 1.31\% and 0.71\% for the two ReZero variants.
+Both ReZero variants have lower \(S\) and \(U\) than all three baselines at each \(K\) (Table~\ref{tab:strength}). At \(K=6\), the four scaling methods average about 3.50 passes per token, yet \(S\) falls from 2.11\% for power-law scaling to 0.85\% and 0.83\% for the two ReZero variants.
 
-At \(K=3\), uniform scaling lowers \(S\) from 3.71\% to 3.05\% relative to Token-choice MoR. More tokens continue, so \(U\) rises from 2.62\% to 3.05\% despite the smaller updates per visit.
+At \(K=3\), uniform scaling lowers \(S\) from 4.27\% to 2.83\% relative to Token-choice MoR. More tokens continue, leaving \(U\) nearly unchanged at 2.82\% for MoR and 2.83\% for uniform scaling.
 
 \subsection{Mitigating local representation shift}
 \label{sec:local}
@@ -421,20 +420,21 @@ Weighting by reach raises both Pearson correlations across the 20 early pairs (T
 
 For passes \(j\geq 3\), the reach-weighted magnitude and angle have the same rank correlation with \(C_j\) (0.780). In the four full-budget pairs, reach alone has the highest Pearson correlation. The data therefore do not establish a universal ranking of these predictors.
 
-\subsection{Recursive update strength and predictive performance}
+\subsection{Can recursive updates be too small?}
 \label{sec:synthesis}
+Removing a pass measures how much a trained model relies on it. To ask how much refinement the model needs during training, we train separate models with a common coefficient on all extra visits. At \(K=6\) with direct exits, reducing this coefficient from 0.20 to 0.01 lowers NLL on every seed, by 0.0816 nats on average. We had expected 0.20 to beat both 0.01 and 1.00. In the one seed with all three evaluations, NLL instead rises from 4.0410 to 4.1452 to 4.5245 as the coefficient increases.
 
-A large update may be costly to remove from a trained model even if a different model learns to predict better with smaller updates. With direct exits at \(K=6\), the two gates reduce NLL by 0.5132 and 0.5118 nats relative to full strength (Table~\ref{tab:synthesis}). Both models average about 3.5 passes per token, yet \(S\) differs nearly twofold (1.31\% versus 0.71\%). The reach-weighted mean absolute coefficients are similar (0.1681 and 0.1546), but negative gates lower the signed means to 0.0757 and 0.1496.
+We also train \emph{Globally shared ReZero} with one gate for all layers and extra passes. Its final value averages 0.1003, yet its mean NLL is close to that of the 0.01 control (4.0292 versus 4.0329). Layer-and-recursion-specific ReZero has the lowest mean NLL (4.0209) with a relative update magnitude of 0.854\%, compared with 0.101\% for the 0.01 control (Table~\ref{tab:synthesis}, Appendix~\ref{app:direct_comparison}).
 
-To test whether excessively weak updates also hurt prediction, we plan to train a fixed \(0.01\) control and a single globally shared gate at each depth. We will compare \(0.01\), \(1/(K-1)\) and \(1\) under the same direct exit to test whether an intermediate coefficient lowers NLL relative to both extremes. We will then compare the learned scalar with the best of the three fixed values. These comparisons are pending (Appendices~\ref{app:direct_comparison} and~\ref{app:strength_stats}).
+Across methods, quadratic fits suggest a U-shaped relationship between strength and NLL. Yet the slope at low strengths changes sign across seeds (Figure~\ref{fig:strength_comparison}, Appendix~\ref{app:strength_stats}). Methods differ in where they apply updates and how these evolve during training. A minimum across methods therefore cannot tell us which constant to use.
 
 \section{Conclusion}
-The router determines how often a token revisits the shared layers. A learned scalar determines how much of each update it receives. Both ReZero variants limit local representation shift and improve early NLL at all three depths. At \(K=3\), two extra scalars suffice for 2.8615 NLL and 41.22\% mean zero-shot accuracy after 29.70 billion tokens. The third pass becomes more important for prediction even as its reach stays near one third. Counting passes alone misses this change.
+Learning update strength separately from recursion depth limits local representation shift and lowers mean early NLL at all three depths. At \(K=3\), two extra scalars suffice for 2.8569 NLL and 41.23\% mean zero-shot accuracy after 29.70 billion tokens. Even small updates can become costly to remove. Across separately trained models, the evidence for a penalty from overly weak updates remains inconclusive.
 
 Future work could explore how adaptive routing and recursive updates to token representations influence one another across passes~\citep{adaponderlm}. Studying this interaction across model sizes could reveal whether transferring gate values from smaller models helps larger models achieve comparable performance with fewer training tokens.
 
 \section*{Limitations}
-Our comparisons cover one model family, one seed per configuration and token-choice routing. In expert-choice routing, an update may also change which tokens enter the next pass. Only the two gated models at \(K=3\) reach the full training budget. The full-budget MoR baseline comes from a separate study. These comparisons leave uncertainty about the effects of model size, randomness, and differences between training and evaluation protocols.
+We study token-choice routing in one model family. Three seeds provide limited precision for small differences. We evaluate exit rules, initialization and pass removal on one seed. We test the 0.01 coefficient and global gate only at \(K=6\). Only the two proposed variants at \(K=3\) reach the full budget locally. The published MoR baseline may differ in training and evaluation protocol.
 
 Pooled angles and relative magnitudes summarize local updates. They cannot recover the trajectory of an individual token or establish whether a change harms its prediction. Global gradient norms do not reveal the alignment of the language-model and load-balancing gradients.
 
@@ -500,9 +500,9 @@ We follow the published MoR implementation.\footnote{\label{fn:mor-code}The \hre
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/util/trainer_pt.py\#L904-L915}{training objective},
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/evaluator.py\#L274-L279}{shot-count handling}, and
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/api/task.py\#L1414}{choice normalization}.}
-The 27 completed runs and six planned runs use seed 1234. We trained the 15 models in Table~\ref{tab:short}, including both full-budget runs, on Huawei Ascend 910B1 neural processing units (NPUs). We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
+We use seeds 1234, 2345 and 3456. Per seed we train the 15 configurations in Table~\ref{tab:short}, six exit controls, six initialization controls and two additional \(K=6\) models (Section~\ref{sec:synthesis}). Training uses Huawei Ascend 910B1 neural processing units (NPUs). We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
 
-We use the released 34-layer layout at \(K=4\) and six passes through five shared middle layers at \(K=6\). The two outer layers always execute once. The \(K=3\) ablation checkpoints for the two learned methods belong to the same trajectories as the main results. The exit and initialization controls bring the completed total to 27 runs and 29 distinct checkpoints. The six runs in Section~\ref{sec:synthesis} will stop at step 512 with the same depth-specific training schedules. We also evaluate eight of these checkpoints with subsets of the learned gates disabled (Section~\ref{sec:effective_depth}).
+All 87 runs reach step 512. We have held-out scores at this step for 45 core runs, six additional \(K=6\) runs and the 12 exit and initialization controls for seed 1234. We also evaluate six full-budget checkpoints from the same \(K=3\) training trajectories. Tables~\ref{tab:main} and~\ref{tab:short} average unrounded local scores with equal weight per seed. The eight checkpoints used for pass removal comprise the six early and two full-budget checkpoints of the proposed variants for seed 1234. The training figures and diagnostics from Appendix~\ref{app:early_passes} through Appendix~\ref{app:work} use this seed.
 
 \subsection{Language modeling and downstream metrics}
 The model comparisons and pass-removal experiments use the same 500 packed FineWeb sequences. We average negative log-likelihood over the scored next tokens. For downstream accuracy, each task family contributes one sixth of the reported mean. ARC contributes the mean of its Easy and Challenge scores.
@@ -514,7 +514,7 @@ Table~3 of \citet{bae2025mor} labels the downstream results as few-shot. The aut
 For length-normalized scores, we follow the paper's byte convention. The released evaluator (see footnote~\ref{fn:mor-code}) counts characters. These lengths can differ for non-ASCII choices.
 
 \subsection{Sample counts and ARC scores}
-The harness scored 5,153 LAMBADA examples, 10,042 HellaSwag examples, 1,838 PIQA examples, 1,267 WinoGrande examples, 2,376 ARC-Easy examples, 1,172 ARC-Challenge examples and 14,042 MMLU questions across 57 subjects. MMLU weights subjects by sample count. The respective accuracies of Layer-and-recursion-specific ReZero and Recursion-specific ReZero were 51.52\% and 51.81\% on ARC-Easy and 26.02\% and 27.30\% on ARC-Challenge. All differences and family means use unrounded scores.
+The harness scored 5,153 LAMBADA examples, 10,042 HellaSwag examples, 1,838 PIQA examples, 1,267 WinoGrande examples, 2,376 ARC-Easy examples, 1,172 ARC-Challenge examples and 14,042 MMLU questions across 57 subjects. MMLU weights subjects by sample count. The respective accuracies of Layer-and-recursion-specific ReZero and Recursion-specific ReZero were 51.09\% and 51.57\% on ARC-Easy and 27.13\% and 27.56\% on ARC-Challenge, averaged over seeds. All differences and family means use unrounded scores.
 
 \section{Routing and optimization objectives}
 \label{app:routing}
@@ -651,67 +651,60 @@ The four full-budget pairs come from just two models. Reach alone has the highes
 \centering
 \small
 \setlength{\tabcolsep}{2pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Method & Mean depth \(\bar d\) & \(\bar\epsilon\) & \(\overline{|\epsilon|}\) & \(S\) (\%) & \(S_\theta\) (\(^{\circ}\)) & FineWeb NLL \(\downarrow\)\\
+Method & \(\bar d\) & \(\bar\epsilon\) & \(\overline{|\epsilon|}\) & \(S\) (\%) & \(S_\theta\) (\(^{\circ}\)) & NLL \(\downarrow\) & Acc.\ \(\uparrow\)\\
 \midrule
-Token-choice MoR (direct exit) & N/A & 1.0000 & 1.0000 & N/A & N/A & 4.5245\\
-Uniform & 3.497 & 0.2000 & 0.2000 & 2.07 & 0.86 & 4.1452\\
-Power law & 3.500 & 0.2359 & 0.2359 & 2.27 & 0.96 & 4.0864\\
-Layer-and-recursion-specific ReZero & 3.502 & 0.0757 & 0.1681 & 1.31 & 0.58 & \textbf{4.0113}\\
-Recursion-specific ReZero & 3.500 & 0.1496 & 0.1546 & 0.71 & 0.31 & 4.0127\\
+Fixed coefficient \(0.01\) & 3.500 & 0.0100 & 0.0100 & 0.101 & 0.057 & \(4.0329\pm0.0492\) & 32.04\\
+Uniform & 3.499 & 0.2000 & 0.2000 & 2.000 & 0.878 & \(4.1145\pm0.0450\) & 31.69\\
+Power law & 3.500 & 0.2367 & 0.2367 & 2.109 & 0.941 & \(4.1023\pm0.0699\) & 31.57\\
+Globally shared ReZero & 3.500 & 0.1003 & 0.1003 & 0.613 & 0.279 & \(4.0292\pm0.0847\) & 31.94\\
+Layer-and-recursion-specific ReZero & 3.499 & 0.0651 & 0.1340 & 0.854 & 0.374 & \(\mathbf{4.0209}\pm0.0116\) & \textbf{32.10}\\
+Recursion-specific ReZero & 3.500 & 0.1379 & 0.1446 & 0.834 & 0.371 & \(4.0340\pm0.0305\) & 31.89\\
 \midrule
-Fixed coefficient \(0.01\) & \pendingresult & 0.0100 & 0.0100 & \pendingresult & \pendingresult & \pendingresult\\
-Globally shared ReZero & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+Token-choice MoR (direct exit) & 3.499 & 1.0000 & 1.0000 & 5.391 & 2.201 & \(4.5245^{\dagger}\) & \(30.62^{\dagger}\)\\
 \bottomrule
 \end{tabular*}
-\caption{Direct exits at \(K=6\). We weight the signed and absolute coefficients at step 512 by pass reach to obtain \(\bar\epsilon\) and \(\overline{|\epsilon|}\), respectively (Eq.~\eqref{eq:weighted_gates}). We report medians of \(\bar d\), \(S\) and \(S_\theta\) over 43 intervals. N/A indicates unavailable training logs for the direct-exit MoR control. Dashes mark pending results.}
+\caption{Direct exits at \(K=6\) after 1.07B tokens. We average across three seeds. Each run contributes the median depth, relative update and angle over 43 intervals and the reach-weighted signed and absolute coefficients at step 512 (Eq.~\eqref{eq:weighted_gates}). We report FineWeb NLL with sample standard deviation and mean zero-shot accuracy (\%). Bold marks the best means among fully evaluated methods. \(^{\dagger}\)Only seed 1234 has held-out scores for full strength. Its training statistics use all three seeds.}
 \label{tab:synthesis}
 \end{table*}
 
-With direct exits, Layer-and-recursion-specific ReZero and Recursion-specific ReZero lower NLL by 0.5132 and 0.5118 nats relative to Token-choice MoR (Table~\ref{tab:synthesis}). Uniform and power-law scaling assign the same total coefficient mass to the five extra passes. Power-law scaling favors earlier passes, which more tokens reach. This raises the weighted mean from 0.2000 to 0.2359.
-
-The two ReZero variants have similar mean absolute coefficients (0.1681 and 0.1546), but their signed means differ substantially (0.0757 and 0.1496). Negative gates (Figure~\ref{fig:deep}) account for 27.5\% of the reach-weighted absolute coefficient mass in Layer-and-recursion-specific ReZero and 1.6\% in Recursion-specific ReZero.
-
-\paragraph{How much refinement is useful?}
-Weak updates may leave a prediction unchanged, while strong updates may disrupt useful features. If both effects matter, NLL could be lowest at an intermediate strength. We test this hypothesis by training separate models with \(\epsilon_{\ell,j}=a\) at every layer and every extra pass. At each \(K\), the new \(a=0.01\) control applies 1\% of each proposed update. We reuse uniform scaling for the middle value \(a=u_K=1/(K-1)\) and Token-choice MoR with the direct exit for \(a=1\) (Tables~\ref{tab:short} and~\ref{tab:exit_ablation}). All three preserve the first pass and use the direct exit. The router and shared layers can adapt to each coefficient throughout training.
+\paragraph{Similar depths, different updates.}
+The seven methods average 3.50 passes per token to two decimal places (Table~\ref{tab:synthesis}). Reducing the fixed coefficient from 0.20 to 0.01 brings \(S\) from 2.000\% to 0.101\% and \(S_\theta\) from \(0.878^\circ\) to \(0.057^\circ\). The two proposed variants lie between these settings on both measures. Their absolute coefficients are close (0.1340 and 0.1446), yet their signed means differ by more than a factor of two. Negative gates account for 25.5\% and 2.3\% of the reach-weighted absolute coefficient mass, respectively, averaging the fractions computed within each run.
 
 \begin{table*}[!tbp]
 \centering
 \small
 \setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-& & \multicolumn{3}{c}{Fixed throughout training} & \multicolumn{2}{c}{Globally shared ReZero}\\
-\cmidrule(lr){3-5}\cmidrule(l){6-7}
-\(K\) & \(u_K\) & \(L_K(0.01)\downarrow\) & \(L_K(u_K)\downarrow\) & \(L_K(1)\downarrow\) & \(\gamma_{512}\) & NLL \(\downarrow\)\\
+ & \multicolumn{3}{c}{Fixed coefficient \(a\)} & \multicolumn{2}{c}{Globally shared ReZero} & \multicolumn{2}{c}{Proposed variants}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+Seed & \(0.01\) & \(0.20\) & \(1.00\) & \(\gamma_{512}\) & NLL & Layer \& recursion & Recursion\\
 \midrule
-3 & \(1/2\) & \pendingresult & 4.2584 & 4.2990 & \pendingresult & \pendingresult\\
-4 & \(1/3\) & \pendingresult & 4.1557 & 4.1942 & \pendingresult & \pendingresult\\
-6 & \(1/5\) & \pendingresult & 4.1452 & 4.5245 & \pendingresult & \pendingresult\\
+1234 & 4.0410 & 4.1452 & 4.5245 & 0.1230 & 4.1177 & \textbf{4.0113} & 4.0127\\
+2345 & 3.9802 & 4.0629 & --- & 0.0835 & \textbf{3.9488} & 4.0177 & 4.0204\\
+3456 & 4.0775 & 4.1355 & --- & 0.0942 & \textbf{4.0211} & 4.0338 & 4.0689\\
 \bottomrule
 \end{tabular*}
-\caption{One coefficient shared across all layers and extra passes. The fixed runs and Globally shared ReZero use the same training schedule and 1.07B-token budget at each depth. \(L_K(a)\) is held-out FineWeb NLL for training with constant \(a\). The last two columns give the learned scalar and its model's NLL at step 512. Dashes mark pending results.}
+\caption{FineWeb NLL by seed at \(K=6\) and step 512. The \(\gamma_{512}\) column gives the learned scalar. All other numeric entries after the seed are losses. Bold marks the lowest observed loss per row. Dashes indicate missing evaluations. Each constant applies to all layers on every extra pass.}
 \label{tab:global}
 \end{table*}
 
-The middle coefficient gives lower NLL than full strength at all three depths (Table~\ref{tab:global}). At \(K=6\), reducing \(a\) from \(1\) to \(0.2\) lowers NLL from 4.5245 to 4.1452. The new control tests whether a further decrease to \(0.01\) raises NLL. For each \(K\), we define two contrasts
+\paragraph{Training with a constant coefficient.}
+For seed \(s\), let \(L_s(a)\) be the held-out NLL of a model trained at \(K=6\) with \(\epsilon_{\ell,j}=a\) for all \(j\geq2\). We keep the first pass ungated and match the direct exit, data order, optimizer settings and token budget within seed. The model can adapt to its coefficient throughout training. Uniform scaling gives \(a=1/(K-1)=0.20\) and direct-exit MoR gives \(a=1\). We compare both endpoints with the middle setting,
 \begin{equation}
  \begin{aligned}
- D_{\rm low}&=L_K(0.01)-L_K(u_K),\\
- D_{\rm high}&=L_K(1)-L_K(u_K).
+ D_{{\rm low},s}&=L_s(0.01)-L_s(0.20),\\
+ D_{{\rm high},s}&=L_s(1)-L_s(0.20).
  \end{aligned}
  \label{eq:fixed_contrasts}
 \end{equation}
-A U-shaped pattern over these three settings requires \(D_{\rm low}>0\) and \(D_{\rm high}>0\). We test both directions jointly (Appendix~\ref{app:strength_stats}, Eq.~\eqref{eq:fixed_u}). Three levels can identify the best tested setting but cannot locate a continuous optimum.
+At seed 1234, NLL rises at each step from 4.0410 to 4.1452 to 4.5245 (Table~\ref{tab:global}). At both other seeds, 0.01 also beats 0.20. The available scores give no indication that the weakest tested coefficient impairs prediction relative to uniform scaling.
 
-\paragraph{Does a learned gate approach the best fixed coefficient?}
-\emph{Globally shared ReZero} learns one signed scalar \(\gamma\) per model, with \(\epsilon_{\ell,j}=\gamma\) for every layer and \(j\geq2\). It starts at zero, accumulates gradients from all extra visits and receives no weight decay. We compare its final value \(\gamma_{512}\) with the best tested fixed coefficient and report the NLL difference separately (Appendix~\ref{app:strength_stats}, Table~\ref{tab:fixed_stats}). Two models can end with similar coefficients yet differ in NLL because their shared layers adapted to different updates during training. Comparing this single gate with Recursion-specific ReZero tests the value of learning a separate strength for each extra pass.
+\paragraph{Does one learned gate recover the best fixed setting?}
+\emph{Globally shared ReZero} learns a single signed scalar \(\gamma\) across all layers and extra passes. It starts at zero and receives no weight decay. Its final values range from 0.0835 to 0.1230, well above 0.01, the better of the two settings evaluated on all seeds. It beats 0.01 on two seeds and trails by 0.0767 nats on the third. Its mean advantage is just 0.0037 nats (Table~\ref{tab:fixed_stats}). A learned gate changes throughout training, so its final value need not reproduce the behavior of a constant coefficient.
 
-\paragraph{Do intermediate strengths predict lower NLL across methods?}
-Our primary coefficient measure is \(\overline{|\epsilon|}\), the reach-weighted mean absolute coefficient. Taking absolute values before averaging prevents coefficients of opposite signs from cancelling. We repeat the analysis with \(\bar\epsilon\) to assess how retaining the sign changes the association with NLL. A negative gate reverses the current proposal and need not undo an earlier update.
-
-The same coefficient can produce different updates because the raw proposal depends on the layer and its input (Eq.~\eqref{eq:scale}). We therefore examine \(S\) and \(S_\theta\) separately. At each depth, we ask whether NLL falls at lower values of each predictor and rises at higher values. We also check for an interior minimum in a quadratic fit (Appendix~\ref{app:strength_geometry}, Tables~\ref{tab:geometry_runs} and~\ref{tab:geometry_shape}).
 
 \subsection{Per-pass updates in the early-training ablations}
 \label{app:early_passes}
@@ -779,7 +772,7 @@ The same coefficient can produce different updates because the raw proposal depe
  &  & \(\theta\) (\(^{\circ}\)) & 1.66 & 0.95 & 0.51 & 0.25 & 0.37\\
 \bottomrule
 \end{tabular*}
-\caption{Sampled layer updates by pass \(j\) for the 15 runs in Table~\ref{tab:short}, before exit weighting. Each arrow connects raw RMS to applied RMS. Bold marks updates with learned gates. \(R\) is applied RMS relative to input RMS and \(\theta\) is the pooled input--output angle. We take medians across shared layers, then across the 43 reporting intervals in Figure~\ref{fig:early}.}
+\caption{Sampled layer updates by pass \(j\) for the 15 configurations in Table~\ref{tab:short} at seed 1234, before exit weighting. Each arrow connects raw RMS to applied RMS. Bold marks updates with learned gates. \(R\) is applied RMS relative to input RMS and \(\theta\) is the pooled input--output angle. We take medians across shared layers, then across the 43 reporting intervals in Figure~\ref{fig:early}.}
 \label{tab:passes}
 \end{table*}
 
@@ -972,7 +965,7 @@ Steps & \(K\) & Method & LM & Exit & Work\\
 
 \subsection{Matched comparisons for the additional controls}
 \label{app:control_results}
-Table~\ref{tab:control_path} compares separately trained models at step 512. Starting from Token-choice MoR, we change one factor at a time. We switch to the direct exit, replace fixed unit coefficients with trainable scalars initialized to one, then change their initialization to zero. The differences depend on this order (Section~\ref{sec:exit_ablation}).
+Table~\ref{tab:control_path} compares separately trained models at step 512 for seed 1234. Starting from Token-choice MoR, we change one factor at a time. We switch to the direct exit, replace fixed unit coefficients with trainable scalars initialized to one, then change their initialization to zero. The differences depend on this order (Section~\ref{sec:exit_ablation}).
 The effect of the exit rule depends on the recursive update (Table~\ref{tab:exit_ablation}). At full strength, switching to the direct exit raises NLL by 0.1776 nats at \(K=3\) and lowers it by 0.0700 and 0.3129 nats at \(K=4\) and \(K=6\), respectively. With Recursion-specific ReZero, the direct exit lowers NLL at every depth, by 1.4066--1.8542 nats.
 
 \begin{table*}[!tbp]
@@ -1027,7 +1020,7 @@ Routing and padding can change work at a fixed input-token budget. At \(K=6\), f
   & \(\beta_j\), init. 1 & Direct & 20.74 & 1.13 & 25.47 & 53.86 & 50.04 & 27.10 & 23.61 & 30.20\\
 \bottomrule
 \end{tabular*}
-\caption{Additional controls at step 512. Work counts executed token-layers per input token. Zero-shot accuracies and the six-family mean are percentages, using the abbreviations and averaging rules of Table~\ref{tab:main}. The initialization applies to every trainable scalar on extra passes.}
+\caption{Additional controls at step 512 for seed 1234. Work counts executed token-layers per input token. Zero-shot accuracies and the six-family mean are percentages, using the abbreviations and averaging rules of Table~\ref{tab:main}. The initialization applies to every trainable scalar on extra passes.}
 \label{tab:control_tasks}
 \end{table*}
 
@@ -1035,7 +1028,7 @@ With the weighted exit, Recursion-specific ReZero scores 0.00\% on LAMBADA at al
 
 \section{Pass interventions and sensitivity to the NLL tolerance}
 \label{app:effective_depth}
-We score all \(2^{K-1}\) subsets per checkpoint and restore the gates after each intervention. Of the 96 scores, eight reproduce the unmodified NLLs in Tables~\ref{tab:main} and~\ref{tab:short} at the reported precision.
+We score all \(2^{K-1}\) subsets per checkpoint and restore the gates after each intervention. Of the 96 scores, eight reproduce the unmodified seed-1234 NLLs that contribute to Tables~\ref{tab:main} and~\ref{tab:short}.
 
 \begin{figure*}[!tbp]
 \centering
@@ -1077,107 +1070,64 @@ At \(K=6\), the largest NLL increase with pass two enabled is 0.00292 nats acros
 \paragraph{Uncertainty near a threshold.}
 We apply Eq.~\eqref{eq:effective_depth} to unrounded means. The 95\% intervals in Table~\ref{tab:depth_sensitivity} use the 2.5th and 97.5th percentiles of the mean NLL changes from 2,000 paired bootstrap resamples of the 500 sequences. They describe each fixed intervention within one checkpoint and exclude uncertainty from subset selection and training seeds. At \(K=6\), the mean increase of 0.000945 for Recursion-specific ReZero falls below 0.001, but its interval crosses that threshold.
 
-\begin{table*}[!t]
-\centering
-\small
-\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrrrrr@{}}
-\toprule
-\(K\) & \(D_{\rm low}\) [95\% CI] & \(D_{\rm high}\) [95\% CI] & \(p_{\rm adj}\) & \(\mathcal A_K^\star\) & \(d_{\rm gate}\) & \(D_{\rm gate}\)\\
-\midrule
-3 & \pendingresult & \(\approx +0.0406\) [\pendingresult] & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-4 & \pendingresult & \(\approx +0.0385\) [\pendingresult] & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-6 & \pendingresult & \(\approx +0.3793\) [\pendingresult] & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-\bottomrule
-\end{tabular*}
-\caption{Fixed-coefficient contrasts and learned-gate agreement at step 512. Approximate \(D_{\rm high}\) values use the rounded NLLs in Table~\ref{tab:global}. Brackets denote paired 95\% intervals. Dashes mark pending estimates.}
-\label{tab:fixed_stats}
-\end{table*}
-
 \section{Testing for a U-shaped relationship with NLL}
 \label{app:strength_stats}
-\subsection{Comparing three fixed coefficients}
-At each \(K\), we compare three models, each trained with a different constant \(a\) on all extra visits (Table~\ref{tab:global}). We keep the exit rule, training data order, optimizer settings and input-token budget fixed. Routes can differ as the models learn. We exclude the weighted-exit baseline because changing the exit also changes prediction (Section~\ref{sec:exit_ablation}).
-
-The two contrasts in Eq.~\eqref{eq:fixed_contrasts} compare each endpoint with the same middle setting. A positive \(D_{\rm low}\) means that NLL falls as \(a\) increases from \(0.01\) to \(u_K\). A positive \(D_{\rm high}\) means that NLL rises as \(a\) increases from \(u_K\) to \(1\). We test the following pair of hypotheses~\citep{lind2010with,berger1982multiparameter}
+\subsection{Paired comparisons of fixed coefficients}
+If both weak and strong updates hurt prediction, the middle setting should outperform both endpoints. We assess this prediction at \(K=6\), the only depth with a 0.01 control. For the across-seed means \(\mu_{\rm low}\) and \(\mu_{\rm high}\) of the paired differences in Eq.~\eqref{eq:fixed_contrasts}, the directional hypotheses are~\citep{lind2010with,berger1982multiparameter}
 \begin{equation}
  \begin{aligned}
-  H_0&:\ D_{\rm low}\leq 0\ \text{or}\ D_{\rm high}\leq 0\\
-  H_1&:\ D_{\rm low}>0\ \text{and}\ D_{\rm high}>0 .
+ H_0&:\ \mu_{\rm low}\leq0\ \text{or}\ \mu_{\rm high}\leq0,\\
+ H_1&:\ \mu_{\rm low}>0\ \text{and}\ \mu_{\rm high}>0.
  \end{aligned}
  \label{eq:fixed_u}
 \end{equation}
 
-\paragraph{Paired uncertainty.}
-The aggregate losses suffice for point estimates. To estimate uncertainty we will retain individual losses for all 500 sequences in their original order, rescoring models for which only the mean is available. We group consecutive sequences into 50 blocks of ten and draw 20,000 bootstrap samples of 50 blocks with replacement, using identical indices for all models. This preserves pairing and allows dependence within blocks~\citep{mackinnon2023cluster}. We report pointwise 95\% percentile intervals. The intervals quantify variation across evaluation text for the trained models. Estimating variation across training runs would require additional seeds.
-
-For either contrast \(D\), let \(\widehat D\) denote the observed difference and \(D_b^*\) its value in resample \(b\). Centering the bootstrap distribution at the null boundary~\citep{hall1991guidelines} gives the one-sided estimate
-\[
- p_D=\frac{1+\sum_{b=1}^{20000}\mathbf{1}\{D_b^*-\widehat D\geq\widehat D\}}{20001}.
-\]
-The intersection--union test uses the larger of the two one-sided \(p\)-values~\citep{berger1982multiparameter}. We adjust across the three depths by reporting \(p_{\rm adj}=\min\{1,3\max(p_{\rm low},p_{\rm high})\}\)~\citep{bland1995multiple}. We require \(p_{\rm adj}<0.05\) and positive estimates for both contrasts. Because the middle and upper losses were already available when we designed the comparison, we treat this analysis as exploratory.
-
-\begin{table*}[!t]
-\centering
-\small
-\setlength{\tabcolsep}{1.5pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l*{10}{r}@{}}
-\toprule
- & \multicolumn{5}{c}{\(K=3\)} & \multicolumn{5}{c}{\(K=4\)}\\
-\cmidrule(lr){2-6}\cmidrule(l){7-11}
-Method & \(\bar\epsilon\) & \(\overline{|\epsilon|}\) & \(S\) & \(S_\theta\) & NLL \(\downarrow\) & \(\bar\epsilon\) & \(\overline{|\epsilon|}\) & \(S\) & \(S_\theta\) & NLL \(\downarrow\)\\
-\midrule
-Token-choice MoR (direct exit) & 1.0000 & 1.0000 & N/A & N/A & 4.2990 & 1.0000 & 1.0000 & N/A & N/A & 4.1942\\
-Uniform & 0.5000 & 0.5000 & 3.05 & 1.48 & 4.2584 & 0.3333 & 0.3333 & 2.19 & 0.96 & 4.1557\\
-Power law & 0.5349 & 0.5349 & 3.46 & 1.65 & 4.2165 & 0.3716 & 0.3716 & 2.43 & 1.06 & 4.1289\\
-Layer-and-recursion-specific ReZero & 0.0620 & 0.1320 & 0.47 & 0.25 & 4.0526 & 0.0845 & 0.1483 & 0.61 & 0.31 & 4.0140\\
-Recursion-specific ReZero & 0.1644 & 0.1644 & 0.51 & 0.28 & 4.0741 & 0.1835 & 0.1856 & 0.53 & 0.26 & 4.0079\\
-\midrule
-Fixed coefficient \(0.01\) & 0.0100 & 0.0100 & \pendingresult & \pendingresult & \pendingresult & 0.0100 & 0.0100 & \pendingresult & \pendingresult & \pendingresult\\
-Globally shared ReZero & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-\bottomrule
-\end{tabular*}
-\caption{Direct-exit comparisons at step 512. Table~\ref{tab:synthesis} gives the corresponding \(K=6\) values. \(S\) (\%) and \(S_\theta\) (degrees) are medians over 43 intervals. N/A marks unavailable measurements and dashes mark pending results.}
-\label{tab:geometry_runs}
-\end{table*}
-
-\subsection{Agreement between learned and fixed coefficients}
-Globally shared ReZero learns its scalar from training gradients without access to the fixed models' evaluation scores. At each depth, let \(\mathcal A_K^\star\) contain the values of \(a\in\{0.01,u_K,1\}\) with the lowest \(L_K(a)\). Let \(L_K^{\rm global}\) denote the NLL of Globally shared ReZero. We report
-\[
- \begin{aligned}
- d_{\rm gate}&=\min_{a\in\mathcal A_K^\star}|\gamma_{512}-a|,
- \\
- D_{\rm gate}&=L_K^{\rm global}-\min_{a\in\{0.01,u_K,1\}}L_K(a).
- \end{aligned}
-\]
-We use the signed scalar recorded after step 512. A small \(d_{\rm gate}\) means the gate ends close to a best fixed value. A negative \(D_{\rm gate}\) favors learning the coefficient. These comparisons are descriptive because we select and report the best fixed setting on the same test sequences.
-
-\begin{table*}[!t]
+\begin{table*}[!tbp]
 \centering
 \small
 \setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ccrrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
-\(K\) & Predictor \(x\) & Planned runs & \(b_-\) & \(b_+\) & \(f'(x_{\min})\) & \(f'(x_{\max})\) & \(x^\star\)\\
+ & \multicolumn{2}{c}{Fixed contrasts} & Gate distance & \multicolumn{3}{c}{NLL difference from fixed \(0.01\)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-4}\cmidrule(l){5-7}
+Seed & \(D_{{\rm low},s}\) & \(D_{{\rm high},s}\) & \(|\gamma_{512}-0.01|\) & Global & Layer \& recursion & Recursion\\
 \midrule
-3 & \(\overline{|\epsilon|}\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
- & \(\bar\epsilon\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
- & \(S\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
- & \(S_\theta\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+1234 & \(-0.1042\) & \(+0.3793\) & 0.1130 & \(+0.0767\) & \(-0.0297\) & \(-0.0283\)\\
+2345 & \(-0.0827\) & --- & 0.0735 & \(-0.0314\) & \(+0.0374\) & \(+0.0402\)\\
+3456 & \(-0.0580\) & --- & 0.0842 & \(-0.0564\) & \(-0.0438\) & \(-0.0086\)\\
 \midrule
-4 & \(\overline{|\epsilon|}\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
- & \(\bar\epsilon\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
- & \(S\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
- & \(S_\theta\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
-\midrule
-6 & \(\overline{|\epsilon|}\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
- & \(\bar\epsilon\) & 7 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
- & \(S\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
- & \(S_\theta\) & 6 & \pendingresult & \pendingresult & \pendingresult & \pendingresult & \pendingresult\\
+Mean & \(-0.0816\) & --- & 0.0903 & \(-0.0037\) & \(-0.0120\) & \(+0.0011\)\\
+Sample SD & 0.0231 & --- & 0.0205 & 0.0707 & 0.0434 & 0.0352\\
 \bottomrule
 \end{tabular*}
-\caption{U-shape analysis of FineWeb NLL. Slopes are in nats per unit of \(x\). Dashes mark pending estimates.}
-\label{tab:geometry_shape}
+\caption{Paired differences at \(K=6\) using unrounded values from Table~\ref{tab:global}. Both fixed contrasts compare an endpoint with 0.20. The final three columns subtract the NLL at 0.01 from each learned model's NLL for the same seed. Negative entries in these columns favor learned gates. Dashes indicate insufficient evaluation coverage.}
+\label{tab:fixed_stats}
+\end{table*}
+
+The mean of \(D_{{\rm low},s}\) is \(-0.0816\) nats. All three estimates have the opposite sign to the U-shaped prediction (Table~\ref{tab:fixed_stats}). The paired 95\% \(t\) interval across seeds is \([-0.1391,-0.0241]\) nats. This interval assumes independent, normally distributed differences, an assumption difficult to assess with three seeds (two degrees of freedom). The upper contrast is positive for the one seed with all three losses. With no estimate of its variability across seeds, we report no joint \(p\)-value. The fixed-coefficient evaluations retain aggregate losses, so a paired bootstrap over evaluation sequences is unavailable here. Sample standard deviations describe variation across training seeds on the same test text.
+
+These contrasts test whether 0.20 beats both observed endpoints. They cannot rule out a minimum between 0.01 and 0.20 or below 0.01. In particular, the models trained with a fixed coefficient do not sample the region near the mean learned global coefficient of 0.1003.
+
+\begin{table*}[!tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l*{10}{r}@{}}
+\toprule
+ &\multicolumn{5}{c}{\(K=3\)} &\multicolumn{5}{c}{\(K=4\)}\\
+\cmidrule(lr){2-6}\cmidrule(l){7-11}
+Method & \(\bar\epsilon\) & \(\overline{|\epsilon|}\) & \(S\) & \(S_\theta\) & NLL \(\downarrow\) & \(\bar\epsilon\) & \(\overline{|\epsilon|}\) & \(S\) & \(S_\theta\) & NLL \(\downarrow\)\\
+\midrule
+Uniform & 0.5000 & 0.5000 & 2.83 & 1.35 & 4.1804 & 0.3333 & 0.3333 & 2.33 & 1.02 & 4.1173\\
+Power law & 0.5333 & 0.5333 & 3.08 & 1.49 & 4.1484 & 0.3722 & 0.3722 & 2.55 & 1.17 & 4.1202\\
+Layer-and-recursion-specific ReZero & 0.0541 & 0.1255 & 0.42 & 0.22 & \textbf{4.0388} & 0.0987 & 0.1596 & 0.62 & 0.31 & \textbf{4.0116}\\
+Recursion-specific ReZero & 0.1553 & 0.1609 & 0.48 & 0.24 & 4.0494 & 0.1853 & 0.1874 & 0.50 & 0.26 & 4.0121\\
+\midrule
+Token-choice MoR (direct exit) & 1.0000 & 1.0000 & 4.48 & 2.03 & \(4.2990^{\dagger}\) & 1.0000 & 1.0000 & 4.89 & 2.08 & \(4.1942^{\dagger}\)\\
+\bottomrule
+\end{tabular*}
+\caption{Three-seed means for direct exits at the two smaller depths, using the conventions of Table~\ref{tab:synthesis}. \(S\) is in percent and \(S_\theta\) in degrees. \(^{\dagger}\)Only seed 1234 has full-strength direct-exit NLL. Neither depth includes a fixed 0.01 or globally shared gate experiment.}
+\label{tab:geometry_runs}
 \end{table*}
 
 \subsection{Reach-weighted coefficients and representation changes}
@@ -1196,12 +1146,43 @@ We weight each step-512 coefficient by the fraction \(q_j\) of tokens reaching i
 \end{equation}
 A shared gate counts once per layer that uses it. A constant \(a\) gives \(a\) and \(|a|\) regardless of reach. For Globally shared ReZero, \(a=\gamma_{512}\) at this step. When \(\overline{|\epsilon|}>0\), negative gates contribute a fraction \((1-\bar\epsilon/\overline{|\epsilon|})/2\) of the weighted absolute coefficient mass.
 
-\paragraph{Slopes on either side of the median.}
-At each \(K\), we will use seven runs for the coefficient means and six for \(S\) and \(S_\theta\), which are unavailable for the full-strength baseline. Each run contributes one point per available predictor \(x\).
+We compute these means within each run. For \(\bar d\), \(S\) and \(S_\theta\) we take the median of the 43 interval values within each run, then average the run summaries with equal weight across seeds. At \(K=3,4\) both proposed variants produce smaller relative updates and angles than uniform and power-law scaling (Table~\ref{tab:geometry_runs}). Four methods per depth have complete scores, too few for two disjoint groups of three.
 
-We regress NLL on the three lowest and three highest unrounded \(x\) values separately, fitting each line by least squares with an intercept. We check for \(b_-<0\) below the median and \(b_+>0\) above it~\citep{simonsohn2018two}. We omit the slope comparison if a tie crosses a group boundary or either group has constant \(x\).
+\subsection{Curvature across methods at depth six}
+\begin{table*}[!t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Linear slopes} & \multicolumn{3}{c}{Quadratic fit} & \multicolumn{2}{c}{Slope signs}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(l){7-8}
+Predictor \(x\) & \(b_-\) & \(b_+\) & \(f'(x_{\min})\) & \(f'(x_{\max})\) & \(x^\star\) & By seed & Omit one\\
+\midrule
+\(\overline{|\epsilon|}\) & \(-0.08524\) & 0.79920 & \(-0.3766\) & 1.1535 & 0.0658 & 1/3 & 2/3\\
+\(\bar\epsilon\) & \(-0.05662\) & 0.75527 & \(-0.2152\) & 1.0109 & 0.0498 & 2/3 & 1/3\\
+\(S\) (\%) & \(-0.00007\) & 0.07177 & \(-0.0293\) & 0.1097 & 0.5239 & 2/3 & 2/3\\
+\(S_\theta\) (\(^{\circ}\)) & \(-0.00030\) & 0.15983 & \(-0.0585\) & 0.2459 & 0.2271 & 2/3 & 2/3\\
+\bottomrule
+\end{tabular*}
+\caption{Exploratory fits to the six fully evaluated methods in Table~\ref{tab:synthesis}. Each point averages three seeds. Slopes are in nats per unit of \(x\). The last two columns count fits with \(b_-<0<b_+\) when fitting seeds separately or omitting each seed in turn and averaging the other two.}
+\label{tab:geometry_shape}
+\end{table*}
 
-\paragraph{Quadratic check.}
-We fit \(f(x)=c_0+c_1 x+c_2 x^2\) to all six or seven observations. We report \(x^\star=-c_1/(2c_2)\) only if \(f'(x_{\min})<0<f'(x_{\max})\)~\citep{lind2010with}. These exploratory fits cannot identify an optimal fixed coefficient because gates and routing evolve together.
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.90\linewidth]{figures/strength_comparison.pdf}
+\caption{Update strength and FineWeb NLL at \(K=6\) after 1.07B tokens. A connects the two fixed coefficients evaluated for each seed. In B--D each marker represents a method averaged over the same three seeds. Dashed curves are descriptive quadratic fits. The lower end of each curve depends on a few methods with similar losses.}
+\label{fig:strength_comparison}
+\end{figure*}
+
+\paragraph{What does a fitted minimum mean?}
+The fixed comparison changes one constant. Here we also include power-law scaling and learned gates, which allocate updates differently. We use one point per method, pairing its mean predictor with its mean NLL. We exclude full strength from the three-seed fit and never count successive training intervals as independent models.
+
+We sort the six unrounded points by each predictor and fit lines with intercepts to the lowest and highest three by least squares. We check for \(b_-<0<b_+\) descriptively~\citep{simonsohn2018two}. We also fit \(f(x)=c_0+c_1x+c_2x^2\) to all six points and report \(x^\star=-c_1/(2c_2)\) when \(f'(x_{\min})<0<f'(x_{\max})\)~\citep{lind2010with}.
+
+All four quadratics have interior minima (Table~\ref{tab:geometry_shape}, Figure~\ref{fig:strength_comparison}). The lower slopes for magnitude and angle are nearly flat. For the absolute coefficient, the lower slope is \(-0.0852\) across means and \(+0.0363\), \(+0.2357\) and \(-0.5117\) for seeds 1234, 2345 and 3456. Omitting seed 3456 changes it to \(+0.0787\). We sort the predictors anew for each fit.
+
+Including full strength at seed 1234 gives seven points. Fitting the outer three on each side gives positive lower slopes for all four predictors. For the absolute coefficient the quadratic also loses its interior minimum. Higher NLL at the upper end is more consistent across seeds than a penalty at the lower end.
 
 \end{document}

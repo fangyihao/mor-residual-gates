@@ -9,15 +9,13 @@ The manuscript uses the [official ACL pdfLaTeX template](https://github.com/acl-
 | Anonymous review | `latexmk -pdf -interaction=nonstopmode -halt-on-error acl_latex.tex` | `acl_latex.pdf` |
 | Named version | `latexmk -pdf -interaction=nonstopmode -halt-on-error acl_final.tex` | `acl_final.pdf` |
 
-Edit `acl_latex.tex` for both versions. The named entry point `acl_final.tex` supplies the author details and acknowledgments and selects ACL final mode. The old `recursive_residual_gates.tex` entry point forwards to the anonymous review version. For an anonymous build, use `acl_latex.tex`, `acl.sty`, `acl_natbib.bst`, `references.bib` and the ten PDFs in `figures/`. Keep the named entry point and the repository history out of anonymous materials.
+Edit `acl_latex.tex` for both versions. The named entry point `acl_final.tex` supplies the author details and acknowledgments and selects ACL final mode. The old `recursive_residual_gates.tex` entry point forwards to the anonymous review version. For an anonymous build, use `acl_latex.tex`, `acl.sty`, `acl_natbib.bst`, `references.bib` and the eleven PDFs in `figures/`. Keep the named entry point and the repository history out of anonymous materials.
 
 The main text through the conclusion fits the eight-page long-paper review limit. Limitations follows the conclusion. The unnumbered acknowledgments appear immediately before the references in the named version. Appendices follow the references. After edits, recheck pagination and anonymity against the [ACL guidelines](https://acl-org.github.io/ACLPUB/formatting.html) and [ARR call for papers](https://aclrollingreview.org/cfp).
 
-Training logs and step-512 evaluation results are available for fixed 0.01 and globally shared ReZero at K=6 for all three seeds. The manuscript still uses dashes for pending results and statistical estimates. N/A denotes missing training measurements for the direct-exit MoR control. Check the status of those comparisons before submission.
-
 ## Reproduce figures and statistics
 
-The scripts read seed 1234 from the [experiment logs](logs/) to reproduce the figures and statistics below without model checkpoints or retraining.
+The analyses read the [experiment logs](logs/) without rescoring checkpoints. The main comparisons use seeds 1234, 2345 and 3456. The pass interventions, associated training trajectories and exit-rule and initialization comparisons use seed 1234, which has complete evaluations for those experiments.
 
 | Directory | Contents |
 | --- | --- |
@@ -33,6 +31,7 @@ Run the following commands from the `paper/` directory.
 python -m pip install numpy matplotlib scipy
 python plot_gate_results.py
 python analyze_recursions.py
+python analyze_strength.py
 python plot_effective_depth.py
 python plot_pass_importance.py
 ```
@@ -40,10 +39,16 @@ python plot_pass_importance.py
 - `plot_gate_results.py` generates Figures 1, 2, 4–6, 8 and 9. For Table 11 in Appendix F.3, it prints one line per method, maximum depth K and pass j, including the ungated first pass (65 lines). Each line reports raw and applied RMS, relative update magnitude (%), input–output angle (degrees) and the fraction of tokens reaching the pass (%). The script computes ratios and angles from each layer's pooled RMS values, takes medians across layers within each report, then takes medians over the 43 reports. Reach is the median of the 43 reported fractions.
   - At K = 6, the script compares the layer medians of applied RMS on passes 5 and 6 within each report. It also counts negative shared gates on pass 6 at report ends. Hidden states are sampled on the first microbatch of each interval. Gate parameters are logged at the end.
   - For Table 12 in Appendix F.4, the script prints the final per-pass medians and counts of complete post-512 observations for both full runs. The Recursion-specific ReZero interval ending at step 6,380 has no third-pass hidden sample and is excluded from paired comparisons.
-- `analyze_recursions.py` generates Figure 7. It prints depth, relative update and angle statistics (Sections 5.1–5.2, Tables 6 and 9) and gradient diagnostics (Section 5.4 and Appendix G.1, Table 13). It uses all post-512 reports for gradient diagnostics, including the one with a missing hidden sample. It verifies that the early checkpoints used identical packed evaluation inputs.
+- `analyze_recursions.py` generates Figure 7. It prints seed-1234 depth, relative update and angle statistics (Sections 5.1–5.2) and gradient diagnostics (Section 5.4 and Appendix G.1, Table 13). It uses all post-512 reports for gradient diagnostics, including the one with a missing hidden sample. It verifies that the early checkpoints used identical packed evaluation inputs.
 - `plot_effective_depth.py` checks the paired input fingerprints and all 96 scores, prints the data for Tables 7 and 17, and generates Figure 10 (Section 5.5 and Appendix I). It uses the mean NLL change to select the minimum retained depth for each tolerance. The paired intervals describe each fixed intervention.
 - `plot_pass_importance.py` generates Figure 3 and prints the per-pass values, the Pearson and Spearman correlations in Table 8 (Section 5.6), and the sensitivity checks in Appendix F.1. It computes the pooled input–output angle in degrees for each layer using the logged RMS values. It then takes the median across layers and reports both the angle and its product with token reach. Each extra pass contributes one signed NLL change from disabling that pass alone. The script matches it to the training interval ending at the checkpoint and analyzes steps 512 and 14,161 separately.
-- Table 9 (Appendix F.2) compares K = 6 models with direct exits. For each of the 43 early intervals, `analyze_recursions.py` multiplies each extra pass’s median angle across layers by the fraction of tokens reaching it. The sum is U_theta. Dividing by mean depth minus one gives S_theta. Table 9 reports the median of the interval values of S_theta in degrees, alongside the depth and update summaries from Table 6. The Exit column in Table 14 covers the final interval alone.
+- `analyze_strength.py` generates Figure 11 and prints the three-seed comparisons for Tables 2, 3, 6, 9, 10 and 18–20. It checks the packed step-512 inputs and the agreement between reported reach and cumulative exit fractions. It computes depth, relative update and angle medians over 43 intervals separately for each run. The signed and absolute gate means use step-512 coefficients weighted by reach in the last interval. Each seed receives equal weight.
+
+### Interpreting the strength analysis
+
+At K=6, Table 9 includes three training logs per method. The full-strength direct-exit control has held-out scores for seed 1234 alone. The three-seed fits use the six other direct-exit methods, with one point per method. Table 20 also checks the slopes separately by seed and with each seed omitted in turn. The script prints a seven-method check for seed 1234.
+
+Table 18 pairs the fixed 0.01 and 0.20 models by training seed. The paired t interval describes variation across seeds on one test set. The full-strength contrast is available for one seed, so the paper gives no joint U-shape p-value. The lower depths lack the 0.01 and global gate controls and appear separately in Table 19.
 
 The scripts write PDFs in `figures/` and print the statistics used in the manuscript. They leave the logs, training code and LaTeX source unchanged.
 

@@ -15,9 +15,9 @@ DEPTHS = (3, 4, 6)
 LEARNED = ("rezero", "rezero_stage")
 
 
-def read_rows(training, method, k):
-    name = f"paper_mor_token_k{k}_{method}_seed1234"
-    rows = [r for r in training_rows(training, method, k) if r["step"] >= 100]
+def read_rows(training, method, k, seed=1234):
+    name = f"paper_mor_token_k{k}_{method}_seed{seed}"
+    rows = [r for r in training_rows(training, method, k, seed) if r["step"] >= 100]
     steps = [r["step"] for r in rows]
     if steps != sorted(set(steps)) or steps[:len(EARLY)] != EARLY:
         raise ValueError(f"Missing or repeated intervals in {name}")

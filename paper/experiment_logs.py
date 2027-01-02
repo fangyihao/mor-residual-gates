@@ -1,4 +1,4 @@
-"""Paths and training records for the seed-1234 paper analyses."""
+"""Paths and training records for the paper analyses."""
 import json
 from pathlib import Path
 
@@ -9,10 +9,10 @@ EVALUATION = LOGS / "eval"
 INTERVENTIONS = LOGS / "gate_skips"
 
 
-def training_rows(root, method, k):
+def training_rows(root, method, k, seed=1234):
     """Read one run in order, using either its complete file or both parts."""
     pretrain = root / "pretrain" if (root / "pretrain").is_dir() else root
-    run = pretrain / f"paper_mor_token_k{k}_{method}_seed1234"
+    run = pretrain / f"paper_mor_token_k{k}_{method}_seed{seed}"
     full = run / "training_metrics.jsonl"
     # Some checkouts also contain a manually joined copy. Never read both forms.
     if full.is_file():
