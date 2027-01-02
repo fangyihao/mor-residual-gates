@@ -313,6 +313,9 @@ def test_npu_paper_matrix(launch, options, short_step, only):
     (["--global-ablations"], [3, 4, 6], "global_fixed_001"),
     (["--global-ablations", "--ablation-ks", "4"], [4], "global_fixed_001"),
     (["--global-ablations", "--ablation-ks", "3,6"], [3, 6], "global_fixed_001"),
+    (["--fixed-ablations", "0.001", "--ablation-ks", "6"], [6], "fixed_0001"),
+    (["--fixed-ablations", "0", "--ablation-ks", "6"], [6], "fixed_0"),
+    (["--fixed-ablations", "both", "--ablation-ks", "6"], [6], "fixed_0001-fixed_0"),
 ])
 def test_npu_token_controls(launch, options, depths, panel):
     from omegaconf import OmegaConf
@@ -324,7 +327,11 @@ def test_npu_token_controls(launch, options, depths, panel):
         "exit": [("full", "full_direct"), ("rezero_stage", "rezero_stage_weighted")],
         "init1_both": [("rezero", "rezero_init1"), ("rezero_stage", "rezero_stage_init1")],
         "global_fixed_001": [("rezero_global", "rezero_global"), ("fixed", "fixed_001")],
+        "fixed_0001": [("fixed", "fixed_0001")],
+        "fixed_0": [("fixed", "fixed_0")],
+        "fixed_0001-fixed_0": [("fixed", "fixed_0001"), ("fixed", "fixed_0")],
     }
+    coefficients = {"fixed_001": 0.01, "fixed_0001": 0.001, "fixed_0": 0.0}
     expected = [(k, mode, method) for k in depths for mode, method in controls[panel]]
     for (_, args, _), (k, mode, method) in zip(calls, expected, strict=True):
         start = args.index("--config-name") + 1
@@ -335,7 +342,7 @@ def test_npu_token_controls(launch, options, depths, panel):
         assert cfg.recursive.num_recursion == k
         assert cfg.mor.token.exit_rule == ("weighted" if method == "rezero_stage_weighted" else "direct")
         assert cfg.recursive.residual.get("gate_init") == (1.0 if panel == "init1_both" else None)
-        assert cfg.recursive.residual.get("coefficient") == (0.01 if mode == "fixed" else None)
+        assert cfg.recursive.residual.get("coefficient") == coefficients.get(method)
         assert cfg.num_train_steps == (14216 if k == 4 else 14161)
         assert cfg.stop_steps == cfg.ablation_checkpoint_step == 512
         assert cfg.name == f"paper_mor_token_k{k}_{method}_seed1234"

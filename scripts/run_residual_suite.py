@@ -24,10 +24,17 @@ EXIT_ABLATIONS = {
     "full_direct": ("recursive.residual.mode=full", "++mor.token.exit_rule=direct"),
     "rezero_stage_weighted": ("recursive.residual.mode=rezero_stage", "++mor.token.exit_rule=weighted"),
 }
+
+
+def fixed_control(coefficient):
+    return ("recursive.residual.mode=fixed", f"++recursive.residual.coefficient={coefficient}",
+            "++mor.token.exit_rule=direct")
+
+
+FIXED_ABLATIONS = {"0.001": "fixed_0001", "0": "fixed_0"}
 GLOBAL_ABLATIONS = {
     "rezero_global": ("recursive.residual.mode=rezero_global", "++mor.token.exit_rule=direct"),
-    "fixed_001": ("recursive.residual.mode=fixed", "++recursive.residual.coefficient=0.01",
-                  "++mor.token.exit_rule=direct"),
+    "fixed_001": fixed_control(0.01),
 }
 PAPER_PRESETS = {2: "paper_mor_k2", 3: "paper_mor", 4: "paper_mor_k4", 6: "paper_mor_k6"}
 DEFAULT_ABLATION_KS = (3, 4, 6)
@@ -61,7 +68,7 @@ def training_target(cfg):
 
 
 def plan(config_name, overrides, seeds, ablation_steps=None, full_budget_control=None, ablations_only=False,
-         ablation_ks=None, exit_ablations=False, init_ablations=(), global_ablations=False):
+         ablation_ks=None, exit_ablations=False, init_ablations=(), global_ablations=False, fixed_ablations=()):
     paper = config_name == "paper_mor"
     controls = EXIT_ABLATIONS if exit_ablations else {
         f"{mode}_init1": (f"recursive.residual.mode={mode}", "++recursive.residual.gate_init=1.0",
@@ -69,6 +76,8 @@ def plan(config_name, overrides, seeds, ablation_steps=None, full_budget_control
     }
     if global_ablations:
         controls = GLOBAL_ABLATIONS
+    if fixed_ablations:
+        controls = {FIXED_ABLATIONS[a]: fixed_control(float(a)) for a in fixed_ablations}
     if controls and not (paper and ablations_only and ablation_steps is not None):
         raise ValueError("These controls require a short paper ablation suite")
     if ablation_ks is not None and (not paper or ablation_steps is None):
@@ -243,6 +252,8 @@ def main():
                           help="start both ReZero variants at one (K=3,4,6, seed 1234, 512 steps)")
     controls.add_argument("--global-ablations", action="store_true",
                           help="compare globally shared ReZero and fixed 0.01 (K=3,4,6, seed 1234, 512 steps)")
+    controls.add_argument("--fixed-ablations", choices=(*FIXED_ABLATIONS, "both"),
+                          help="run only fixed 0.001, fixed zero or both with direct exits (K=3,4,6, seed 1234, 512 steps)")
     parser.add_argument("--full-budget-control", choices=(*MODES[1:], "none"),
                         help="control to continue alongside rezero (default rezero_stage in a shorter suite)")
     parser.add_argument("--auto-resume", action=argparse.BooleanOptionalAction, default=None,
@@ -255,12 +266,16 @@ def main():
     parser.add_argument("overrides", nargs="*", help="shared Hydra training overrides")
     args = parser.parse_intermixed_args()
     panel = None
+    fixed = ()
     if args.exit_ablations:
         panel = "exit"
     elif args.init_ablations:
         panel = "init1_both"
     elif args.global_ablations:
         panel = "global_fixed_001"
+    elif args.fixed_ablations:
+        fixed = tuple(FIXED_ABLATIONS) if args.fixed_ablations == "both" else (args.fixed_ablations,)
+        panel = "-".join(FIXED_ABLATIONS[a] for a in fixed)
     if panel:
         args.paper_comparison = args.ablations_only = True
     if args.ablations_only and args.ablation_steps is None:
@@ -304,7 +319,7 @@ def main():
             overrides.append("auto_resume=" + str(args.auto_resume).lower())
         runs = plan(config, overrides, args.seeds, args.ablation_steps, args.full_budget_control, args.ablations_only,
                     args.ablation_ks, exit_ablations=args.exit_ablations, init_ablations=args.init_ablations,
-                    global_ablations=args.global_ablations)
+                    global_ablations=args.global_ablations, fixed_ablations=fixed)
         seed_label = seed_tag(run.seed for run in runs)
         if args.author_checkpoint:
             from scripts.paper_comparison import RELEASED_CONFIGS, recipe_changes

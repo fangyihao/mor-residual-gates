@@ -166,6 +166,18 @@ Use `--ablation-ks 3,6` for a subset. The defaults are seed 1234 and 512 optimiz
 
 Each model has its own directory under `results/pretrain/`, such as `paper_mor_token_k6_rezero_global_seed1234` or `paper_mor_token_k6_fixed_001_seed1234`. In `training_metrics.jsonl`, look for one `gate/` value and its `gate_grad/` for the learned model, or `epsilon/stage_2` through `epsilon/stage_K` for the fixed model. The default report is `paper_mor_token_global_fixed_001_k3-k4-k6_fineweb_seed1234.step-512.json` with an adjacent `.ablations.csv`.
 
+#### Test fixed coefficients of 0.001 and zero
+
+Use `--fixed-ablations` to run either coefficient or both with token-choice routing and direct exits. The first pass stays ungated. At zero the model still executes routed extra passes, but their updates leave the hidden states unchanged.
+
+```bash
+# Six runs at K=6, followed by FineWeb and downstream evaluation
+bash scripts/run_npu.sh all 5,6 --fixed-ablations both --ablation-ks 6 \
+  --ablation-steps 512 --seeds 1234,2345,3456 --evaluate-ablations
+```
+
+Replace `both` with `0.001` or `0` for three runs. Omit `--evaluate-ablations` for FineWeb alone. Repeat to resume, or add `--eval-only` to score saved checkpoints. The methods use `fixed_0001` (0.001) and `fixed_0` (zero) in checkpoint names, separate from the existing `fixed_001` (0.01). The combined report uses `fixed_0001-fixed_0` in its filename.
+
 #### How much does each recursion contribute?
 
 Use `skip-ablations` to score existing token-choice ReZero checkpoints without training. For each checkpoint the evaluator scores the original model first, then temporarily zeros every learned gate on the specified passes. It restores the gates after each measurement, including on errors. The first pass, router, exit rule and checkpoint files stay unchanged. All routed layers still execute.
