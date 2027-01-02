@@ -13,7 +13,7 @@ Edit `acl_latex.tex` for both versions. The named entry point `acl_final.tex` su
 
 The main text through the conclusion fits the eight-page long-paper review limit. Limitations follows the conclusion. The unnumbered acknowledgments appear immediately before the references in the named version. Appendices follow the references. After edits, recheck pagination and anonymity against the [ACL guidelines](https://acl-org.github.io/ACLPUB/formatting.html) and [ARR call for papers](https://aclrollingreview.org/cfp).
 
-Training logs are available for fixed 0.01 and globally shared ReZero at K=6 for all three seeds. The manuscript still uses dashes for pending results and statistical estimates. N/A denotes missing training measurements for the direct-exit MoR control. Check the status of those comparisons before submission.
+Training logs and step-512 evaluation results are available for fixed 0.01 and globally shared ReZero at K=6 for all three seeds. The manuscript still uses dashes for pending results and statistical estimates. N/A denotes missing training measurements for the direct-exit MoR control. Check the status of those comparisons before submission.
 
 ## Reproduce figures and statistics
 
@@ -22,7 +22,7 @@ The scripts read seed 1234 from the [experiment logs](logs/) to reproduce the fi
 | Directory | Contents |
 | --- | --- |
 | [Training logs](logs/pretrain/) | 87 runs across seeds 1234, 2345 and 3456. Each seed has 15 main and ablation runs, six exit-rule controls, six initialization controls and two K=6 runs comparing fixed 0.01 with globally shared ReZero. All reach step 512, and two runs per seed continue through step 14,161. |
-| [Evaluation results](logs/eval/) | 38 files covering FineWeb and downstream evaluation at steps 512 and 14,161 for seeds 1234, 2345 and 3456, plus step-512 exit-rule and initialization controls for seed 1234. |
+| [Evaluation results](logs/eval/) | 42 files covering FineWeb and downstream evaluation at steps 512 and 14,161 for seeds 1234, 2345 and 3456. Step 512 also includes the K=6 comparison of fixed 0.01 and globally shared ReZero for all three seeds, plus exit-rule and initialization controls for seed 1234. |
 | [Gate interventions](logs/gate_skips/) | Eight checkpoint reports with 96 FineWeb scores covering all subsets of extra passes, including each unmodified baseline. |
 
 For [Layer-and-recursion-specific ReZero at K=3](logs/pretrain/paper_mor_token_k3_rezero_seed1234/), each seed has two files. `training_metrics.part-01.jsonl` covers steps through 7,000 and `training_metrics.part-02.jsonl` continues through step 14,161. The scripts read both parts in order. If a run has a complete `training_metrics.jsonl`, the scripts use that file alone.
