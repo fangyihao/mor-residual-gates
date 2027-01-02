@@ -386,11 +386,7 @@ Tokens (B) & \(K\) & Gates & \(\bar d_{\rm eval}\) & Pass 2 & Pass 3 & All extra
 
 \subsection{Routing balance}
 \label{sec:balance}
-All five methods use a balancing coefficient of 0.1. At \(K=6\), MoR routes \(38.3\pm0.9\%\) of tokens to exit one and \(2.3\pm1.8\%\) to exit six in the last interval (Figure~\ref{fig:exits}). \citet[Sec.~4.2]{bae2025mor} also report prolonged imbalance. Mean run medians of normalized exit entropy for MoR are 0.915, 0.874 and 0.895 at \(K=3,4,6\). All 36 scaling runs exceed 0.9999. Fixed and learned scaling yield similar balance despite different update magnitudes.
-
-\subsection{Gradient fluctuations}
-\label{sec:grad}
-We compare exit imbalance \(I_\tau\), one minus normalized exit entropy, with the global gradient norm \(G_\tau\) at the end of report \(\tau\). Mean within-run Spearman correlations of imbalance with \(\delta_\tau=|\log G_\tau-\log G_{\tau-1}|\) range from \(-0.229\) to \(0.156\) (Table~\ref{tab:gradients}). After step 512, the most imbalanced 5\% of reports in each run contain 11 of 15 norms above the clipping threshold for layer-specific gates and 21 of 22 for shared gates. Most high-imbalance reports stay below the threshold (Appendix~\ref{app:gradients}).
+All five methods use a balancing coefficient of 0.1. At \(K=6\), MoR routes \(38.3\pm0.9\%\) of tokens to exit one and \(2.3\pm1.8\%\) to exit six in the last interval (Figure~\ref{fig:exits}). \citet[Sec.~4.2]{bae2025mor} also report prolonged imbalance. Mean run medians of normalized exit entropy for MoR are 0.915, 0.874 and 0.895 at \(K=3,4,6\). All 36 scaling runs exceed 0.9999. Fixed and learned scaling yield similar balance despite different update magnitudes. Appendix~\ref{app:gradients} examines how exit imbalance relates to fluctuations in gradient norm.
 
 \subsection{Computational depth versus functional effective depth}
 \label{sec:effective_depth}
@@ -452,6 +448,7 @@ Effective depth depends on the checkpoint, evaluation sequences, permitted inter
 
 \bibliography{references}
 
+\clearpage
 \appendix
 \section{Mathematical properties of recursive residual gates}
 \label{app:proof}\label{app:rezero_recursion}
@@ -868,13 +865,15 @@ The sixth pass applies a larger update than the fifth in \(31.7\pm9.9\) of 43 in
 
 At \(K=3\), the second and third shared gates reach \(0.535\pm0.024\) and \(0.162\pm0.083\) after 29.70 billion tokens. Figure~\ref{fig:diagnostics} illustrates the contrast between a single positive gate per extra pass and the mixture of positive and negative gates across layers. Even the shared model can vary the direction and magnitude of its updates through the layer proposals (Figure~\ref{fig:profiles}).
 
+\newpage
 \section{Supplementary optimization diagnostics}
 \label{app:dynamics}
 \label{app:gradients}
 \subsection{Early gradient fluctuations}
-Table~\ref{tab:gradients} examines whether intervals with uneven exit fractions also show larger or more variable gradients. We measure imbalance by \(I=1-H_{\rm exit}\), where \(H_{\rm exit}\) is the normalized entropy of the hard exit fractions (Appendix~\ref{app:routing}, Eq.~\eqref{eq:reach}). Uniform exits give \(I=0\), and a single occupied exit gives \(I=1\). Let \(\tau\) index successive training reports. We pair each interval's imbalance \(I_\tau\) with the global gradient norm \(G_\tau\) at its final step. We measure fluctuations by the absolute change in log gradient norm, \(\delta_\tau=|\log G_\tau-\log G_{\tau-1}|\).
+\label{sec:grad}
+For each report \(\tau\), we pair exit imbalance \(I_\tau=1-H_{\rm exit}\) with the global gradient norm \(G_\tau\) at the final step. Here \(H_{\rm exit}\) is the normalized entropy of hard exit fractions (Appendix~\ref{app:routing}, Eq.~\eqref{eq:reach}). Imbalance ranges from 0 for uniform exits to 1 for a single occupied exit. We measure fluctuations as \(\delta_\tau=|\log G_\tau-\log G_{\tau-1}|\).
 
-Within each run we average tied ranks. For \(\rho_\delta\), we rank \(\exp(\delta_\tau)=\max(G_\tau,G_{\tau-1})/\min(G_\tau,G_{\tau-1})\) to preserve ties. The 43 reports give 43 pairs \((I_\tau,G_\tau)\) and 42 pairs \((I_\tau,\delta_\tau)\). The first 42 intervals each cover ten steps and the last covers two.
+Each run yields 43 pairs \((I_\tau,G_\tau)\) and 42 pairs \((I_\tau,\delta_\tau)\). The first 42 intervals cover ten steps each and the last covers two. We average tied ranks within runs. To preserve ties for \(\rho_\delta\), we rank \(\exp(\delta_\tau)=\max(G_\tau,G_{\tau-1})/\min(G_\tau,G_{\tau-1})\).
 
 \begin{table*}[!tbp]
 \centering
@@ -907,10 +906,10 @@ Within each run we average tied ranks. For \(\rho_\delta\), we rank \(\exp(\delt
 \label{tab:gradients}
 \end{table*}
 
-Token-choice MoR has a negative mean association between \(I\) and \(G\) at all three depths. At \(K=6\), the proposed variants have similarly balanced exits, yet their mean 95th percentiles are \(0.499\pm0.043\) and \(0.607\pm0.121\).
+Mean within-run Spearman correlations between \(I_\tau\) and \(\delta_\tau\) range from \(-0.229\) to \(0.156\) (Table~\ref{tab:gradients}). For Token-choice MoR, the mean correlation between \(I\) and \(G\) is negative at all three depths. At \(K=6\), the two gate designs yield similar exit balance but different mean \(G_{95}\) values (\(0.499\pm0.043\) and \(0.607\pm0.121\)).
 
 \subsection{Large gradients in the full runs}
-Over the 1,374 reports per run after step 512, Spearman correlations between \(I\) and \(G\) average \(0.106\pm0.009\) for layer-specific gates and \(0.111\pm0.022\) for shared gates. To examine large gradients, we select the 69 most imbalanced intervals separately within each run.
+After step 512 (1,374 reports per run), the mean Spearman correlation between \(I\) and \(G\) is \(0.106\pm0.009\) for layer-specific gates and \(0.111\pm0.022\) for shared gates. The 5\% most imbalanced intervals (69 per run) contain 11 of 15 norms above the clipping threshold of 1 for layer-specific gates and 21 of 22 for shared gates across seeds. Most norms in these intervals remain below 1.
 
 \begin{figure*}[!tbp]
 \centering
@@ -919,7 +918,7 @@ Over the 1,374 reports per run after step 512, Spearman correlations between \(I
 \label{fig:gradient_tail}
 \end{figure*}
 
-For layer-specific gates, the number of norms above 1 averages \(3.7\pm2.1\) in the 69 most imbalanced intervals and \(1.3\pm1.5\) in the other 1,305. For shared gates the counts are \(7.0\pm6.2\) and \(0.3\pm0.6\). The number of exceedances varies appreciably across runs. For example, seed 1234 contributes 14 of the 22 shared-gate exceedances (Figure~\ref{fig:gradient_tail}).
+Exceedances per run average \(3.7\pm2.1\) in these intervals and \(1.3\pm1.5\) in the other 1,305 for layer-specific gates. For shared gates, the counts are \(7.0\pm6.2\) and \(0.3\pm0.6\). Seed 1234 accounts for 14 of 22 shared-gate exceedances (Figure~\ref{fig:gradient_tail}).
 
 \subsection{The transient loss increase}
 \begin{figure*}[!tbp]
