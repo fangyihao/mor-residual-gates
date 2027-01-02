@@ -6,10 +6,10 @@ The manuscript uses the [official ACL pdfLaTeX template](https://github.com/acl-
 
 | Version | Command | Output |
 | --- | --- | --- |
-| Anonymous review | `latexmk -pdf -interaction=nonstopmode -halt-on-error acl_latex.tex` | `acl_latex.pdf` |
-| Named version | `latexmk -pdf -interaction=nonstopmode -halt-on-error acl_final.tex` | `acl_final.pdf` |
+| Anonymous review | `latexmk -pdf -interaction=nonstopmode -halt-on-error acl_latex.tex` | [acl_latex.pdf](acl_latex.pdf) |
+| Named version | `latexmk -pdf -interaction=nonstopmode -halt-on-error acl_final.tex` | [acl_final.pdf](acl_final.pdf) |
 
-Edit `acl_latex.tex` for both versions. The named entry point `acl_final.tex` supplies the author details and acknowledgments and selects ACL final mode. The old `recursive_residual_gates.tex` entry point forwards to the anonymous review version. For an anonymous build, use `acl_latex.tex`, `acl.sty`, `acl_natbib.bst`, `references.bib` and the eleven PDFs in `figures/`. Keep the named entry point and the repository history out of anonymous materials.
+Edit `acl_latex.tex` for both versions. The named entry point `acl_final.tex` supplies the author details and acknowledgments and selects ACL final mode. For an anonymous build, use `acl_latex.tex`, `acl.sty`, `acl_natbib.bst`, `references.bib` and the eleven PDFs in `figures/`. Keep the named source, named PDF and repository history out of anonymous materials.
 
 The main text through the conclusion fits the eight-page long-paper review limit. Limitations follows the conclusion. The unnumbered acknowledgments appear immediately before the references in the named version. Appendices follow the references. After edits, recheck pagination and anonymity against the [ACL guidelines](https://acl-org.github.io/ACLPUB/formatting.html) and [ARR call for papers](https://aclrollingreview.org/cfp).
 
