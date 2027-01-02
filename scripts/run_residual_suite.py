@@ -31,7 +31,8 @@ def fixed_control(coefficient):
             "++mor.token.exit_rule=direct")
 
 
-FIXED_ABLATIONS = {"0.001": "fixed_0001", "0": "fixed_0"}
+FIXED_ABLATIONS = {"0.001": "fixed_0001", "0": "fixed_0", "-0.01": "fixed_neg_001", "-0.1": "fixed_neg_01"}
+FIXED_PAIRS = {"both": ("0.001", "0"), "negative": ("-0.01", "-0.1")}
 GLOBAL_ABLATIONS = {
     "rezero_global": ("recursive.residual.mode=rezero_global", "++mor.token.exit_rule=direct"),
     "fixed_001": fixed_control(0.01),
@@ -252,8 +253,8 @@ def main():
                           help="start both ReZero variants at one (K=3,4,6, seed 1234, 512 steps)")
     controls.add_argument("--global-ablations", action="store_true",
                           help="compare globally shared ReZero and fixed 0.01 (K=3,4,6, seed 1234, 512 steps)")
-    controls.add_argument("--fixed-ablations", choices=(*FIXED_ABLATIONS, "both"),
-                          help="run only fixed 0.001, fixed zero or both with direct exits (K=3,4,6, seed 1234, 512 steps)")
+    controls.add_argument("--fixed-ablations", choices=(*FIXED_ABLATIONS, *FIXED_PAIRS),
+                          help="one fixed coefficient, both (0.001 and 0), or negative (-0.01 and -0.1) with direct exits")
     parser.add_argument("--full-budget-control", choices=(*MODES[1:], "none"),
                         help="control to continue alongside rezero (default rezero_stage in a shorter suite)")
     parser.add_argument("--auto-resume", action=argparse.BooleanOptionalAction, default=None,
@@ -274,7 +275,7 @@ def main():
     elif args.global_ablations:
         panel = "global_fixed_001"
     elif args.fixed_ablations:
-        fixed = tuple(FIXED_ABLATIONS) if args.fixed_ablations == "both" else (args.fixed_ablations,)
+        fixed = FIXED_PAIRS.get(args.fixed_ablations, (args.fixed_ablations,))
         panel = "-".join(FIXED_ABLATIONS[a] for a in fixed)
     if panel:
         args.paper_comparison = args.ablations_only = True

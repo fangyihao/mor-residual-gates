@@ -316,6 +316,9 @@ def test_npu_paper_matrix(launch, options, short_step, only):
     (["--fixed-ablations", "0.001", "--ablation-ks", "6"], [6], "fixed_0001"),
     (["--fixed-ablations", "0", "--ablation-ks", "6"], [6], "fixed_0"),
     (["--fixed-ablations", "both", "--ablation-ks", "6"], [6], "fixed_0001-fixed_0"),
+    (["--fixed-ablations", "-0.01", "--ablation-ks", "6"], [6], "fixed_neg_001"),
+    (["--fixed-ablations", "-0.1", "--ablation-ks", "6"], [6], "fixed_neg_01"),
+    (["--fixed-ablations", "negative", "--ablation-ks", "6"], [6], "fixed_neg_001-fixed_neg_01"),
 ])
 def test_npu_token_controls(launch, options, depths, panel):
     from omegaconf import OmegaConf
@@ -330,8 +333,12 @@ def test_npu_token_controls(launch, options, depths, panel):
         "fixed_0001": [("fixed", "fixed_0001")],
         "fixed_0": [("fixed", "fixed_0")],
         "fixed_0001-fixed_0": [("fixed", "fixed_0001"), ("fixed", "fixed_0")],
+        "fixed_neg_001": [("fixed", "fixed_neg_001")],
+        "fixed_neg_01": [("fixed", "fixed_neg_01")],
+        "fixed_neg_001-fixed_neg_01": [("fixed", "fixed_neg_001"), ("fixed", "fixed_neg_01")],
     }
-    coefficients = {"fixed_001": 0.01, "fixed_0001": 0.001, "fixed_0": 0.0}
+    coefficients = {"fixed_001": 0.01, "fixed_0001": 0.001, "fixed_0": 0.0,
+                    "fixed_neg_001": -0.01, "fixed_neg_01": -0.1}
     expected = [(k, mode, method) for k in depths for mode, method in controls[panel]]
     for (_, args, _), (k, mode, method) in zip(calls, expected, strict=True):
         start = args.index("--config-name") + 1

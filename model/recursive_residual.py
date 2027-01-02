@@ -20,8 +20,8 @@ def stage_scales(mode, num_recursion, lambda_r=1.0, zeta=1.0, coefficient=None):
     if mode == "full":
         return [1.0] * (num_recursion - 1)
     if mode == "fixed":
-        if coefficient is None or not math.isfinite(coefficient) or coefficient < 0:
-            raise ValueError("recursive.residual.coefficient must be finite and nonnegative")
+        if coefficient is None or not math.isfinite(coefficient):
+            raise ValueError("recursive.residual.coefficient must be finite")
         return [coefficient] * (num_recursion - 1)
     # Divide each power weight by the j=2 weight before normalization. The
     # common factor cancels and the denominator stays >= 1 even for large zeta.

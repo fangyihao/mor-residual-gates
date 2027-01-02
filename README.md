@@ -178,6 +178,18 @@ bash scripts/run_npu.sh all 5,6 --fixed-ablations both --ablation-ks 6 \
 
 Replace `both` with `0.001` or `0` for three runs. Omit `--evaluate-ablations` for FineWeb alone. Repeat to resume, or add `--eval-only` to score saved checkpoints. The methods use `fixed_0001` (0.001) and `fixed_0` (zero) in checkpoint names, separate from the existing `fixed_001` (0.01). The combined report uses `fixed_0001-fixed_0` in its filename.
 
+#### Test negative fixed coefficients of -0.01 and -0.1
+
+Use `--fixed-ablations negative` for both negative coefficients. Each run keeps the first pass ungated and reverses the residual update on each extra pass, using token-choice routing and direct exits.
+
+```bash
+# Six runs at K=6, followed by FineWeb and downstream evaluation
+bash scripts/run_npu.sh all 5,6 --fixed-ablations negative --ablation-ks 6 \
+  --ablation-steps 512 --seeds 1234,2345,3456 --evaluate-ablations
+```
+
+For one coefficient, replace `negative` with `-0.01` (`fixed_neg_001`) or `-0.1` (`fixed_neg_01`). These names keep checkpoints and reports separate from the positive and zero controls. The existing `both` option still selects 0.001 and zero.
+
 #### How much does each recursion contribute?
 
 Use `skip-ablations` to score existing token-choice ReZero checkpoints without training. For each checkpoint the evaluator scores the original model first, then temporarily zeros every learned gate on the specified passes. It restores the gates after each measurement, including on errors. The first pass, router, exit rule and checkpoint files stay unchanged. All routed layers still execute.

@@ -22,7 +22,7 @@ PRESET = Path(__file__).resolve().parents[1] / "conf/pretrain/recursive_residual
 
 
 def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, share_kv=False, exit_rule=None,
-               gate_init=None):
+               gate_init=None, coefficient=0.01):
     cfg = OmegaConf.load(PRESET)
     cfg.precision = "fp32"
     cfg.gradient_accumulation_steps = 1
@@ -32,7 +32,7 @@ def tiny_model(mode="rezero", router="expert", sharing="middle_cycle", k=3, shar
     else:
         cfg.recursive.residual.mode = mode
         if mode == "fixed":
-            cfg.recursive.residual.coefficient = 0.01
+            cfg.recursive.residual.coefficient = coefficient
         if gate_init is not None:
             cfg.recursive.residual.gate_init = gate_init
     cfg.mor.enable = router is not None
@@ -76,7 +76,7 @@ def test_fixed_schedules(k):
 
 
 @pytest.mark.parametrize("args", [("bad", 2), ("power", 0), ("power", 3, -1), ("power", 3, 1, -1),
-                                  ("fixed", 3), ("fixed", 3, 1, 1, -0.1), ("fixed", 3, 1, 1, float("nan"))])
+                                  ("fixed", 3), ("fixed", 3, 1, 1, float("-inf")), ("fixed", 3, 1, 1, float("nan"))])
 def test_invalid_schedule(args):
     with pytest.raises(ValueError):
         stage_scales(*args)
@@ -388,14 +388,14 @@ def test_gate_gradients_groups_and_reload(mode, router, checkpointing, sharing, 
     torch.testing.assert_close(reloaded.eval()(ids).logits, model.eval()(ids).logits, atol=0, rtol=0)
 
 
-@pytest.mark.parametrize("k", [3, 4, 6])
-def test_global_and_fixed_with_token_choice(k):
+@pytest.mark.parametrize("k,coefficient", [(3, 0.01), (4, 0.01), (6, 0.01), (6, -0.01), (6, -0.1)])
+def test_global_and_fixed_with_token_choice(k, coefficient):
     shared, _ = tiny_model("rezero_global", router="token", k=k, exit_rule="direct")
-    fixed, _ = tiny_model("fixed", router="token", k=k, exit_rule="direct")
+    fixed, _ = tiny_model("fixed", router="token", k=k, exit_rule="direct", coefficient=coefficient)
     gate, = gates(shared)
     assert gate.item() == 0.0
     assert not gates(fixed)
-    for model, expected in [(shared, gate), (fixed, 0.01)]:
+    for model, expected in [(shared, gate), (fixed, coefficient)]:
         layers = [layer for layer in model.modules() if isinstance(layer, LlamaDecoderLayer)]
         assert len(layers) == 2 * k + 2
         for i, layer in enumerate(layers):
@@ -406,7 +406,7 @@ def test_global_and_fixed_with_token_choice(k):
             else:
                 assert layer.recursive_gate == expected
     with torch.no_grad():
-        gate.fill_(0.01)
+        gate.fill_(coefficient)
         ids = torch.arange(24).view(3, 8)
         torch.testing.assert_close(shared.eval()(ids).logits, fixed.eval()(ids).logits)
 
