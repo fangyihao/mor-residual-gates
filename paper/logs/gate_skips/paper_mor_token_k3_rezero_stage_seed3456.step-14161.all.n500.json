@@ -1,0 +1,109 @@
+{
+  "reach": [
+    1.0,
+    0.6673212890625,
+    0.3377509765625
+  ],
+  "routed_depth": 2.005072265625,
+  "results": [
+    {
+      "skipped": [],
+      "nll": 2.852721393585205,
+      "delta_nll": 0.0,
+      "delta_nll_ci95": [
+        0.0,
+        0.0
+      ],
+      "retained_depth": 2.005072265625
+    },
+    {
+      "skipped": [
+        2
+      ],
+      "nll": 3.0066930265426635,
+      "delta_nll": 0.1539716329574583,
+      "delta_nll_ci95": [
+        0.14769263499975205,
+        0.16071289442777634
+      ],
+      "retained_depth": 1.3377509765625
+    },
+    {
+      "skipped": [
+        3
+      ],
+      "nll": 2.8672218630313875,
+      "delta_nll": 0.01450046944618233,
+      "delta_nll_ci95": [
+        0.013938748949766159,
+        0.015077040702104567
+      ],
+      "retained_depth": 1.6673212890625
+    },
+    {
+      "skipped": [
+        2,
+        3
+      ],
+      "nll": 3.103505234003067,
+      "delta_nll": 0.2507838404178617,
+      "delta_nll_ci95": [
+        0.24276103718280795,
+        0.2594995684862137
+      ],
+      "retained_depth": 1.0
+    }
+  ],
+  "effective_depth_by_tolerance": {
+    "0.001": {
+      "skipped": [],
+      "nll": 2.852721393585205,
+      "delta_nll": 0.0,
+      "delta_nll_ci95": [
+        0.0,
+        0.0
+      ],
+      "retained_depth": 2.005072265625
+    },
+    "0.005": {
+      "skipped": [],
+      "nll": 2.852721393585205,
+      "delta_nll": 0.0,
+      "delta_nll_ci95": [
+        0.0,
+        0.0
+      ],
+      "retained_depth": 2.005072265625
+    },
+    "0.01": {
+      "skipped": [],
+      "nll": 2.852721393585205,
+      "delta_nll": 0.0,
+      "delta_nll_ci95": [
+        0.0,
+        0.0
+      ],
+      "retained_depth": 2.005072265625
+    },
+    "0.02": {
+      "skipped": [
+        3
+      ],
+      "nll": 2.8672218630313875,
+      "delta_nll": 0.01450046944618233,
+      "delta_nll_ci95": [
+        0.013938748949766159,
+        0.015077040702104567
+      ],
+      "retained_depth": 1.6673212890625
+    }
+  },
+  "run": "paper_mor_token_k3_rezero_stage_seed3456",
+  "seed": 3456,
+  "method": "rezero_stage",
+  "k": 3,
+  "step": 14161,
+  "packed_sequences": 500,
+  "sequence_length": 2048,
+  "input_ids_sha256": "1557bc9580ad33bd07a18e70e5e1a0d73b1baf782143819be6593a9bb2bd83b9"
+}

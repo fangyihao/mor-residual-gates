@@ -8,25 +8,31 @@ import numpy as np
 from scipy.stats import pearsonr, spearmanr
 
 from analyze_recursions import EARLY, read_rows, routing
-from experiment_logs import INTERVENTIONS, TRAINING
-from plot_effective_depth import BUDGETS, GATES, load_reports
+from experiment_logs import INTERVENTIONS, SEEDS, TRAINING
+from plot_effective_depth import BUDGETS, GATES, load_reports, msd
 from plot_gate_results import layer_summary, save
 
 
-def observations(training, interventions):
+def observations(training, interventions, seeds=SEEDS):
     """One row per extra pass. Updates are percentages, angles degrees, and reach a fraction."""
-    reports = load_reports(interventions)
-    values = []
+    reports = load_reports(interventions, seeds)
+    values = [row for seed in seeds for row in seed_observations(training, reports, seed)]
+    return np.rec.fromrecords(values, names=(
+        "seed,step,method,k,j,cost,q,r,qr,theta,qtheta,eval_qr,eval_qtheta,"
+        "median_r,median_qr,median_theta,median_qtheta"))
+
+
+def seed_observations(training, reports, seed):
     for method in GATES:
         for k in sorted({k for _, k in BUDGETS}):
-            logs = read_rows(training, method, k)
+            logs = read_rows(training, method, k, seed)
             reach = routing(logs)[0]
             steps = [r["step"] for r in logs]
             for step, depth in BUDGETS:
                 if depth != k:
                     continue
                 i = steps.index(step)
-                masks = reports[step, k, method]
+                masks = reports[step, k, method, seed]
                 # Appendix E samples the first microbatch of the report.
                 # Pair reach with both layer medians from the same interval.
                 r, theta = layer_summary(logs[i])[2:]
@@ -45,29 +51,38 @@ def observations(training, interventions):
                     cost = single["nll"] - masks[()]["nll"]
                     q_eval = masks[()]["retained_depth"] - single["retained_depth"]
                     idx = j - 1
-                    values.append((step, method, k, j, cost, q[idx], r[idx], q[idx] * r[idx],
-                                   theta[idx], q[idx] * theta[idx], q_eval * r[idx], q_eval * theta[idx],
-                                   mr[idx], mqr[idx], mt[idx], mqt[idx]))
-    return np.rec.fromrecords(values, names=(
-        "step,method,k,j,cost,q,r,qr,theta,qtheta,eval_qr,eval_qtheta,"
-        "median_r,median_qr,median_theta,median_qtheta"))
+                    yield (seed, step, method, k, j, cost, q[idx], r[idx], q[idx] * r[idx],
+                           theta[idx], q[idx] * theta[idx], q_eval * r[idx], q_eval * theta[idx],
+                           mr[idx], mqr[idx], mt[idx], mqt[idx])
+
+
+def correlations(data):
+    """Compute every correlation within one training seed and budget."""
+    early = data[data.step == EARLY[-1]]
+    groups = [("Early", early), *((m, early[early.method == m]) for m in GATES),
+              ("Early j>=3", early[early.j >= 3]), ("Full", data[data.step == 14161])]
+    for label, rows in groups:
+        for corr in (pearsonr, spearmanr):
+            values = [corr(x, rows.cost).statistic for x in (rows.q, rows.r, rows.qr, rows.theta, rows.qtheta)]
+            yield (label, len(rows), corr.__name__), values
+    for field in ("median_r", "median_qr", "eval_qr", "median_theta", "median_qtheta", "eval_qtheta"):
+        yield (field, len(early), "pearsonr"), [pearsonr(early[field], early.cost).statistic]
+    yield ("theta vs. r", len(early), "pearsonr"), [pearsonr(early.theta, early.r).statistic]
 
 
 def summarize(data):
     for p in data:
-        print(f"{p.step:5} {p.method:12} K={p.k} j={p.j}  q={p.q:.7f}  r={p.r:.7f}%"
+        print(f"{p.seed} {p.step:5} {p.method:12} K={p.k} j={p.j}  q={p.q:.7f}  r={p.r:.7f}%"
               f"  qr={p.qr:.7f}%  theta={p.theta:.7f} deg  qtheta={p.qtheta:.7f} deg  C={p.cost:+.9f}")
-    early = data[data.step == EARLY[-1]]
-    groups = [("Early", early), *((m, early[early.method == m]) for m in GATES),
-              ("Early j>=3", early[early.j >= 3]), ("Full", data[data.step == 14161])]
-    print("Subset, n, Pearson (q, r, qr, theta, qtheta), Spearman (q, r, qr, theta, qtheta)")
-    for label, rows in groups:
-        stats = [corr(x, rows.cost).statistic for corr in (pearsonr, spearmanr)
-                 for x in (rows.q, rows.r, rows.qr, rows.theta, rows.qtheta)]
-        print(label, len(rows), " ".join(f"{s:.3f}" for s in stats))
-    print(f"Early Pearson (theta vs. r) {pearsonr(early.theta, early.r).statistic:.3f}")
-    for x in ("median_r", "median_qr", "eval_qr", "median_theta", "median_qtheta", "eval_qtheta"):
-        print(f"Early Pearson ({x}) {pearsonr(early[x], early.cost).statistic:.3f}")
+    stats = {}
+    print("Seed, subset, pairs, statistic, q, r, qr, theta, qtheta")
+    for seed in np.unique(data.seed):
+        for key, values in correlations(data[data.seed == seed]):
+            stats.setdefault(key, []).append(values)
+            print(seed, *key, *(f"{v:.6f}" for v in values))
+    print("Subset, pairs per seed, statistic, q, r, qr, theta, qtheta (mean ± sample SD)")
+    for key, values in stats.items():
+        print(*key, *(msd(column) for column in zip(*values)))
 
 
 def plot(data, path):
@@ -85,14 +100,10 @@ def plot(data, path):
             ax.axhline(0, color="#89969f", lw=.65)
             for p in points:
                 x, y = p[field], p.cost * 1000
-                ax.scatter(x, y, s=32, color=colors[p.method], marker=shapes[p.k],
+                ax.scatter(x, y, s=24, alpha=.78, color=colors[p.method], marker=shapes[p.k],
                            edgecolor="white", lw=.55, zorder=3)
-                if row == 1 and p.method == "rezero_stage" and p.k == 6 and p.j in (3, 6):
-                    ax.annotate(f"Pass {p.j}", (x, y), xytext=(15, 8 if p.j == 3 else (26 if col else 16)),
-                                textcoords="offset points", fontsize=8, color=colors[p.method],
-                                arrowprops=dict(arrowstyle="-", color=colors[p.method], lw=.75, shrinkB=3))
             ax.set_xlim(-.04 * points[field].max(), 1.07 * points[field].max())
-            ax.set_ylim((-.23, 2.5) if row else (-4, 55))
+            ax.set_ylim((-.35, 2.5) if row else (-4, 55))
             ax.set_yticks([0, .5, 1, 1.5, 2] if row else [0, 10, 20, 30, 40, 50])
             ax.tick_params(length=2.5)
             if col == 0:
@@ -114,7 +125,8 @@ if __name__ == "__main__":
     parser.add_argument("training", type=Path, nargs="?", default=TRAINING, help="Training results directory")
     parser.add_argument("interventions", type=Path, nargs="?", default=INTERVENTIONS,
                         help="Gate intervention results directory")
+    parser.add_argument("--seed", type=int, help="Use only this training seed")
     args = parser.parse_args()
-    data = observations(args.training, args.interventions)
+    data = observations(args.training, args.interventions, SEEDS if args.seed is None else (args.seed,))
     summarize(data)
     plot(data, Path(__file__).parent / "figures" / "pass_importance.pdf")

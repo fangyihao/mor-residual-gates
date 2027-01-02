@@ -244,7 +244,7 @@ The short-run CSV reports paired FineWeb NLL differences. The full-budget report
 latexmk -cd -pdf paper/acl_latex.tex
 ```
 
-**Reproduce the paper results.** The analysis scripts read the [seed-1234 logs](paper/logs/) directly, including both parts of the largest training log. Run them without arguments to use the 15 training runs, FineWeb and downstream results, and eight gate-intervention reports in this repository. See the [reproduction commands](paper/README.md#reproduce-figures-and-statistics) for all ten figures and the reported statistics.
+**Reproduce the paper results.** The [paper logs](paper/logs/) cover 87 training runs and 24 gate-intervention reports across seeds 1234, 2345 and 3456. Run the [analysis scripts](paper/README.md#reproduce-figures-and-statistics) without arguments to reproduce all eleven figures and the reported statistics. The pass-removal analysis uses 288 FineWeb scores, including the unmodified baseline at each checkpoint.
 
 To plot your own seed-1234 training runs, pass the results directory. Include the step-512 records for all 15 runs and both complete trajectories through step 14,161.
 

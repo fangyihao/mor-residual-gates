@@ -62,7 +62,7 @@ Load balancing gives tokens another reason to continue. MoR encourages similar n
 
 To limit representation shift and ease this potential conflict, we \emph{decouple update magnitude from recursion depth}. Inspired by ReZero \citep{rezero}, we preserve the first pass and initialize later updates to zero. We learn one scalar per layer and extra pass or share it across layers within each pass. We compare both variants with Token-choice MoR, uniform scaling inspired by Loop-\(\mu\)P \citep{loopmup} and normalized power-law scaling motivated by LayerNorm Scaling \citep{lnscaling}.
 
-After 1.07 billion tokens, both variants lower mean negative log-likelihood (NLL) across three seeds relative to all three baselines at maximum depths \(K=3,4,6\). On pass three at \(K=3\), the mean relative update falls from 3.53\% for MoR to 0.29\% and 0.09\% for the two variants (Table~\ref{tab:passes}, Appendix~\ref{app:early_passes}). In a pass-removal study, the cost of disabling this pass grows with training even as its reach stays near one third. At 29.70 billion tokens the two variants exceed the published MoR mean zero-shot accuracy by 1.1 and 1.2 percentage points.
+After 1.07 billion tokens, both variants lower mean negative log-likelihood (NLL) across three seeds relative to all three baselines at maximum depths \(K=3,4,6\). On pass three at \(K=3\), the mean relative update falls from 3.53\% for MoR to 0.29\% and 0.09\% for the two variants (Table~\ref{tab:passes}, Appendix~\ref{app:early_passes}). Disabling this pass costs more after full training in all six runs, even as its reach stays near one third. At 29.70 billion tokens the two variants exceed the published MoR mean zero-shot accuracy by 1.1 and 1.2 percentage points.
 
 \section{Related work}
 \label{sec:related}
@@ -299,7 +299,7 @@ ReZero \(\beta_j\) & \msd{2.000}{0.000} & \msd{0.48}{0.03} & \msd{0.48}{0.03} & 
 
 \section{Mechanistic analysis}
 \label{sec:analysis}
-The router selects which tokens contribute to the gradient of each layer and gate. With direct exits, the balancing and logit penalties train the router, while language modeling changes the representations it receives (Appendix~\ref{app:routing}). A token keeps its route throughout a forward pass. Across updates, changes to these features can alter later routing decisions. For early training, we summarize 43 intervals ending at steps \(100,110,\ldots,510,512\) within each run, then average across seeds. Pass interventions and their matched correlations use seed 1234 (Sections~\ref{sec:effective_depth}--\ref{sec:pass_importance}).
+The router selects which tokens contribute to the gradient of each layer and gate. With direct exits, the balancing and logit penalties train the router, while language modeling changes the representations it receives (Appendix~\ref{app:routing}). A token keeps its route throughout a forward pass. Across updates, changes to these features can alter later routing decisions. For early training, we summarize 43 intervals ending at steps \(100,110,\ldots,510,512\) within each run, then average across seeds. We also analyze pass interventions separately for each seed (Sections~\ref{sec:effective_depth}--\ref{sec:pass_importance}).
 
 \subsection{Depth and update magnitude}
 \label{sec:utilization}
@@ -358,29 +358,29 @@ Across all 10 pairs \((K,j)\) with \(K=3,4,6\) and \(2\le j\le K\), both variant
 
 \begin{table*}[!t]
 \centering
-\small
-\setlength{\tabcolsep}{3pt}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
 \renewcommand{\arraystretch}{1.08}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rccrrrrrc@{}}
 \toprule
-& & & & \multicolumn{3}{c}{\(\Delta\mathrm{NLL}\) (nats)} & \multicolumn{2}{c}{\(\eta=0.005\)}\\
+& & & & \multicolumn{3}{c}{\(\Delta\mathrm{NLL}\) (\(10^{-3}\) nats)} & \multicolumn{2}{c}{\(\eta=0.005\)}\\
 \cmidrule(lr){5-7}\cmidrule(l){8-9}
 Tokens (B) & \(K\) & Gates & \(\bar d_{\rm eval}\) & Pass 2 & Pass 3 & All extra & \(d_{\rm eff}\) & \(M\)\\
 \midrule
-1.07 & 3 & \(\alpha_{\ell,j}\) & 1.989 & \(+0.01176\) & \(+0.00016\) & \(+0.01243\) & 1.656 & \(3\)\\
-     &   & \(\beta_j\)         & 2.004 & \(+0.01121\) & \(-0.00002\) & \(+0.01135\) & 1.666 & \(3\)\\
+1.07 & 3 & \(\alpha_{\ell,j}\) & \msd{2.001}{0.014} & \msd{10.79}{1.26} & \msd{0.38}{0.19} & \msd{12.13}{0.56} & \msd{1.667}{0.010} & 3\\
+ &  & \(\beta_j\) & \msd{1.982}{0.021} & \msd{13.56}{7.61} & \msd{\(-\)0.02}{0.02} & \msd{13.19}{7.19} & \msd{1.654}{0.012} & 3\\
 \addlinespace[2pt]
-     & 4 & \(\alpha_{\ell,j}\) & 2.519 & \(+0.01626\) & \(+0.00033\) & \(+0.02020\) & 1.755 & 3--4\\
-     &   & \(\beta_j\)         & 2.513 & \(+0.02695\) & \(+0.00038\) & \(+0.03263\) & 1.760 & 3--4\\
+ & 4 & \(\alpha_{\ell,j}\) & \msd{2.524}{0.005} & \msd{24.91}{11.19} & \msd{0.51}{0.49} & \msd{31.83}{14.66} & \msd{1.754}{0.011} & 3--4\\
+ &  & \(\beta_j\) & \msd{2.492}{0.020} & \msd{24.26}{2.52} & \msd{0.09}{0.25} & \msd{29.02}{3.69} & \msd{1.751}{0.008} & 3--4\\
 \addlinespace[2pt]
-     & 6 & \(\alpha_{\ell,j}\) & 3.544 & \(+0.04855\) & \(+0.00219\) & \(+0.07677\) & 1.849 & 3--6\\
-     &   & \(\beta_j\)         & 3.493 & \(+0.02995\) & \(+0.00095\) & \(+0.04611\) & 1.838 & 3--6\\
+ & 6 & \(\alpha_{\ell,j}\) & \msd{3.505}{0.046} & \msd{32.69}{14.02} & \msd{1.55}{0.95} & \msd{51.56}{21.83} & \msd{1.836}{0.011} & 3--6\\
+ &  & \(\beta_j\) & \msd{3.496}{0.027} & \msd{26.65}{3.33} & \msd{0.56}{0.61} & \msd{38.59}{7.64} & \msd{1.835}{0.004} & 3--6\\
 \midrule
-29.70 & 3 & \(\alpha_{\ell,j}\) & 2.002 & \(+0.14832\) & \(+0.02004\) & \(+0.20599\) & 2.002 & \(\varnothing\)\\
-      &   & \(\beta_j\)         & 1.997 & \(+0.15692\) & \(+0.00674\) & \(+0.21492\) & 1.997 & \(\varnothing\)\\
+29.70 & 3 & \(\alpha_{\ell,j}\) & \msd{2.007}{0.005} & \msd{166.29}{15.57} & \msd{13.19}{5.93} & \msd{220.63}{14.28} & \msd{2.007}{0.005} & \(\varnothing\)\\
+ &  & \(\beta_j\) & \msd{2.003}{0.006} & \msd{148.35}{12.39} & \msd{7.41}{6.77} & \msd{207.43}{47.54} & \msd{1.891}{0.191} & \(\varnothing\) or 3\\
 \bottomrule
 \end{tabular*}
-\caption{Changes in NLL for seed 1234 after disabling pass two, pass three or all extra passes. The final columns give the minimum retained depth and corresponding disabled passes. \(\alpha_{\ell,j}\) denotes Layer-and-recursion-specific ReZero and \(\beta_j\) Recursion-specific ReZero.}
+\caption{NLL changes from disabling the indicated passes and minimum retained depth (mean \(\pm\) sample SD across three seeds). \(M\) lists the passes disabled at the minimum. In the last row, two seeds retain all passes and one disables pass three. \(\alpha_{\ell,j}\) and \(\beta_j\) denote layer-and-recursion-specific and recursion-specific gates.}
 \label{tab:effective_depth}
 \end{table*}
 
@@ -390,7 +390,7 @@ All five methods use a balancing coefficient of 0.1. At \(K=6\), MoR routes \(38
 
 \subsection{Computational depth versus functional effective depth}
 \label{sec:effective_depth}
-At eight ReZero checkpoints, we temporarily set every gate on passes \(M\subseteq\{2,\ldots,K\}\) to zero. Routes remain fixed. Later passes process the altered states. We score all subsets on the same 500 sequences. Let \(L(M)\) denote NLL and \(\Delta\mathrm{NLL}(M)=L(M)-L(\varnothing)\). For each checkpoint, let \(q_j^{\rm eval}\) denote the fraction reaching pass \(j\) on those sequences. We define computational depth, retained depth and functional effective depth within tolerance \(\eta\) as
+At each of 24 ReZero checkpoints, we temporarily set every gate on passes \(M\subseteq\{2,\ldots,K\}\) to zero. Routes remain fixed. Later passes process the altered states. We score all subsets on the same 500 sequences. Let \(L(M)\) denote NLL and \(\Delta\mathrm{NLL}(M)=L(M)-L(\varnothing)\). For each checkpoint, let \(q_j^{\rm eval}\) denote the fraction reaching pass \(j\) on those sequences. We define computational depth, retained depth and functional effective depth within tolerance \(\eta\) as
 \begin{equation}
  \begin{aligned}
  \bar d_{\rm eval}&=\sum_{j=1}^{K}q_j^{\rm eval},\\
@@ -401,13 +401,13 @@ At eight ReZero checkpoints, we temporarily set every gate on passes \(M\subsete
 \end{equation}
 A positive \(\Delta\mathrm{NLL}\) means disabling the updates hurts prediction. All routed layers still execute. We use one set \(M\) for all tokens and \(\eta=0.005\) nats, about 0.5\% in perplexity (Appendix~\ref{app:effective_depth}).
 
-At all six early checkpoints, enabling updates only on the first two passes suffices to stay within this tolerance (Table~\ref{tab:effective_depth}). At \(K=6\), the two models average about 3.5 routed passes per token, yet their effective depths are 1.849 and 1.838. At the full budget, both \(K=3\) models need updates on all three passes to meet the same tolerance.
+At all 18 early checkpoints, retaining updates on pass two is necessary and sufficient to stay within tolerance, regardless of which later updates we disable (Table~\ref{tab:effective_depth}). At \(K=6\), both variants route tokens through about 3.5 passes on average, yet their mean effective depths are 1.836 and 1.835.
 
 \paragraph{Which passes matter at similar retained depth?}
-At \(K=6\), the two models in this intervention have median relative updates of at most 0.34\% on passes four and five. For Layer-and-recursion-specific ReZero, disabling pass two or jointly disabling passes four and five leaves nearly identical retained depths (2.695 and 2.693). Yet the NLL changes differ sharply (\(+0.04855\) and \(-0.00007\) nats). Recursion-specific ReZero shows a similar contrast (\(+0.02995\) and \(-0.00003\)).
+At \(K=6\), disabling pass two or jointly disabling passes four and five leaves about 2.67 passes per token for both variants. Disabling pass two raises mean NLL by 0.03269 nats for layer-specific gates and 0.02665 for shared gates. Disabling passes four and five changes it by just \(+0.00011\) and \(-0.00001\), respectively (Figure~\ref{fig:effective_depth}).
 
 \paragraph{Small updates can matter more as training progresses.}
-At \(K=3\), about one third of tokens reach pass three at both budgets. Disabling its updates changes NLL by less than 0.0002 nats at either early checkpoint. After 29.70 billion tokens, NLL rises by 0.02004 nats for Layer-and-recursion-specific ReZero and 0.00674 for Recursion-specific ReZero. For this seed the model with the smaller final relative update on pass three (0.72\% versus 1.67\%) depends more on it.
+At \(K=3\), about one third of tokens reach pass three at both budgets. The cost of disabling it rises in all six runs. From 1.07B to 29.70B tokens, the mean cost rises from 0.00038 to 0.01319 nats for layer-specific gates and from \(-0.00002\) to 0.00741 for shared gates. Five of six full-budget checkpoints require all three passes. With shared gates and seed 2345, disabling pass three costs only 0.00100 nats.
 
 \subsection{Update magnitude, input--output angle and pass importance}
 \label{sec:pass_importance}
@@ -415,11 +415,11 @@ For each extra pass \(j\), we measure the NLL cost of disabling its updates alon
 \[
  C_j=L(\{j\})-L(\varnothing).
 \]
-Positive \(C_j\) indicates a useful update. We pair \(C_j\) with the relative update magnitude \(r_j\), angle \(\theta_j\) and reach \(q_j\) from the interval ending at each checkpoint (Sections~\ref{sec:utilization} and~\ref{sec:local}). Each checkpoint--pass pair counts once.
+Positive \(C_j\) indicates a useful update. We pair \(C_j\) with the relative update magnitude \(r_j\), angle \(\theta_j\) and reach \(q_j\) from the interval ending at each checkpoint (Sections~\ref{sec:utilization} and~\ref{sec:local}). Within each seed, we compute separate correlations for 20 early and four full-budget checkpoint--pass pairs.
 
-Weighting by reach raises both Pearson correlations across the 20 early pairs (Table~\ref{tab:pass_importance}, Appendix~\ref{app:pass_importance}). For angle, \(\operatorname{Corr}(\theta_j,C_j)=0.899\) and \(\operatorname{Corr}(q_j\theta_j,C_j)=0.938\). For magnitude, \(\operatorname{Corr}(r_j,C_j)=0.937\) and \(\operatorname{Corr}(q_jr_j,C_j)=0.958\).
+Weighting angle by reach increases the early Pearson correlation with \(C_j\) on every seed, from a mean of 0.918 to 0.935 (Table~\ref{tab:pass_importance}, Appendix~\ref{app:pass_importance}). For magnitude, the mean rises from 0.914 to 0.919, but the correlation increases on only one seed.
 
-For passes \(j\geq 3\), the reach-weighted magnitude and angle have the same rank correlation with \(C_j\) (0.780). In the four full-budget pairs, reach alone has the highest Pearson correlation. The data therefore do not establish a universal ranking of these predictors.
+Excluding pass two weakens both associations. Mean Spearman correlations for weighted magnitude and angle fall from 0.828 and 0.827 to 0.514 for both, with substantial variation across seeds. At full budget, reach alone and weighted magnitude have similar mean Pearson correlations (0.991 and 0.989). Four pairs per seed give little basis for ranking them.
 
 \subsection{Can recursive updates be too small?}
 \label{sec:synthesis}
@@ -430,16 +430,16 @@ Disabling a pass measures a trained model's reliance on it. To test whether weak
 In quadratic fits across the seven direct-exit methods in Table~\ref{tab:synthesis}, NLL increases throughout the observed range for both coefficient measures, update magnitude and angle. At low strengths, slopes vary in sign across seeds (Figure~\ref{fig:strength_comparison}, Appendix~\ref{app:strength_stats}). These results leave open whether further reducing a fixed coefficient below 0.01 hurts prediction.
 
 \section{Conclusion}
-Learning update strength separately from recursion depth limits local representation shift and lowers mean early NLL at all three depths. At \(K=3\), two extra scalars suffice for 2.8569 NLL and 41.23\% mean zero-shot accuracy after 29.70 billion tokens. Zero initialization consistently improves early NLL over unit initialization. Even small updates can become costly to remove. Across separately trained models, the evidence for a penalty from overly weak updates remains inconclusive.
+Learning update strength separately from recursion depth limits local representation shift and lowers mean early NLL at all three depths. At \(K=3\), two extra scalars suffice for 2.8569 NLL and 41.23\% mean zero-shot accuracy after 29.70 billion tokens. Zero initialization consistently improves early NLL over unit initialization. At \(K=3\), the cost of removing pass three grows in all six runs despite similar reach at both budgets. Across separately trained models, the evidence for a penalty from overly weak updates remains inconclusive.
 
 Future work could explore how adaptive routing and recursive updates to token representations influence one another across passes~\citep{adaponderlm}. Studying this interaction across model sizes could reveal whether transferring gate values from smaller models helps larger models achieve comparable performance with fewer training tokens.
 
 \section*{Limitations}
-We study token-choice routing in one model family. Three seeds provide limited precision for small differences. Pass removal covers one seed. We test the 0.01 coefficient and global gate only at \(K=6\). Only the two proposed variants at \(K=3\) reach the full budget locally. The published MoR baseline may differ in training and evaluation protocol.
+We study token-choice routing in one model family. Three seeds provide limited precision for small differences. We test the 0.01 coefficient and global gate only at \(K=6\). Only the two proposed variants at \(K=3\) reach the full budget locally. The published MoR baseline may differ in training and evaluation protocol.
 
 Pooled angles and relative magnitudes summarize local updates. They cannot recover the trajectory of an individual token or establish whether a change harms its prediction. Global gradient norms do not reveal the alignment of the language-model and load-balancing gradients.
 
-Effective depth depends on the checkpoint, evaluation sequences, permitted interventions and NLL tolerance. Selecting and scoring interventions on the same sequences limits generalization. Disabling updates at inference cannot establish the accuracy of a model trained without those passes or the time saved by skipping computation. Passes within a checkpoint share weights and evaluation data, and the full-budget correlations use just two models. These dependencies limit how well the observed associations can predict pass importance in a new model.
+Effective depth depends on the checkpoint, evaluation sequences, permitted interventions and NLL tolerance. Selecting and scoring interventions on the same sequences limits generalization. Disabling updates at inference cannot establish the accuracy of a model trained without those passes or the time saved by skipping computation. Passes within a checkpoint share weights and evaluation data, and each full-budget correlation uses only four passes from two models per seed. These dependencies limit how well the observed associations can predict pass importance in a new model.
 
 \ifdefined\ACLFinalVersion
 \section*{Acknowledgments}
@@ -504,7 +504,7 @@ We follow the published MoR implementation.\footnote{\label{fn:mor-code}The \hre
 \href{https://github.com/raymin0223/mixture_of_recursions/blob/82c97f29cd140efa01f5cc4fe0de73a4c3b6ffd6/lm_eval/api/task.py\#L1414}{choice normalization}.}
 We use seeds 1234, 2345 and 3456. Per seed we train the 15 configurations in Table~\ref{tab:short}, six exit controls, six initialization controls and two additional \(K=6\) models (Section~\ref{sec:synthesis}). Training uses Huawei Ascend 910B1 neural processing units (NPUs). We pack training text with the SmolLM tokenizer. The data source is \code{HuggingFaceTB/smollm-corpus}, configuration \code{fineweb-edu-dedup}. The test prefix comes from \code{kimyuji/fineweb-test}. The paper presets use bfloat16, AdamW with learning rate \(3\times10^{-3}\), \(\beta_1=0.9\), \(\beta_2=0.95\), weight decay \(0.1\) on the decay group, and maximum global gradient norm \(1\). The learning-rate schedule begins with 86 warmup updates and holds the learning rate constant until linear decay begins. The linear decay has 2,832 updates in the \(K=3\) and derived \(K=6\) schedule and 2,843 in the \(K=4\) schedule. Early stopping leaves the schedule horizon intact.
 
-All 87 runs have training, FineWeb and downstream results at step 512. Six \(K=3\) runs also have full-budget scores. Each seed receives equal weight. SDs below 0.0005 round to 0.000 in three-decimal columns. For run summaries \(v_s\) we report \(\bar v=\sum_s v_s/3\) and sample SD \(\sqrt{\sum_s(v_s-\bar v)^2/2}\). For paired comparisons \(v_s\) is the difference of unrounded scores for seed \(s\). SD measures variation across training seeds on the same evaluation data. The eight pass-removal checkpoints comprise the six early and two full-budget checkpoints of the proposed variants for seed 1234.
+All 87 runs have training, FineWeb and downstream results at step 512. Six \(K=3\) runs also have full-budget scores. Each seed receives equal weight. SDs below 0.0005 round to 0.000 in three-decimal columns. For run summaries \(v_s\) we report \(\bar v=\sum_s v_s/3\) and sample SD \(\sqrt{\sum_s(v_s-\bar v)^2/2}\). For paired comparisons \(v_s\) is the difference of unrounded scores for seed \(s\). SD measures variation across training seeds on the same evaluation data. For each seed we test pass removal at six early checkpoints (both variants at \(K=3,4,6\)) and two full-budget checkpoints (\(K=3\)).
 
 \subsection{Language modeling and downstream metrics}
 The model comparisons and pass-removal experiments use the same 500 packed FineWeb sequences. We average negative log-likelihood over the scored next tokens. For downstream accuracy, each task family contributes one sixth of the reported mean. ARC contributes the mean of its Easy and Challenge scores.
@@ -613,39 +613,42 @@ The angles in Table~\ref{tab:passes} describe pooled samples whose tokens can ch
 \label{app:profiles}
 \subsection{Matching updates to pass interventions}
 \label{app:pass_importance}
-For Section~\ref{sec:pass_importance}, we compute each layer's angle from the unrounded RMS values in the first microbatch of the interval ending at step 512 or 14,161 (Eq.~\eqref{eq:local_geometry}). We take the median across layers before weighting by reach. Using FineWeb reach \(q_j^{\rm eval}\) gives early Pearson correlations with \(C_j\) of 0.956 for magnitude and 0.937 for angle, close to 0.958 and 0.938 with training reach. As a second check, we take the median over the 43 early reports for each of \(r_j\), \(q_jr_j\), \(\theta_j\) and \(q_j\theta_j\), forming products within reports. Their correlations with \(C_j\) across the 20 pairs are 0.855, 0.917, 0.857 and 0.926, respectively.
+For Section~\ref{sec:pass_importance}, we compute each layer's angle from unrounded RMS values in the first microbatch of the interval ending at step 512 or 14,161 (Eq.~\eqref{eq:local_geometry}). We take the median across layers before weighting by reach. Using FineWeb reach \(q_j^{\rm eval}\) gives early Pearson correlations with \(C_j\) of \(0.917\pm0.035\) for weighted magnitude and \(0.934\pm0.009\) for weighted angle, close to the results with training reach (Table~\ref{tab:pass_importance}).
 \begin{table*}[!tbp]
 \centering
-\small
-\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr*{10}{r}@{}}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
 \toprule
- & & \multicolumn{5}{c}{Pearson} & \multicolumn{5}{c}{Spearman}\\
-\cmidrule(lr){3-7}\cmidrule(l){8-12}
-Observations & Pairs & \(q_j\) & \(r_j\) & \(q_jr_j\) & \(\theta_j\) & \(q_j\theta_j\) & \(q_j\) & \(r_j\) & \(q_jr_j\) & \(\theta_j\) & \(q_j\theta_j\)\\
+Correlation & Subset & Pairs & \(q_j\) & \(r_j\) & \(q_jr_j\) & \(\theta_j\) & \(q_j\theta_j\)\\
 \midrule
-Early, both variants & 20 & 0.741 & 0.937 & 0.958 & 0.899 & 0.938 & 0.761 & 0.886 & 0.919 & 0.883 & 0.914\\
-\quad \(\alpha_{\ell,j}\) only & 10 & 0.722 & 0.968 & 0.978 & 0.917 & 0.943 & 0.806 & 0.867 & 0.867 & 0.867 & 0.867\\
-\quad \(\beta_j\) only & 10 & 0.781 & 0.904 & 0.955 & 0.875 & 0.934 & 0.733 & 0.903 & 0.952 & 0.903 & 0.939\\
-\quad Both, \(j\geq3\) & 14 & 0.689 & 0.870 & 0.990 & 0.798 & 0.986 & 0.319 & 0.697 & 0.780 & 0.697 & 0.780\\
+Pearson & Early, both & 20 & \msd{0.756}{0.018} & \msd{0.914}{0.020} & \msd{0.919}{0.034} & \msd{0.918}{0.019} & \msd{0.935}{0.010}\\
+ & \quad \(\alpha_{\ell,j}\) only & 10 & \msd{0.749}{0.043} & \msd{0.957}{0.023} & \msd{0.976}{0.013} & \msd{0.935}{0.020} & \msd{0.963}{0.018}\\
+ & \quad \(\beta_j\) only & 10 & \msd{0.774}{0.016} & \msd{0.900}{0.035} & \msd{0.909}{0.054} & \msd{0.920}{0.040} & \msd{0.936}{0.012}\\
+ & \quad Both, \(j\geq3\) & 14 & \msd{0.511}{0.168} & \msd{0.724}{0.272} & \msd{0.774}{0.281} & \msd{0.677}{0.242} & \msd{0.776}{0.275}\\
+ & Full, both & 4 & \msd{0.991}{0.009} & \msd{0.946}{0.057} & \msd{0.989}{0.013} & \msd{0.866}{0.102} & \msd{0.957}{0.016}\\
 \midrule
-Full budget, both & 4 & 0.997 & 0.886 & 0.974 & 0.754 & 0.939 & 0.600 & 0.800 & 0.800 & 0.800 & 0.800\\
+Spearman & Early, both & 20 & \msd{0.714}{0.062} & \msd{0.825}{0.062} & \msd{0.828}{0.093} & \msd{0.829}{0.055} & \msd{0.827}{0.091}\\
+ & \quad \(\alpha_{\ell,j}\) only & 10 & \msd{0.830}{0.024} & \msd{0.879}{0.067} & \msd{0.899}{0.046} & \msd{0.883}{0.074} & \msd{0.895}{0.049}\\
+ & \quad \(\beta_j\) only & 10 & \msd{0.568}{0.256} & \msd{0.737}{0.227} & \msd{0.721}{0.258} & \msd{0.737}{0.227} & \msd{0.717}{0.253}\\
+ & \quad Both, \(j\geq3\) & 14 & \msd{0.223}{0.161} & \msd{0.508}{0.189} & \msd{0.514}{0.270} & \msd{0.527}{0.165} & \msd{0.514}{0.273}\\
+ & Full, both & 4 & \msd{0.667}{0.115} & \msd{0.933}{0.115} & \msd{0.933}{0.115} & \msd{0.800}{0.000} & \msd{0.800}{0.000}\\
 \bottomrule
 \end{tabular*}
-\caption{Correlations with \(C_j\) for seed 1234 at 1.07 billion tokens (\(K=3,4,6\)) and 29.70 billion tokens (\(K=3\)). Gate notation follows Table~\ref{tab:effective_depth}. Indented rows show early subsets.}
+\caption{Correlations with \(C_j\) computed within each seed (mean \(\pm\) sample SD across three seeds). Pairs are counted per seed. Early runs cover \(K=3,4,6\) at 1.07B tokens and full runs cover \(K=3\) at 29.70B. Indented rows restrict the early sample. Gate notation follows Table~\ref{tab:effective_depth}.}
 \label{tab:pass_importance}
 \end{table*}
 
 \begin{figure*}[!tbp]
 \centering
 \includegraphics[width=\linewidth]{figures/pass_importance.pdf}
-\caption{Single-pass interventions after 1.07 billion tokens for seed 1234. The lower panels omit pass two and rescale both axes. Labels mark Recursion-specific ReZero at \(K=6\). Some points overlap near zero.}
+\caption{Single-pass interventions at 1.07B tokens across three seeds. Each point represents one checkpoint and pass. The top panels show all 60 pairs. The lower panels exclude pass two and rescale both axes for the remaining 42 pairs. Some points overlap near zero.}
 \label{fig:pass_importance}
 \end{figure*}
 
-At \(K=6\), pass six of Recursion-specific ReZero has a larger angle than pass three (\(0.312^\circ\) versus \(0.261^\circ\)) and a larger relative update (0.565\% versus 0.520\%, Figure~\ref{fig:pass_importance}). Weighting by reach (16.8\% versus 66.6\%) reverses both rankings. Disabling pass three raises NLL by 0.00095 nats, while disabling pass six barely changes it (\(|C_6|<10^{-6}\) nats).
+As a second check, we take medians over the 43 early reports, forming products within reports. For \(r_j\), \(q_jr_j\), \(\theta_j\) and \(q_j\theta_j\), the resulting Pearson correlations with \(C_j\) are \(0.806\pm0.059\), \(0.850\pm0.065\), \(0.832\pm0.029\) and \(0.876\pm0.045\), respectively.
 
-The four full-budget pairs come from just two models. Reach alone has the highest Pearson correlation there. Across the 20 early pairs, update magnitude and angle are strongly correlated (Pearson 0.975), as suggested by their geometric relationship (Eq.~\eqref{eq:angular_change}).
+After excluding pass two, costs span a narrower range and correlations vary widely across seeds (Figure~\ref{fig:pass_importance}). For \(j\geq3\), the Pearson correlation of \(q_j r_j\) with \(C_j\) ranges from 0.456 to 0.990. Across all early pairs, magnitude and angle themselves correlate strongly (\(0.982\pm0.009\), Eq.~\eqref{eq:angular_change}).
 
 \subsection{Comparing direct exits and gate strengths}
 \label{app:direct_comparison}
@@ -1084,47 +1087,47 @@ At \(K=6\), mean zero-shot accuracy rises from \(30.01\pm0.17\%\) for Token-choi
 
 \section{Pass interventions and sensitivity to the NLL tolerance}
 \label{app:effective_depth}
-We score all \(2^{K-1}\) subsets per checkpoint and restore the gates after each intervention. Of the 96 scores, eight reproduce the unmodified seed-1234 NLLs that contribute to Tables~\ref{tab:main} and~\ref{tab:short}.
+We score all \(2^{K-1}\) subsets per checkpoint on the same 500 sequences and restore gates after each intervention. Of 288 scores, the 24 unmodified baselines agree with the evaluations for Tables~\ref{tab:main} and~\ref{tab:short} within \(2\times10^{-6}\) nats.
 
 \begin{figure*}[!tbp]
 \centering
 \includegraphics[width=\linewidth]{figures/effective_depth.pdf}
-\caption{All 32 subsets per model for seed 1234 at \(K=6\) after 1.07 billion tokens. Outlines mark the two interventions compared in Section~\ref{sec:effective_depth}. Some points overlap. The leftmost point below the dashed line in each panel retains only the first two passes.}
+\caption{All 32 subsets for each of three seeds per variant at \(K=6\) and 1.07B tokens (96 points per panel). Outlined diamonds disable pass two alone and outlined circles disable passes four and five together (Section~\ref{sec:effective_depth}). Some points overlap.}
 \label{fig:effective_depth}
 \end{figure*}
 
 \begin{table*}[!tbp]
 \centering
-\small
+\footnotesize
 \setlength{\tabcolsep}{2pt}
 \renewcommand{\arraystretch}{1.06}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rccrrrrrc@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rccrrrrr@{}}
 \toprule
-& & & \multicolumn{4}{c}{\(d_{\rm eff}(\eta)\)} & \multicolumn{2}{c}{Disable passes \(3,\ldots,K\)}\\
-\cmidrule(lr){4-7}\cmidrule(l){8-9}
-Tokens (B) & \(K\) & Gates & 0.001 & 0.005 & 0.010 & 0.020 & \(\Delta\mathrm{NLL}\) & 95\% interval\\
+& & & \multicolumn{4}{c}{\(d_{\rm eff}(\eta)\)} & Disable passes \(3,\ldots,K\)\\
+\cmidrule(lr){4-7}\cmidrule(l){8-8}
+Tokens (B) & \(K\) & Gates & 0.001 & 0.005 & 0.010 & 0.020 & \(\Delta\mathrm{NLL}\) (nats)\\
 \midrule
-1.07 & 3 & \(\alpha_{\ell,j}\) & 1.656 & 1.656 & 1.656 & 1.000 & \(+0.000161\) & \([+0.000105,+0.000218]\)\\
-     &   & \(\beta_j\)         & 1.666 & 1.666 & 1.666 & 1.000 & \(-0.000021\) & \([-0.000042,-0.000001]\)\\
-     & 4 & \(\alpha_{\ell,j}\) & 1.755 & 1.755 & 1.755 & 1.511 & \(+0.000372\) & \([+0.000272,+0.000478]\)\\
-     &   & \(\beta_j\)         & 1.760 & 1.760 & 1.760 & 1.760 & \(+0.000342\) & \([+0.000269,+0.000413]\)\\
-     & 6 & \(\alpha_{\ell,j}\) & 2.520 & 1.849 & 1.849 & 1.849 & \(+0.002923\) & \([+0.002635,+0.003227]\)\\
-     &   & \(\beta_j\)         & 1.838 & 1.838 & 1.838 & 1.838 & \(+0.000945\) & \([+0.000741,+0.001147]\)\\
+1.07 & 3 & \(\alpha_{\ell,j}\) & \msd{1.667}{0.010} & \msd{1.667}{0.010} & \msd{1.552}{0.197} & \msd{1.000}{0.000} & \msd{0.000382}{0.000193}\\
+ &  & \(\beta_j\) & \msd{1.654}{0.012} & \msd{1.654}{0.012} & \msd{1.437}{0.378} & \msd{1.215}{0.372} & \msd{\(-\)0.000020}{0.000024}\\
+ & 4 & \(\alpha_{\ell,j}\) & \msd{1.927}{0.290} & \msd{1.754}{0.011} & \msd{1.754}{0.011} & \msd{1.672}{0.140} & \msd{0.000679}{0.000401}\\
+ &  & \(\beta_j\) & \msd{1.751}{0.008} & \msd{1.751}{0.008} & \msd{1.751}{0.008} & \msd{1.751}{0.008} & \msd{0.000063}{0.000241}\\
+ & 6 & \(\alpha_{\ell,j}\) & \msd{2.280}{0.392} & \msd{1.836}{0.011} & \msd{1.836}{0.011} & \msd{1.836}{0.011} & \msd{0.002240}{0.001357}\\
+ &  & \(\beta_j\) & \msd{1.835}{0.004} & \msd{1.835}{0.004} & \msd{1.835}{0.004} & \msd{1.835}{0.004} & \msd{0.000572}{0.000563}\\
 \midrule
-29.70 & 3 & \(\alpha_{\ell,j}\) & 2.002 & 2.002 & 2.002 & 2.002 & \(+0.020036\) & \([+0.018372,+0.021813]\)\\
-      &   & \(\beta_j\)         & 1.997 & 1.997 & 1.662 & 1.662 & \(+0.006738\) & \([+0.006294,+0.007171]\)\\
+29.70 & 3 & \(\alpha_{\ell,j}\) & \msd{2.007}{0.005} & \msd{2.007}{0.005} & \msd{1.782}{0.190} & \msd{1.782}{0.190} & \msd{0.013185}{0.005933}\\
+ &  & \(\beta_j\) & \msd{2.003}{0.006} & \msd{1.891}{0.191} & \msd{1.779}{0.196} & \msd{1.667}{0.004} & \msd{0.007414}{0.006774}\\
 \bottomrule
 \end{tabular*}
-\caption{Functional effective depth for seed 1234 under four NLL tolerances \(\eta\) in nats. The final columns give the NLL change and paired interval when all updates after pass two are disabled. Gate notation follows Table~\ref{tab:effective_depth}.}
+\caption{Effective depth at four NLL tolerances \(\eta\) in nats and the cost of disabling all updates after pass two. We minimize retained depth separately for each checkpoint, then report means and sample SDs over three seeds. Gate notation follows Table~\ref{tab:effective_depth}.}
 \label{tab:depth_sensitivity}
 \end{table*}
 
 \paragraph{Dependence on the second pass.}
-At \(K=6\), the largest NLL increase with pass two enabled is 0.00292 nats across both models. The smallest increase with it disabled is 0.02915 (Figure~\ref{fig:effective_depth}). Passes can also interact. At \(K=3\) after full training, disabling pass three with pass two enabled costs 0.02004 nats for \(\alpha_{\ell,j}\) and 0.00674 for \(\beta_j\). If pass two is already disabled, the additional costs \(L(\{2,3\})-L(\{2\})\) rise to 0.05768 and 0.05800 nats, respectively.
+At step 512, NLL rises by at most 0.00328 nats across the 132 subsets retaining pass two and by at least 0.00709 across the 132 disabling it. At full budget, disabling pass three costs \(0.01319\pm0.00593\) nats for \(\alpha_{\ell,j}\) and \(0.00741\pm0.00677\) for \(\beta_j\). With pass two already disabled, the additional cost \(L(\{2,3\})-L(\{2\})\) rises to \(0.05433\pm0.00734\) and \(0.05909\pm0.03719\), respectively.
 
 
 \paragraph{Uncertainty near a threshold.}
-We apply Eq.~\eqref{eq:effective_depth} to unrounded means. The 95\% intervals in Table~\ref{tab:depth_sensitivity} use the 2.5th and 97.5th percentiles of the mean NLL changes from 2,000 paired bootstrap resamples of the 500 sequences. They describe each fixed intervention within one checkpoint and exclude uncertainty from subset selection and training seeds. At \(K=6\), the mean increase of 0.000945 for Recursion-specific ReZero falls below 0.001, but its interval crosses that threshold.
+We select subsets using unrounded costs (Table~\ref{tab:depth_sensitivity}). Disabling pass three at full budget costs 0.001002 nats for shared gates with seed 2345. Its 95\% interval \([0.000863,0.001142]\) crosses 0.001 but lies below 0.005. We use percentiles 2.5 and 97.5 of 2,000 paired bootstrap resamples of the 500 sequences, holding the checkpoint and subset fixed.
 
 \section{Testing for a U-shaped relationship with NLL}
 \label{app:strength_stats}
