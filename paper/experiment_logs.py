@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 
+SEEDS = (1234, 2345, 3456)
 LOGS = Path(__file__).resolve().parent / "logs"
 TRAINING = LOGS / "pretrain"
 EVALUATION = LOGS / "eval"

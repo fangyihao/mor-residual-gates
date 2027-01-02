@@ -1,4 +1,4 @@
-"""Rebuild the training figures from the seed-1234 run directories."""
+"""Rebuild aggregate early-training figures and individual full-budget trajectories."""
 import argparse
 from pathlib import Path
 
@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 
-from experiment_logs import TRAINING, training_rows
+from experiment_logs import SEEDS, TRAINING, training_rows
 
 
 def trajectory(runs, method):
@@ -23,7 +23,7 @@ def gate(row, stage, block=None):
     return row[key + ("0.stage_gate" if block is None else str(block)) + ".recursive_gate"]
 
 
-def ablations(runs, dest):
+def ablations(cohort, dest):
     """Compare logged LM losses at the same update and depth, after warmup."""
     styles = [("uniform", "Uniform", "#58636e", ":"),
               ("power", "Power law", "#0c7167", "-."),
@@ -32,18 +32,23 @@ def ablations(runs, dest):
     fig, axes = plt.subplots(1, 3, figsize=(7.25, 2.96), sharey=True)
     fig.subplots_adjust(left=.105, right=.972, top=.68, bottom=.21, wspace=.29)
     for k, ax in zip((3, 4, 6), axes):
+        steps = list(range(100, 511, 10)) + [512]
+
         def losses(method):
-            return {r["step"]: r["lm_loss"] for r in runs[k, method] if 100 <= r["step"] <= 512}
+            series = [[r for r in runs[k, method] if 100 <= r["step"] <= 512] for runs in cohort]
+            if any([r["step"] for r in rows] != steps for rows in series):
+                raise ValueError(f"Unmatched training intervals for K={k}, {method}")
+            return np.array([[r["lm_loss"] for r in rows] for rows in series])
 
         baseline = losses("original_mor")
-        steps = sorted(baseline)
         ax.axhline(0, lw=.9, color="#273039", label=METHODS["original_mor"])
         for method, label, color, style in styles:
-            scores = losses(method)
-            if scores.keys() != baseline.keys() or steps[-1] != 512:
-                raise ValueError(f"Unmatched training intervals for K={k}, {method}")
-            delta = [scores[s] - baseline[s] for s in steps]
-            ax.plot(steps, delta, label=label, color=color, ls=style, lw=1.55)
+            delta = losses(method) - baseline
+            mean = delta.mean(axis=0)
+            if len(cohort) > 1:
+                sd = delta.std(axis=0, ddof=1)
+                ax.fill_between(steps, mean - sd, mean + sd, color=color, alpha=.12, linewidth=0)
+            ax.plot(steps, mean, label=label, color=color, ls=style, lw=1.4)
         ax.set_title(f"$K={k}$", pad=5)
         ax.set_xticks([100, 200, 300, 400, 512])
         ax.set_xlim(100, 512)
@@ -76,7 +81,7 @@ def save(fig, path):
     plt.close(fig)
 
 
-def cells(ax, values, labels, columns, cmap, limits, fmt, separators=()):
+def cells(ax, values, labels, columns, cmap, limits, fmt, separators=(), sd=None):
     """Label every measured cell. Unavailable depths stay blank."""
     ax.imshow(values, aspect="auto", cmap=cmap, vmin=limits[0], vmax=limits[1])
     ax.set_xticks(range(len(columns)), columns)
@@ -93,57 +98,86 @@ def cells(ax, values, labels, columns, cmap, limits, fmt, separators=()):
         if np.isfinite(v):
             rgb = cmap((v - limits[0]) / (limits[1] - limits[0]))[:3]
             ink = "white" if np.dot(rgb, [.2126, .7152, .0722]) < .52 else "#142333"
-            ax.text(j, i, format(v, fmt).replace("-", "−"), ha="center", va="center",
-                    fontsize=9, color=ink)
+            text = format(v, fmt).replace("-", "−")
+            if sd is not None and np.isfinite(sd[i, j]):
+                text += "±" + format(sd[i, j], fmt)
+            ax.text(j, i, text, ha="center", va="center", fontsize=7.8 if sd is not None else 9, color=ink)
 
 
-def exit_map(rows, dest):
-    fig, ax = plt.subplots(figsize=(7.25, 3.75))
-    fig.subplots_adjust(left=.436, right=.867, top=.906, bottom=.022)
-    values = np.full((15, 6), np.nan)
-    for i, ((k, _), row) in enumerate(rows.items()):
-        p = [row[f"router/model.layers.1/depth_{j}/exit_fraction"] for j in range(1, k + 1)]
-        if not np.isclose(sum(p), 1) or min(p) < 0:
+def exit_map(cohort, dest):
+    fig, ax = plt.subplots(figsize=(7.25, 3.8))
+    fig.subplots_adjust(left=.32, right=.996, top=.91, bottom=.022)
+    values = np.full((15, 7), np.nan)
+    sd = np.full_like(values, np.nan)
+    for i, (k, method) in enumerate(cohort[0]):
+        p = np.array([[rows[k, method][f"router/model.layers.1/depth_{j}/exit_fraction"]
+                       for j in range(1, k + 1)] for rows in cohort])
+        if not np.allclose(p.sum(axis=1), 1) or p.min() < 0:
             raise ValueError("Invalid exit fractions")
-        values[i, :k] = 100 * np.array(p)
-        ax.text(6.39, i, f"{np.dot(p, np.arange(1, k + 1)):.2f}", ha="center", va="center")
+        values[i, :k] = 100 * p.mean(axis=0)
+        depth = p @ np.arange(1, k + 1)
+        label = f"{depth.mean():.2f}"
+        if len(cohort) > 1:
+            sd[i, :k] = 100 * p.std(axis=0, ddof=1)
+            label += f"±{depth.std(ddof=1):.2f}"
+        ax.text(6, i, label, ha="center", va="center", fontsize=7.8)
     cmap = LinearSegmentedColormap.from_list("exits", ["#f6fbff", "#a6d3e5", "#387bac", "#10365e"])
-    cells(ax, values, list(METHODS.values()) * 3, [f"Exit {j}" for j in range(1, 7)],
-          cmap, (0, 55), ".1f", (5, 10))
-    ax.text(6.39, -.80, "Mean depth", ha="center", va="bottom")
+    labels = list(METHODS.values()) * 3
+    labels = [s.replace(METHODS["rezero"], r"ReZero $\alpha_{\ell,j}$").replace(
+              METHODS["rezero_stage"], r"ReZero $\beta_j$") for s in labels]
+    cells(ax, values, labels, [f"Exit {j}" for j in range(1, 7)] + ["Depth"],
+          cmap, (0, 55), ".1f", (5, 10), sd)
     for i, k in enumerate((3, 4, 6)):
-        ax.text(-6.07, i * 5 + 2, f"$K={k}$", ha="center", va="center", fontsize=11)
+        ax.text(-3.03, i * 5 + 2, f"$K={k}$", ha="center", va="center", fontsize=10)
     save(fig, dest)
 
 
-def deep_gates(rows, dest):
+def deep_gates(cohort, dest):
     stages = range(2, 7)
-    matrix = [[gate(rows[6, "rezero"], j, i) for j in stages] for i in range(5)]
-    matrix.append([gate(rows[6, "rezero_stage"], j) for j in stages])
-    for method in ("uniform", "power"):
-        matrix.append([rows[6, method][f"epsilon/stage_{j}"] for j in stages])
+    matrices = []
+    for rows in cohort:
+        matrix = [[gate(rows[6, "rezero"], j, i) for j in stages] for i in range(5)]
+        matrix.append([gate(rows[6, "rezero_stage"], j) for j in stages])
+        for method in ("uniform", "power"):
+            matrix.append([rows[6, method][f"epsilon/stage_{j}"] for j in stages])
+        matrices.append(matrix)
+    sd = None
+    if len(cohort) > 1:
+        sd = np.std(matrices, axis=0, ddof=1)
+        sd[-2:] = np.nan
     fig, ax = plt.subplots(figsize=(7.25, 2.35))
-    fig.subplots_adjust(left=.345, right=.98, top=.85, bottom=.02)
+    fig.subplots_adjust(left=.32, right=.99, top=.85, bottom=.02)
     labels = [f"Layer {i}" for i in range(1, 6)] + [METHODS["rezero_stage"], "Uniform", "Power law"]
-    ax.text(-1.22, 2, METHODS["rezero"].replace("-specific", "-\nspecific"), ha="right", va="center")
+    ax.text(-1.13, 2, METHODS["rezero"].replace("-specific", "-\nspecific"), ha="right", va="center")
     cmap = LinearSegmentedColormap.from_list("signed", ["#a8491c", "#fffaf4", "#125889"])
-    cells(ax, np.array(matrix), labels, [f"Recursion {j}" for j in stages], cmap, (-.5, .5), ".3f", (5, 6))
+    cells(ax, np.mean(matrices, axis=0), labels, [f"Recursion {j}" for j in stages], cmap, (-.5, .5), ".3f", (5, 6), sd)
     save(fig, dest)
 
 
-def residual_profiles(layer, shared, dest):
+def mean_curve(ax, x, series, color, *args, **kwargs):
+    values = np.array(series)
+    mean = values.mean(axis=0)
+    if len(values) > 1:
+        sd = values.std(axis=0, ddof=1)
+        ax.fill_between(x, mean - sd, mean + sd, color=color, alpha=.14, linewidth=0)
+    ax.plot(x, mean, *args, color=color, **kwargs)
+
+
+def residual_profiles(cohort, dest):
     fig, axes = plt.subplots(1, 2, figsize=(7.25, 3.15), sharey=True)
     fig.subplots_adjust(left=.085, right=.975, top=.76, bottom=.17, wspace=.14)
-    for ax, row, title in zip(axes, (layer[-1], shared[-1]), (METHODS["rezero"], METHODS["rezero_stage"])):
+    for ax, method in zip(axes, ("rezero", "rezero_stage")):
+        final = [runs[3, method][-1] for runs in cohort]
         for stage, color in [(2, "#135c91"), (3, "#b65420")]:
             for field, label, style in [("raw_update_rms", "raw", "--o"), ("update_rms", "applied", "-s")]:
-                rms = [row[f"hidden/model.layers.1.block_list.{stage - 1}.{i}/{field}"] for i in range(10)]
-                ax.plot(range(1, 11), rms, style, color=color, lw=1.35, ms=4,
-                        markerfacecolor="white" if label == "raw" else color, label=f"Recursion {stage}, {label}")
-        ax.set_title(title)
+                rms = [[row[f"hidden/model.layers.1.block_list.{stage - 1}.{i}/{field}"] for i in range(10)]
+                       for row in final]
+                mean_curve(ax, range(1, 11), rms, color, style, lw=1.35, ms=4,
+                           markerfacecolor="white" if label == "raw" else color, label=f"Recursion {stage}, {label}")
+        ax.set_title(METHODS[method])
         ax.set_xticks(range(1, 11))
         ax.set_xlabel("Physical layer")
-        ax.set_ylim(0, 25)
+        ax.set_ylim(0, 29)
         ax.grid(axis="y", color="#e1e5e8", lw=.6)
     axes[0].set_ylabel("Residual RMS")
     fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", frameon=False, ncol=4,
@@ -205,7 +239,7 @@ def full_diagnostics(rows):
     print("Final pass medians (raw, applied, relative %, degrees):", stats[-1].T.round(5))
 
 
-def routing_updates(runs, dest):
+def routing_profiles(runs):
     """Summarize the same 43 reporting intervals as the early loss curves."""
     profiles = {}
     for k in (3, 4, 6):
@@ -241,6 +275,11 @@ def routing_updates(runs, dest):
                 profiles[method] = np.vstack([reach, medians[[0, 2, 3]]])[:, 1:]
                 print("Reach %, proposal, relative %, degrees:", profiles[method].round(5))
 
+    return profiles
+
+
+def routing_updates(cohort, dest):
+    profiles = [routing_profiles(runs) for runs in cohort]
     fig, axes = plt.subplots(2, 2, figsize=(7.25, 4.76))
     fig.subplots_adjust(left=.08, right=.986, top=.786, bottom=.108, wspace=.22, hspace=.51)
     styles = [("#303843", "-", "s"), ("#775498", ":", "^"), ("#087c69", "-.", "D"),
@@ -248,9 +287,11 @@ def routing_updates(runs, dest):
     titles = ["A   Tokens reaching each pass (%)", "B   Raw update RMS",
               "C   Relative update (%)", "D   Input–output angle (degrees)"]
     for i, (ax, title) in enumerate(zip(axes.flat, titles)):
-        for (method, data), (color, style, marker) in zip(profiles.items(), styles):
-            ax.plot(range(2, 7), data[i], color=color, ls=style, marker=marker,
-                    lw=1.5, ms=4.2, label=METHODS[method])
+        for method, (color, style, marker) in zip(METHODS, styles):
+            y = np.array([p[method][i] for p in profiles])
+            err = y.std(axis=0, ddof=1) if len(y) > 1 else None
+            ax.errorbar(range(2, 7), y.mean(axis=0), yerr=err, color=color, ls=style, marker=marker,
+                        lw=1.4, ms=4.2, elinewidth=.8, capsize=2, label=METHODS[method])
         ax.set_title(title, loc="left", fontsize=9.5, pad=5)
         ax.set_xticks(range(2, 7))
         ax.set_xlim(1.86, 6.14)
@@ -264,7 +305,7 @@ def routing_updates(runs, dest):
             ax.set_ylim(0, 90)
             ax.text(3.42, 72, "All four scaling methods", fontsize=8, color="#504653")
         else:
-            ax.set_ylim(4, 9.6)
+            ax.set_ylim(3.8, 9.6)
         ax.grid(axis="y", color="#e1e5e8", lw=.6)
         ax.set_axisbelow(True)
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", frameon=False,
@@ -276,10 +317,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("logs", type=Path, nargs="?", default=TRAINING, help="Training results directory")
     args = parser.parse_args()
-    runs = {(k, method): list(training_rows(args.logs, method, k))
-            for k in (3, 4, 6) for method in METHODS}
+    seeds = SEEDS if args.logs.resolve() == TRAINING.resolve() else (1234,)
+    cohort = [{(k, m): list(training_rows(args.logs, m, k, seed))
+               for k in (3, 4, 6) for m in METHODS} for seed in seeds]
+    runs = cohort[0]  # Seed 1234 for the individual loss spike.
     x, layer = trajectory(runs, "rezero")
     y, shared = trajectory(runs, "rezero_stage")
+    for member in cohort:
+        for method in ("rezero", "rezero_stage"):
+            np.testing.assert_array_equal(trajectory(member, method)[0], x)
 
     plt.rcParams.update({"font.size": 9, "pdf.fonttype": 42, "axes.spines.top": False,
                          "axes.spines.right": False, "axes.labelcolor": "#243443",
@@ -299,21 +345,27 @@ def main():
         ax.grid(axis="y", color="#e1e5e8", lw=.6)
         ax.set_axisbelow(True)
     loss.set_title("A   Training language-model loss", loc="left")
-    loss.plot(x, [r["lm_loss"] for r in layer], color=blue, lw=1.7, label=METHODS["rezero"])
-    loss.plot(y, [r["lm_loss"] for r in shared], color=orange, lw=1.2, ls="--", label=METHODS["rezero_stage"])
+    for method, color, style in (("rezero", blue, "-"), ("rezero_stage", orange, "--")):
+        series = [[r["lm_loss"] for r in member[3, method]] for member in cohort]
+        mean_curve(loss, x, series, color, ls=style, lw=1.35, label=METHODS[method])
     loss.set_ylabel("Loss (nats)")
     loss.legend(frameon=False, fontsize=8, loc="upper right")
     peak = next(i for i, r in enumerate(layer) if r["step"] == 9660)
-    loss.annotate("Step 9,660", (x[peak], layer[peak]["lm_loss"]), xytext=(1.05, 5.8),
+    peak_mean = np.mean([member[3, "rezero"][peak]["lm_loss"] for member in cohort])
+    loss.annotate("Step 9,660", (x[peak], peak_mean), xytext=(1.05, 5.8),
                   fontsize=8, color=blue, arrowprops={"arrowstyle": "->", "color": blue, "lw": .9})
     gates.set_title("B   Recursion-specific ReZero gates", loc="left")
     for stage, color, style in [(2, "#0c7167", "-"), (3, "#76509a", "--")]:
-        gates.plot(y, [gate(r, stage) for r in shared], color=color, ls=style, lw=1.65, label=f"Recursion {stage}")
+        series = [[gate(r, stage) for r in member[3, "rezero_stage"]] for member in cohort]
+        mean_curve(gates, y, series, color, ls=style, lw=1.65, label=f"Recursion {stage}")
     gates.set_ylabel("Gate value")
     gates.set_ylim(-.10, .61)
     gates.legend(frameon=False, fontsize=8, loc="upper left")
     heat.set_title("C   Final signed coefficients by physical layer", loc="left", pad=26)
-    values = np.array([[gate(layer[-1], j, i) for i in range(10)] + [gate(shared[-1], j)] for j in (2, 3)])
+    matrices = np.array([[[gate(member[3, "rezero"][-1], j, i) for i in range(10)]
+                          + [gate(member[3, "rezero_stage"][-1], j)] for j in (2, 3)] for member in cohort])
+    values = matrices.mean(axis=0)
+    deviations = matrices.std(axis=0, ddof=1) if len(cohort) > 1 else None
     cmap = LinearSegmentedColormap.from_list("signed", ["#a8491c", "#fffaf4", "#125889"])
     heat.imshow(values, cmap=cmap, vmin=-.62, vmax=.62, aspect="auto")
     heat.set_xticks(range(11), [str(i) for i in range(1, 11)] + ["Shared"])
@@ -326,19 +378,22 @@ def main():
         heat.axvline(i + .5, lw=4 if i == 9 else 1, color="white")
     heat.axhline(.5, lw=1, color="white")
     for (i, j), v in np.ndenumerate(values):
-        heat.text(j, i, f"{v:.3f}".replace("-", "−"), ha="center", va="center",
-                  fontsize=8.4, color="white" if abs(v) >= .39 else "#17212b")
+        label = f"{v:.3f}".replace("-", "−")
+        if deviations is not None:
+            label += f"\n±{deviations[i, j]:.3f}"
+        heat.text(j, i, label, ha="center", va="center",
+                  fontsize=7.9, color="white" if abs(v) >= .39 else "#17212b")
     dest = Path(__file__).resolve().parent / "figures" / "gate_dynamics.pdf"
     dest.parent.mkdir(exist_ok=True)
     save(fig, dest)
-    ablations(runs, dest.with_name("early_training.pdf"))
-    short = short_endpoints(runs)
-    routing_updates(runs, dest.with_name("routing_updates.pdf"))
+    ablations(cohort, dest.with_name("early_training.pdf"))
+    short = [short_endpoints(r) for r in cohort]
+    routing_updates(cohort, dest.with_name("routing_updates.pdf"))
     full_diagnostics(layer)
     full_diagnostics(shared)
     exit_map(short, dest.with_name("exit_depths.pdf"))
     deep_gates(short, dest.with_name("deep_gates.pdf"))
-    residual_profiles(layer, shared, dest.with_name("residual_profiles.pdf"))
+    residual_profiles(cohort, dest.with_name("residual_profiles.pdf"))
     spike_window(layer, shared, dest.with_name("loss_spike.pdf"))
 
 
