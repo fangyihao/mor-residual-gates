@@ -213,13 +213,6 @@ ReZero \(\beta_j\) & \msd{4.0494}{0.0431} & \msd{\(-\)0.0429}{0.0378} & \msd{4.0
 \caption{FineWeb NLL at step 512 (1.07B tokens), mean \(\pm\) sample SD across three seeds. \(D\) is the paired difference from Token-choice MoR. Bold marks the lowest mean at each depth. ReZero \(\alpha_{\ell,j}\) and \(\beta_j\) denote layer-and-recursion-specific and recursion-specific gates, respectively.}
 \label{tab:short}
 \end{table*}
-\subsection{Early-training ablation studies}
-\label{sec:short}
-
-Uniform scaling assigns \(1/(K-1)\) to every extra pass. Power-law scaling uses coefficients proportional to \(1/j\), normalized to sum to one (Appendix~\ref{app:fixed_recursive_scaling}). Both ReZero variants beat both fixed rules in all nine depth--seed comparisons (Table~\ref{tab:short}). Recursion-specific ReZero beats Token-choice MoR in all nine, and Layer-and-recursion-specific ReZero in eight. The exception is \(K=3\) with seed 3456, where the latter trails by 0.0073 nats.
-
-\paragraph{Increasing NLL gains with recursion depth.}
-From \(K=3\) to \(K=6\), mean gains over MoR grow from 0.0534 to 0.8392 nats for layer-specific gates and from 0.0429 to 0.8261 for shared gates. Between \(K=4\) and 6, MoR's mean NLL rises from 4.2447 to 4.8601 while both gated models stay below 4.04. We compare methods within depth because \(B\) changes (Table~\ref{tab:geometry}). Routing and padding also affect executed work (Appendix~\ref{app:work}).
 
 \begin{table*}[!t]
 \centering
@@ -242,13 +235,6 @@ ReZero \(\beta_j\) & \msd{\textbf{4.0494}}{0.0431} & \msd{\(-\)1.0091}{0.3557} &
 \label{tab:exit_ablation}
 \end{table*}
 
-\subsection{Isolating the contribution of the exit rule}
-\label{sec:exit_ablation}
-
-Token-choice MoR adds the selected state weighted by its routing probability to the router input. The four scaling methods in Table~\ref{tab:short} send the state directly to the final layer (Eq.~\eqref{eq:exit}). We cross both exits with full strength and Recursion-specific ReZero (Table~\ref{tab:exit_ablation}).
-
-Adding gates lowers NLL with direct exits in all nine depth--seed pairs. With weighted exits it raises NLL in eight. At \(K=6\), switching the exit first lowers mean NLL by \(0.3870\pm0.1922\) nats and adding gates lowers it by another \(0.4391\pm0.0695\). Adding gates first raises NLL by \(0.5034\pm0.5806\), then switching the exit lowers it by \(1.3295\pm0.4179\). The contribution assigned to each change depends on their order.
-
 \begin{table*}[!t]
 \centering
 \footnotesize
@@ -270,14 +256,25 @@ ReZero \(\beta_j\) & \msd{\textbf{4.0494}}{0.0431} & \msd{\(-\)0.1981}{0.1139} &
 \label{tab:init_ablation}
 \end{table*}
 
+\subsection{Early-training ablation studies}
+\label{sec:short}
+
+Uniform scaling assigns \(1/(K-1)\) to every extra pass. Power-law scaling uses coefficients proportional to \(1/j\), normalized to sum to one (Appendix~\ref{app:fixed_recursive_scaling}). Both ReZero variants beat both fixed rules in all nine depth--seed comparisons (Table~\ref{tab:short}). Recursion-specific ReZero beats Token-choice MoR in all nine, and Layer-and-recursion-specific ReZero in eight. The exception is \(K=3\) with seed 3456, where the latter trails by 0.0073 nats.
+
+\paragraph{Increasing NLL gains with recursion depth.}
+From \(K=3\) to \(K=6\), mean gains over MoR grow from 0.0534 to 0.8392 nats for layer-specific gates and from 0.0429 to 0.8261 for shared gates. Between \(K=4\) and 6, MoR's mean NLL rises from 4.2447 to 4.8601 while both gated models stay below 4.04. We compare methods within depth because \(B\) changes (Table~\ref{tab:geometry}). Routing and padding also affect executed work (Appendix~\ref{app:work}).
+
+\subsection{Isolating the contribution of the exit rule}
+\label{sec:exit_ablation}
+
+Token-choice MoR adds the selected state weighted by its routing probability to the router input. The four scaling methods in Table~\ref{tab:short} send the state directly to the final layer (Eq.~\eqref{eq:exit}). We cross both exits with full strength and Recursion-specific ReZero (Table~\ref{tab:exit_ablation}).
+
+Adding gates lowers NLL with direct exits in all nine depth--seed pairs. With weighted exits it raises NLL in eight. At \(K=6\), switching the exit first lowers mean NLL by \(0.3870\pm0.1922\) nats and adding gates lowers it by another \(0.4391\pm0.0695\). Adding gates first raises NLL by \(0.5034\pm0.5806\), then switching the exit lowers it by \(1.3295\pm0.4179\). The contribution assigned to each change depends on their order.
+
 \subsection{Isolating the contribution of zero initialization}
 \label{sec:init_ablation}
 
 With direct exits, we train each gate from zero or one. Zero initialization lowers NLL in every comparison across two gate designs, three depths and three seeds (Table~\ref{tab:init_ablation}). At \(K=6\), the paired gains are \(0.5729\pm0.0356\) nats for layer-specific gates and \(0.3220\pm0.0825\) for shared gates. The benefit persists even where training from one improves on a fixed unit coefficient (Appendix~\ref{app:control_results}).
-
-\section{Mechanistic analysis}
-\label{sec:analysis}
-The router selects which tokens contribute to the gradient of each layer and gate. With direct exits, the balancing and logit penalties train the router, while language modeling changes the representations it receives (Appendix~\ref{app:routing}). A token keeps its route throughout a forward pass. Across updates, changes to these features can alter later routing decisions. For early training, we summarize 43 intervals ending at steps \(100,110,\ldots,510,512\) within each run, then average across seeds. Pass interventions and their matched correlations use seed 1234 (Sections~\ref{sec:effective_depth}--\ref{sec:pass_importance}).
 
 \begin{table*}[!t]
 \centering
@@ -299,6 +296,10 @@ ReZero \(\beta_j\) & \msd{2.000}{0.000} & \msd{0.48}{0.03} & \msd{0.48}{0.03} & 
 \caption{Depth and relative updates at 1.07B tokens (mean \(\pm\) SD of three run medians). We compute \(S\) and \(U\) in percent of input RMS in each interval before taking medians, so the reported \(U\) can differ from the product of the reported \(S\) and \(\bar d-1\).}
 \label{tab:strength}
 \end{table*}
+
+\section{Mechanistic analysis}
+\label{sec:analysis}
+The router selects which tokens contribute to the gradient of each layer and gate. With direct exits, the balancing and logit penalties train the router, while language modeling changes the representations it receives (Appendix~\ref{app:routing}). A token keeps its route throughout a forward pass. Across updates, changes to these features can alter later routing decisions. For early training, we summarize 43 intervals ending at steps \(100,110,\ldots,510,512\) within each run, then average across seeds. Pass interventions and their matched correlations use seed 1234 (Sections~\ref{sec:effective_depth}--\ref{sec:pass_importance}).
 
 \subsection{Depth and update magnitude}
 \label{sec:utilization}
