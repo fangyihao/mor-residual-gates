@@ -1,0 +1,2 @@
+k,seed,method,step,input_tokens,executed_token_layers,fineweb_nll,nll_minus_native,run
+6,3456,fixed_0,512,1073741824,22350788718,4.039505859375,,paper_mor_token_k6_fixed_0_seed3456

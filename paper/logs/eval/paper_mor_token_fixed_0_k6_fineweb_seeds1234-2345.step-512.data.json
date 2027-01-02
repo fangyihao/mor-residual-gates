@@ -1,0 +1,14 @@
+{
+  "paper_mor_token_k6_fixed_0_seed1234": {
+    "packed_sequences": 500,
+    "sequence_length": 2048,
+    "input_ids_sha256": "1557bc9580ad33bd07a18e70e5e1a0d73b1baf782143819be6593a9bb2bd83b9",
+    "tokenizer": "smollm"
+  },
+  "paper_mor_token_k6_fixed_0_seed2345": {
+    "packed_sequences": 500,
+    "sequence_length": 2048,
+    "input_ids_sha256": "1557bc9580ad33bd07a18e70e5e1a0d73b1baf782143819be6593a9bb2bd83b9",
+    "tokenizer": "smollm"
+  }
+}
